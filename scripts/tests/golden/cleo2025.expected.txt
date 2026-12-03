@@ -413,7 +413,7 @@ Center for Intelligent Sensors and MEMS, Department of Electrical and Computer E
 Center for Intelligent Sensors and MEMS, Department of Electrical and Computer Engineering, National University of Singapore, Singapore, Singapore	NUS
 Center for Measurement Standards, Industrial Technology Research Institute, Hsinchu, Taiwan	Industrial Technology Research Institute
 Center for Medical Engineering and Technology, University of Dundee, Dundee, United Kingdom	Dundee
-Center for Memory and Recording Research, University of California San Diego, San Diego, CA, United States	Emory
+Center for Memory and Recording Research, University of California San Diego, San Diego, CA, United States	UC San Diego
 Center for Nano-and Biophotonics, Ghent University, Ghent, Belgium	Ghent
 Center for Nanophase Materials Sciences, Oak Ridge National Laboratory,	Oak Ridge
 Center for Nanophase Materials Sciences, Oak Ridge National Laboratory, Oak Ridge, TN, United States	Oak Ridge

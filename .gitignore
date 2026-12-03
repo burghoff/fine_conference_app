@@ -17,3 +17,10 @@ __pycache__/
 
 halovs2026
 halovs2026.*
+visit20261103
+spiepw2027
+spiepw2027.*
+
+
+# Per-conference downloader venvs (machine-specific)
+.runtime/

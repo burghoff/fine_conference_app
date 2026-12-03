@@ -297,6 +297,7 @@ _ANCHORS_SRC: list = [
     ('university of texas md anderson', 'MD Anderson'),
     ('university of texas at arlington', 'UT Arlington'),
     ('university of texas at san antonio', 'UTSA'),
+    ('university of texas at el paso', 'UTEP'),
     ('university of texas southwestern', 'UT Southwestern'),
     ('university of texas medical branch', 'UTMB'),
     ('university of texas health science ctr. at san antonio', 'UT Health San Antonio'),
@@ -390,7 +391,9 @@ _ANCHORS_SRC: list = [
     (['washington university', 'washu'], 'WashU'),
     ('tufts', 'Tufts'),
     ('tulane', 'Tulane'),
-    ('emory', 'Emory'),
+    # Word-anchored: the bare substring fires inside "Memory" (memory
+    # companies and labs).
+    (r're:(?<![a-z])emory(?![a-z])', 'Emory'),
     ('university of chicago', 'U Chicago'),
     ('boston university', 'BU'),
     (['new york university', 'nyu'], 'NYU'),

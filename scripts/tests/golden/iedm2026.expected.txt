@@ -1,0 +1,335 @@
+A-R-Tec Corporation	A-R-Tec
+AI Chip Center for Emerging Smart Systems	AI Chip Center for Emerging Smart Systems
+AMD	AMD
+APTQR-1, TSMC	APTQR-1
+ASM	ASM
+ASML	ASML
+Academia Sinica	Academia Sinica
+Advanced Micro Devices, Inc. (AMD)	Advanced Micro Devices
+Agency for Science, Technology and Research (A*STAR)	A*STAR
+Air Force Research Laboratory	AFRL
+Aix-Marseille University	Aix-Marseille
+Applied Materials	Applied Materials
+Avalanche Technology	Avalanche Technology
+Ayar Labs	Ayar Labs
+Beihang University	Beihang
+Beijing Advanced Innovation Center for Integrated Circuits	Beijing Advanced Innovation Center for Integrated Circuits
+Beijing Information Science and Technology University	Beijing Information Science and Technology
+Beijing InnoMem Technologies Co., Ltd.	Beijing InnoMem Technologies
+Beijing Institute of Carbon-based Integrated Circuits	Beijing Institute of Carbon-based Integrated Circuits
+Beijing Institute of Technology	BIT
+Beijing Microelectronics Technology Institute	Beijing Microelectronics Technology Institute
+Beijing Normal University	BNU
+Beijing Superstring Academy of Memory Technology	Beijing Superstring Academy of Memory Technology
+Brillnics	Brillnics
+Brookhaven National Laboratory	Brookhaven
+CEA-Leti	CEA-Leti
+Canon Inc.	Canon
+Center for Quantum Technology, Korea Institute of Science and Technology	KIST
+Centro Universitario FEI	Centro Universitario FEI
+Chang Gung University	Chang Gung
+ChangXin Memory Technologies, Inc. (CXMT)	ChangXin Memory Technologies
+China Academy of Engineering Physics	China Academy of Engineering Physics
+Chungbuk National University	Chungbuk National
+College of Electrical and Computer Engineering, National Yang Ming Chiao Tung University	NYCU
+Columbia University	Columbia
+Cornell University	Cornell
+Corporate Research, Taiwan Semiconductor Manufacturing Company (TSMC), Hsinchu, Taiwan	Corporate Research
+Crystal IS Inc	Crystal IS
+D&S Incorporated	D&S
+Dana Canada Corporation	Dana Canada
+Department of Electrical Engineering (ESAT), KU Leuven	KU Leuven
+Department of Electrical Engineering, Pohang University of Science and Technology (POSTECH)	POSTECH
+Department of Electrical and Computer Engineering, Duke University	Duke
+Department of Electrical and Computer Engineering, National University of Singapore	NUS
+Department of Electrical and Computer Engineering, University of Texas at Austin	UT Austin
+Department of Physics, Xiamen University, Xiamen University	Xiamen
+Department of Semiconductor Engineering, Hanyang University	Hanyang
+Dept. of Electronic Engineering, National Yunlin University of Science and Technology	National Yunlin
+Device Solutions Division, Samsung Electronics	Samsung
+Dipartimento di Elettronica, Informazione e Bioingegneria (DEIB), Politecnico di Milano and IU.NET, Milano, Italy, Politecnico di Milano	PoliMi
+Duke University	Duke
+Dynax Semiconductor Inc.	Dynax Semiconductor
+ECE, National University of Singapore	NUS
+ECE, THE UNIVERSITY OF HONG KONG	HKU
+EE, Korea Advanced Institute of Science and Technology (KAIST)	KAIST
+ETH Zurich	ETH Zürich
+Electrical Engineering and Computer Sciences, University of California, Berkeley	UC Berkeley
+Electrical Engineering, Stanford University	Stanford
+Electrical and Computer Engineering, University of Waterloo	Waterloo
+Electronic and Information Engineering, Westlake University	Electronic and Information Engineering
+Electronics Engineering, Kyungpook National University	Electronics Engineering
+Elmore Family School of Electrical and Computer Engineering, Purdue University	Purdue
+Enkris Semiconductor Inc.	Enkris Semiconductor
+FZ Julich	FZ Julich
+Forschungszentrum Jülich	FZJ
+Foundry Technology Research, Intel Corporation	Intel
+Fraunhofer Institute for Applied Solid State Physics	Fraunhofer
+Fraunhofer Institute for Photonic Microsystems	Fraunhofer
+Fraunhofer Institute for Reliability and Microintegration	Fraunhofer
+Fudan University	Fudan
+Fukuoka University	Fukuoka
+GLOBALFOUNDRIES	GlobalFoundries
+GalaxyCore Inc.	GalaxyCore
+Georgia Institute of Technology	Georgia Tech
+Global TCAD Solutions GmbH	Global TCAD Solutions
+Google	Google
+Google LLC	Google
+Guangzhou New Vision Optoelectronic Technology Corporation	Guangzhou New Vision Optoelectronic Technology
+Gwangju Institute of Science and Technology	GIST
+HRL Laboratories, LLC	HRL
+Hamad Bin Khalifa University	Hamad Bin Khalifa
+Hanyang University	Hanyang
+Harvard University	Harvard
+High Energy Accelerator Research Organization (KEK)	KEK
+Hiroshima University	Hiroshima
+Honda R&D Co., Ltd.	Honda R&D
+Hong Kong University of Science and Technology (HKUST)	HKUST
+Huazhong University of Science and Technology	Huazhong
+IBM	IBM
+IBM Research	IBM
+IBM Reserach	IBM
+ICEM	ICEM
+IMEC	imec
+IVWorks	IVWorks
+Ibaraki University	Ibaraki
+Imec	imec
+Infineon	Infineon
+Infineon Technologies	Infineon Technologies
+InnoHK Power Semiconductors and Applications Center (PowerSAC)	PowerSAC
+Institute for Quantum Computing, University of Waterloo	Waterloo
+Institute of Brain-inspired Intelligence, School of Physics, Nanjing University	Nanjing
+Institute of Carbon-based Thin Film Electronics, Peking University, China	Peking
+Institute of Communications Engineering, National Yang Ming Chiao Tung University	NYCU
+Institute of Electronics Engineering, National Tsing Hua University	NTHU
+Institute of Electronics, National Yang Ming Chiao Tung University	NYCU
+Institute of Microelectronics of Chinese Academy of Sciences	CAS
+Institute of Microelectronics, Agency for Science, Technology and Research (A*STAR)	A*STAR
+Institute of Physics, Chinese Academy of Sciences	CAS IOP Beijing
+Institute of Science Tokyo	Tokyo Tech
+Institute of Semiconductors, Chinese Academy of Sciences	CAS IOS Beijing
+Integrated Service Technology	Integrated Service Technology
+Intel	Intel
+Intel Corporation	Intel
+Intel Foundry	Intel
+Interdisciplinary Microsystems Group, University of Florida	Florida
+Japan Aerospace Exploration Agency (JAXA)	JAXA
+Jiangnan University	Jiangnan
+KU Leuven	KU Leuven
+Kangwon National University	Kangwon National
+Kansai University	Kansai
+Kepler Computing	Kepler Computing
+Kindai University	Kindai
+Kioxia	Kioxia
+Kioxia Corporation	Kioxia
+Kokusai Electric	Kokusai Electric
+Konan University	Konan
+Kookmin University	Kookmin
+Korea Advanced Institute of Science and Technology (KAIST)	KAIST
+Korea Institute of Science and Technology	KIST
+Korea University	Korea
+Kyoto University	Kyoto
+Kyung Hee University	Kyung Hee
+Kyungpook National University	Kyungpook National
+LAM	LAM
+Lam Research	Lam Research
+Lawrence Berkeley National Laboratory	LBNL
+MIT	MIT
+MIT Lincoln Lab	MIT Lincoln Lab
+Macronicx	Macronicx
+Macronix	Macronix
+Macronix International Co., Ltd.	Macronix International
+Marvell	Marvell
+Marvell Semiconductor	Marvell
+Massachusetts Institute of Technology	MIT
+Meta Reality Labs	Meta Reality Labs
+Microelectronics Research Center, University of Texas at Austin	UT Austin
+Micron	Micron
+Micron Technology, Inc.	Micron Technology
+More Than Moore	More Than Moore
+NASA Glenn Research Center	NASA
+NEXSTROM PTE. LTD.	NEXSTROM
+NTT, Inc.	NTT
+NYCU	NYCU
+NaMLab gGmbH	NaMLab gGmbH
+Nagoya University	Nagoya
+Namlab	Namlab
+Nanjing Electronic Devices Institute	Nanjing Electronic Devices Institute
+Nanjing University	Nanjing
+Nanjing University of Posts and Telecommunications	NUPT
+Nanjing University of Science and Technology	Nanjing
+Nanyang Technological University	NTU Singapore
+Nara University of Education	Nara
+National Center for Instrumentation Research	National Center for Instrumentation Research
+National Central University	National Central
+National Cheng Kung University	NCKU
+National Institute of Advanced Industrial Science and Technology (AIST)	AIST Japan
+National Institute of Standards and Technology	NIST
+National Institutes of Applied Research	National Institutes of Applied Research
+National Key Laboratory of Advanced Micro and Nano Manufacture Technology, Shanghai Jiao Tong University	SJTU
+National Key Laboratory of Solid-State Microwave Devices and Circuits	National Key Laboratory of Solid-State Microwave Devices and Circuits
+National Semiconductor Translation and Innovation Centre (NSTIC)	NSTIC Singapore
+National Sun Yat-sen University	Sun Yat-sen
+National Synchrotron Radiation Research Center	National Synchrotron Radiation Research Center
+National Taiwan University	NTU Taiwan
+National Tsing Hua Univ.	NTHU
+National Tsing Hua University	NTHU
+National Tsing Hua University and TSMC	NTHU
+National University of Singapore	NUS
+National Yang Ming Chiao Tung University	NYCU
+National semiconductor Translation and Innovation Centre (NSTIC)	NSTIC Singapore
+Nexstrom Pte. Ltd.	Nexstrom
+Northrop Grumman	Northrop Grumman
+Northwest Institute of Nuclear Technology	Northwest Institute of Nuclear Technology
+Notre Dame University	Notre Dame
+Nvidia	Nvidia
+Osaka Metropolitan University	Osaka Metropolitan
+POSTECH	POSTECH
+PSI	PSI
+Panasonic	Panasonic
+Peking University	Peking
+Penn State	Penn State
+Pennsylvania State University	Penn State
+Physics, Science, Kyoto University	Kyoto
+Pohang University of Science and Technology	POSTECH
+Pohang University of Science and Technology (POSTECH)	POSTECH
+Politecnico di Milano	PoliMi
+Purdue University	Purdue
+QSI	QSI
+QUOBLY	QUOBLY
+Qianyuan Laboratory	NYU
+Qorvo, Inc.	Qorvo
+QuEra Computing Inc.	QuEra
+Qualcomm	Qualcomm
+R&D, STMicroelectronics	STMicro
+RWTH Aachen University	RWTH Aachen
+Rapidus	Rapidus
+Riken	RIKEN
+Ritsumeikan University	Ritsumeikan
+SK Hynix	SK Hynix
+SK Hynix America	SK Hynix America
+SK hynix	SK hynix
+STMicroelectronics	STMicro
+SUSS MicroTec Solutions Gmbh	SUSS MicroTec Solutions
+Samsung	Samsung
+Samsung Advanced Institute of Technology (SAIT)	Samsung
+Samsung Electronics	Samsung
+Samsung Electronics Co., Ltd.	Samsung
+SanDisk	SanDisk
+Sandia National Laboratories	Sandia
+School of Electrical Engineering, Korea Advanced Institute of Science and Technology (KAIST)	KAIST
+School of Information Science and Engineering, Shandong University	Shandong
+School of Integrated Circuits, Peking University	Peking
+School of Integrated Circuits, Shanghai Jiao Tong University	SJTU
+SemiQon	SemiQon
+Semiconductor Energy Laboratory	Semiconductor Energy Laboratory
+Seoul National University	Seoul National
+Shandong University	Shandong
+Shanghai GTA Semiconductor Co., Ltd	Shanghai GTA Semiconductor
+Shanghai Institute of Microsystem and Information Technology, Chinese Academy of Sciences	SIMIT
+Shanghai Institute of Technical Physics, Chinese Academy of Sciences	CAS
+Shanghai Jiao Tong University	SJTU
+Shanghai University	Shanghai
+Shenzhen Pinghu Laboratory	Shenzhen Pinghu Laboratory
+Shenzhen Xpectvision Technology Co., Ltd	Shenzhen Xpectvision Technology
+Shizuoka University	Shizuoka
+Siemens EDA	Siemens EDA
+Silicon Austria Labs GmbH	Silicon Austria Labs
+Sogang University	Sogang
+Solidigm	Solidigm
+Songshan Lake Materials Laboratory	Songshan Lake Materials Laboratory
+Sony Semiconductor Manufacturing Corporation	Sony Semiconductor Manufacturing
+Sony Semiconductor Solutions Corporation	Sony Semiconductor Solutions
+Soundskrit	Soundskrit
+South China University of Technology	SCUT
+Southeast University	Southeast
+Southern University of Science and Technology	SUSTech
+Stanford University	Stanford
+State Key Laboratory of Fabrication Technologies for Integrated Circuits, Institute of Microelectronics of Chinese Academy of Sciences	CAS
+State Key Laboratory of Spintronics Devices and Technologies	State Key Laboratory of Spintronics Devices and Technologies
+State Key Laboratory of Wide Bandgap Semiconductor Devices and Integrated Technology	State Key Laboratory of Wide Bandgap Semiconductor Devices and Integrated Technology
+Sungkyunkwan University	Sungkyunkwan
+Suzhou Inston Technology Co., Ltd.	Suzhou Inston Technology
+SweGaN	SweGaN
+Synopsys	Synopsys
+TEL	TEL
+THE UNIVERSITY OF HONG KONG	HKU
+THM University of Applied Sciences	THM
+TSMC	TSMC
+TU Dresden	TU Dresden
+TU Wien	TU Vienna
+Taiwan Semiconductor Manufacturing Company (TSMC)	TSMC
+Taiwan Semiconductor Research Institute (TSRI)	TSRI
+Technical University of Crete	TU Crete
+Technical University of Munich	TU Munich
+Teledyne Scientific and Imaging	Teledyne Scientific and Imaging
+TetraMem Inc.	TetraMem
+Texas Instruments	Texas Instruments
+Texas Tech University	Texas Tech
+The 13th Research Institute of China Electronics Technology Group Corporation	13th Research Institute of China Electronics Technology Group
+The Chinese University of Hong Kong	CUHK
+The University of Hong Kong	HKU
+The University of Tokyo	Tokyo
+Tohoku University	Tohoku
+Tokyo Electron	Tokyo Electron
+Tokyo University of Science	Tokyo Science
+Tongxin Microelectronics Co., Ltd.	Tongxin Microelectronics
+Truth Memory Corporation	Truth Memory
+Tsinghua University	Tsinghua
+U. of Notre Dame	Notre Dame
+UCSB	UC Santa Barbara
+UNIST	UNIST
+Ulsan National Institute of Science and Technology (UNIST)	UNIST
+United Microelectronics Corporation (UMC)	UMC
+Univ. Pisa	Pisa
+Universite Paris-Saclay	Paris-Saclay
+University of California, Berkeley	UC Berkeley
+University of California, Los Angeles	UCLA
+University of California, San Diego	UC San Diego
+University of Colorado Boulder	CU Boulder
+University of Florida	Florida
+University of Illinois Urbana-Champaign	UIUC
+University of Maryland	Maryland
+University of Massachusetts Amherst	UMass Amherst
+University of Michigan	Michigan
+University of Miyazaki	Miyazaki
+University of Modena and Reggio Emilia	Modena and Reggio Emilia
+University of Notre Dame	Notre Dame
+University of Science and Technology of China (USTC)	USTC
+University of Seoul	Seoul
+University of Southern California	USC
+University of Texas at Austin	UT Austin
+University of Texas at Dallas	UT Dallas
+University of Texas at El Paso	UTEP
+University of Tokyo	Tokyo
+University of Toronto	Toronto
+University of Udine	Udine
+University of Waterloo	Waterloo
+Université Grenoble Alpes	Grenoble Alpes
+Université Paris-Saclay	Paris-Saclay
+Wavetek Microelectronics Corporation	Wavetek Microelectronics
+Western Digital	Western Digital
+Westlake Institute for Optoelectronics	Westlake Institute for Optoelectronics
+Westlake University	Westlake
+William & Mary	William & Mary
+Wolfspeed	Wolfspeed
+Wuhan University	Wuhan
+Wuxi Smart Memories Technologies, Co., Ltd.	Wuxi Smart Memories Technologies
+Xi'an Jiaotong University	Xi'an Jiaotong
+Xi'an UniIC Semiconductors Co. Ltd.	Xi'an UniIC Semiconductors
+Xiamen University	Xiamen
+Xiaomi Communications Company Ltd.	Xiaomi Communications
+Xidian University	Xidian
+Yale University	Yale
+Yangtze Memory Technologies Co., Ltd. (YMTC)	Yangtze Memory Technologies
+Yongjiang Laboratory	Yongjiang Laboratory
+Yonsei University	Yonsei
+Zhejiang Hikstor Technology Co., Ltd.	Zhejiang Hikstor Technology
+Zhejiang ICsprout Semiconductor Company Limited	Zhejiang ICsprout Semiconductor
+Zhejiang University	Zhejiang
+Zhongguancun Academy	Zhongguancun Academy
+eMemory Technology Inc.	eMemory Technology
+imec	imec
+qsi	qsi
+sony	sony
+École Polytechnique Fédérale de Lausanne (EPFL)	EPFL

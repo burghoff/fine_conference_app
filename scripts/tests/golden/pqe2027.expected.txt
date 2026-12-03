@@ -1,0 +1,188 @@
+Argonne National Laboratory	Argonne
+Arizona State University	ASU
+Bar-Ilan University, Israel	Bar-Ilan
+Baylor University	Baylor
+Ben-Gurion University of the Negev, Israel	Ben-Gurion
+Boston University	BU
+Brigham Young University	BYU
+Brightlight Photonics	Brightlight Photonics
+Brookhaven National Laboratory	Brookhaven
+CNR - Istituto Nanoscienze, Modena, Italy	CNR - Istituto Nanoscienze
+California Institute of Technology	Caltech
+California Institute of Technoloy	California Institute of Technoloy
+Carnegie Mellon University	Carnegie Mellon
+Chapman University	Chapman
+Colorado School of Mines	Colorado School of Mines
+Colorado State University	Colorado State
+Columbia University	Columbia
+Cornell University	Cornell
+DESY and Leibniz University Hannover, Germany	Leibniz Hannover
+DEVCOM Army Research Laboratory	ARL
+Duke University	Duke
+ETH Zurich, Switzerland	ETH Zürich
+FORTH-IESL, Greece, and ELI-ALPS, Hungary	ELI-ALPS
+Florida Institute of Technology	Florida Institute of Technology
+Florida State University	FSU
+Freie Universität Berlin	Freie
+General Atomics	General Atomics
+George Washington University	GW
+Georgia Institute of Technology	Georgia Tech
+Gwangju Institute of Science and Technology, Korea	GIST
+HUN-REN Wigner Research Centre for Physics, Hungary	HUN-REN Wigner Research Centre for Physics
+Hainan University, China	Hainan
+Harvard University	Harvard
+Hebrew University of Jerusalem, Israel	Hebrew
+Heidelberg University, Germany	Heidelberg
+Helmholtz Institute Jena and DESY Hamburg	Helmholtz Jena
+Hong Kong University, China	Hong Kong
+Humboldt-Universität zu Berlin, Germany	Humboldt
+Imperial College London	Imperial
+Imperial College London, UK	Imperial
+Infleqtion, and JILA, University of Colorado Boulder	JILA
+Institute of Science and Technology Austria	IST Austria
+Institute of Science and Technology, Austria	Institute of Science and Technology
+Istituto Italiano di Tecnologia, Italy	Istituto Italiano di Tecnologia
+JILA, NIST and University of Colorado, Boulder	NIST
+JILA, University of Colorado	JILA
+JILA, University of Colorado, Boulder	JILA
+JILA/NIST/University of Colorado	NIST
+JQI, NIST and University of Maryland	NIST
+Jackson State University	Jackson State
+Jagiellonian University, Poland	Jagiellonian
+Joint Quantum Institute	Maryland
+Joint Quantum Institute at NIST	NIST
+KAIST, Korea	KAIST
+Kansas State University	Kansas State
+King’s College London, UK	King’s College London
+Korea Advanced Institute of Science & Technology	KAIST
+Laboratory for Laser Energetics, University of Rochester	Rochester
+Laval University, Canada	Laval
+Leiden University, Netherlands	Leiden
+Los Alamos National Laboratory	LANL
+Louisiana State University	Louisiana State
+Luxembourg Institute of Science and Technology	Luxembourg Institute of Science and Technology
+Macquarie Centre for Quantum Engineering, Australia	Macquarie
+Massachusetts Institute of Technology	MIT
+Max Born Institute in Berlin	Max Born
+Max-Planck-Institut für Kernphysik, Germany	Max-Planck-Institut für Kernphysik
+Michigan State University	Michigan State
+Middle Tennessee State University	Middle Tennessee State
+NIST	NIST
+NIST, Boulder	NIST
+NRC and University of Ottawa, Canada	Ottawa
+NUAA, China	NUAA
+Nanyang Technological University, Singapore	NTU Singapore
+National Central University	National Central
+National Institute of Standards and Technology	NIST
+Naval Air Warfare Center, Aircraft Division	Naval Air Warfare Center
+Naval Postgraduate School	Naval Postgraduate School
+Niels Bohr Institute	Copenhagen
+Niels Bohr Institute, Copenhagen University	Copenhagen
+Nonfiction Laboratories	Nonfiction Laboratories
+Northwestern University	Northwestern
+Okayama University, Japan	Okayama
+PSL University -CNRS, France	CNRS
+PULSE Institute, Stanford University	Stanford
+Pennsylvania State University	Penn State
+Pohang University of Science and Technology, Korea	POSTECH
+Politecnico di Milano, Italy	PoliMi
+Polymath Research Inc.	Polymath Research
+Polytechnique Montréal, Canada and Institut Polytechnique de Paris, France	Polytechnique Montreal
+Princeton University	Princeton
+Purdue University	Purdue
+Quantum Science Center of Greater Bay Area, China	Quantum Science Center of Greater Bay Area
+Rice University	Rice
+Roma Tre University, Italy	Roma Tre
+SLAC National Accelerator Laboratory	SLAC
+Saint Mary’s College	Saint Mary’s College
+Sandia National Laboratory	Sandia
+Stanford University	Stanford
+Stanford University and SLAC National Accelerator Laboratory	SLAC
+Stevens Institute of Technology	Stevens
+Stevens Institute of Technology and Stockholm University	Stevens
+Stony Brook University	SUNY Stony Brook
+Syracuse University	Syracuse
+TU Darmstadt, Germany	TU Darmstadt
+TU Wien	TU Vienna
+TU Wien, Institut für Photonik, Austria	TU Vienna
+Tampere University, Finland	Tampere
+Technical University of Denmark	DTU
+Technion, Israel	Technion
+Tel Aviv University, Israel	TAU
+Texas A&M University	Texas A&M
+The University of Western Australia	UWA
+Toyota Technological Institute, Japan	Toyota Technological Institute
+Tsinghua University	Tsinghua
+Tufts University	Tufts
+Tulane University	Tulane
+UC Irvine and Lund University, Sweden	UC Irvine
+UCLA	UCLA
+UCSD	UCSD
+Ulm University	Ulm
+Ulm University, Germany	Ulm
+Univ. Amsterdam and Technical Univ. Eindhoven	Amsterdam
+University Erlangen-Nürnberg	Erlangen-Nürnberg
+University of Alberta	Alberta
+University of Alberta, Canada	Alberta
+University of Arizona	Arizona
+University of Bremen, Germany	Bremen
+University of Bristol, UK	Bristol
+University of Calfornia, San Diego	Calfornia
+University of California Berkeley	UC Berkeley
+University of California San Diego	UC San Diego
+University of California, Berkeley	UC Berkeley
+University of California, Irvine	UC Irvine
+University of California, Los Angeles	UCLA
+University of Central Florida	UCF
+University of Chicago	Chicago
+University of Colorado Boulder	CU Boulder
+University of Connecticut	Connecticut
+University of Copenhagen	Copenhagen
+University of Delaware	Delaware
+University of Electro-Communications, Japan	Electro-Comm Tokyo
+University of Exeter, UK	Exeter
+University of Illinois Urbana-Champaign	UIUC
+University of Illinois, Texas A&M University	UIUC
+University of Innsbruck, Austria	Innsbruck
+University of Lisbon, Portugal	Lisbon
+University of Maryland Baltimore County	UMBC
+University of Maryland, Baltimore County	UMBC
+University of Maryland, College Park	Maryland
+University of Massachusetts Boston	UMass Boston
+University of Michigan	Michigan
+University of New Mexico	UNM
+University of North Texas	North Texas
+University of Ottawa and National Research Council Canada	Ottawa
+University of Pennsylvania	UPenn
+University of Pittsburgh	Pittsburgh
+University of Portsmouth, UK	Portsmouth
+University of Southern California	USC
+University of St Andrews, UK	St Andrews
+University of Sussex, UK	Sussex
+University of São Paulo and Texas A&M University	Texas A&M
+University of Tennessee at Chattanooga	UT Chattanooga
+University of Texas at Arlington	UT Arlington
+University of Texas at Austin	UT Austin
+University of Tokyo, Japan	Tokyo
+University of Toronto, Canada	Toronto
+University of Vienna	Vienna
+University of Warsaw, Poland	Warsaw
+University of Warwick, UK	Warwick
+University of Washington	UW Seattle
+University of Waterloo, Canada	Waterloo
+University of Wisconsin - Madison	Wisconsin
+University of Wisconsin-Madison	Wisconsin
+University of Wisconsin-Madison and Infleqtion	Wisconsin
+University of Würzburg, Germany	Würzburg
+Università degli Studi di Bari	Bari
+Utah State University	Utah State
+Vanderbilt University	Vanderbilt
+Washington University in St. Louis	WashU
+Weizmann Institute of Science, Israel	Weizmann
+Weyl Labs	Weyl Labs
+Wrocław University of Science and Technology, Poland	Wroclaw
+Würzburg University, Germany	Würzburg
+Xcimer Energy	Xcimer Energy
+Yale University	Yale
+Zhejiang University, China	Zhejiang
+École Polytechnique, France	IP Paris

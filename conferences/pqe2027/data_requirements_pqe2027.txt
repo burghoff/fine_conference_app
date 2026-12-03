@@ -1,0 +1,47 @@
+# data_requirements_pqe2027.txt
+#
+# Manifest of the input files the scripts in this directory need in data/.
+# Read by make_app.py to decide whether the downloader must run and to print
+# manual-download instructions if anything required is missing.
+#
+# Format (line-oriented; see make_app.py::_parse_requirements):
+#   manual_steps_written: <date>           # top-level metadata (optional)
+#   [file: <glob pattern>]                 # one block per input
+#   required:    yes | no                  # default yes
+#   produced_by: <script that creates it>
+#   description: <what it is>              # may wrap onto indented lines
+#   manual:      <how to fetch by hand>    # may wrap onto indented lines
+#   Key lines start at column 0; only continuation lines are indented.
+#   Lines starting with '#' are comments; blank lines end a wrapped value.
+
+manual_steps_written: 02-Dec-2026
+
+[file: program.pdf]
+required: yes
+produced_by: fetch_program_pqe2027.py
+description: The conference program PDF that the "Program" web page shows in
+  its embedded viewer. This is the SOURCE OF RECORD: one landscape page per
+  half-day (the plenary rows, then the four parallel-session columns with
+  their session title, room, chair, and 20-minute talks: speaker, affiliation,
+  quoted title), the meals/breaks/receptions in between, and a final "List of
+  Posters" page. The processor parses it offline (with pdfplumber).
+manual: Open https://www.pqeconference.com/program in a browser. The page
+  embeds the program PDF in a viewer; use the viewer's download/save button
+  (or open the PDF in its own tab and save it) and store it as
+  data/program.pdf .
+
+[file: program_page.json]
+required: no
+produced_by: fetch_program_pqe2027.py
+description: The site builder's JSON description of the Program page, which
+  the downloader fetches on its way to the PDF. OPTIONAL: the processor only
+  reads the page heading from it to derive the conference's display name;
+  without it a built-in name is used.
+manual: Not needed by hand; it is a by-product of the automatic download.
+
+[file: program.html]
+required: no
+produced_by: fetch_program_pqe2027.py
+description: The Program web page itself, saved as HTML. OPTIONAL: kept for
+  reference only (it carries no program content); the processor ignores it.
+manual: Not needed by hand; it is a by-product of the automatic download.

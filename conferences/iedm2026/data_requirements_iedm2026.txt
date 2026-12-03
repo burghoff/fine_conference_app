@@ -1,0 +1,33 @@
+# data_requirements_iedm2026.txt
+#
+# Manifest of the input files the scripts in this directory need in data/.
+# Read by make_app.py to decide whether the downloader must run and to print
+# manual-download instructions if anything required is missing.
+#
+# Format (line-oriented; see make_app.py::_parse_requirements):
+#   manual_steps_written: <date>           # top-level metadata (optional)
+#   [file: <glob pattern>]                 # one block per input
+#   required:    yes | no                  # default yes
+#   produced_by: <script that creates it>
+#   description: <what it is>              # may wrap onto indented lines
+#   manual:      <how to fetch by hand>    # may wrap onto indented lines
+#   Key lines start at column 0; only continuation lines are indented.
+#   Lines starting with '#' are comments; blank lines end a wrapped value.
+
+manual_steps_written: 03-Dec-2026
+
+[file: program.pdf]
+required: yes
+produced_by: fetch_program_iedm2026.py
+description: The conference's program book, one PDF: the welcome letter,
+  the topics of interest, a schedule-at-a-glance table (times and rooms of
+  every session, plus registration, breaks, exhibits and the reception), and
+  the day-by-day program with the tutorials, short courses, keynote session,
+  every technical session (chairs, description, and each paper's time, code,
+  title, authors with numbered affiliations, and abstract) and the evening
+  panel. This is the SOURCE OF RECORD; the processor parses it offline
+  (with pdfplumber).
+manual: Open the conference website's Program page in a browser and download
+  the program book PDF it links to (at the time of writing
+  https://ieee-iedm.org/wp-content/uploads/2026/11/2026_IEDM_Program_v3.pdf ).
+  Save it as data/program.pdf .

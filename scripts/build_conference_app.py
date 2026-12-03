@@ -2453,6 +2453,11 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --c-neutral-fg: #525252;  --c-neutral-bg: #ececea;
   --c-gold-fg:    #a16207;  --c-gold-bg:    #fef9c3;
   --c-orange-fg:  #ea580c;  --c-orange-bg:  #ffedd5;
+
+  /* Me-schedule conflict backdrop (see drawMeConflicts): a faint red tint
+     plus a hairline ring, painted behind every run of time-overlapping items. */
+  --conflict-bg:   rgba(225,29,72,.10);
+  --conflict-ring: rgba(225,29,72,.30);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -2482,6 +2487,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     --c-neutral-bg: #2a2a2a;
     --c-gold-bg:    #3a3010;
     --c-orange-bg:  #3b1d0a;
+
+    --conflict-bg:   rgba(251,113,133,.14);
+    --conflict-ring: rgba(251,113,133,.38);
   }
 }
 
@@ -2760,8 +2768,30 @@ body[data-active-tab="me"] #back-btn[hidden] ~ #page-title {
    geometry was measured, leaving every spine and fade-chip ~10px above its
    target. Keep the small top margin when the SVG precedes the header. */
 #me-connectors + .date-header,
+#me-conflicts + .date-header,
 #session-connectors + .date-header,
 #session-list-connectors + .date-header { margin-top: 4px; }
+
+/* Conflict backdrops on the Me schedule (drawMeConflicts). A zero-size
+   absolutely-positioned anchor at the container's content origin — the same
+   coordinate space as the connector SVG — holding one .conflict-band per run
+   of mutually overlapping scheduled items. Inserted BEFORE the connector SVG
+   so it paints beneath both the elbows and the (opaque) bubbles: the band
+   shows only in the gaps between bubbles and as a halo around the run. */
+#me-conflicts {
+  position: absolute;
+  top: 0; left: 0;
+  width: 0; height: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
+.conflict-band {
+  position: absolute;
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--conflict-bg);
+  box-shadow: inset 0 0 0 1px var(--conflict-ring);
+}
 
 .time-header {
   margin: 4px 2px 2px;
@@ -4302,7 +4332,15 @@ __DECODER_BLOCK__const DATA = __DATA_INIT__;
 /* state                                                            */
 /* =============================================================== */
 
-const STORAGE_KEY = "conference.state.v1";
+// Saved state is keyed per conference, by a slug of the conference's own name
+// ("SPIE Photonics West 2027" -> "spiephotonicswest2027"). Every app built from
+// this template used to share one key, so two conferences opened from the same
+// origin (all file:// pages count as one origin in Chrome; so do two pages on
+// one host) read each other's schedule and notes — and since ids are S001/T001
+// in every conference, the stars silently landed on the wrong talks.
+const CONFERENCE_SLUG =
+  String(DATA.conference_name || "").toLowerCase().replace(/[^a-z0-9]+/g, "") || "conference";
+const STORAGE_KEY = "conference.state.v1." + CONFERENCE_SLUG;
 
 // Text-size multiplier bounds and slider step. The Text size slider in the
 // Me page's Settings section sets state.fontScale within these bounds;
@@ -7709,11 +7747,13 @@ function fadeChipBoxes(content, rectIn) {
 function drawMeConnectors(container) {
   const content = container || $("#content");
   if (!content) return;
-  // Remove any prior overlay first — render() wipes innerHTML so this is
+  // Remove any prior overlays first — render() wipes innerHTML so this is
   // usually unnecessary, but it's safe to call repeatedly and protects
   // against resize-handler races.
-  const stale = content.querySelector("#me-connectors");
-  if (stale) stale.remove();
+  for (const id of ["#me-connectors", "#me-conflicts"]) {
+    const stale = content.querySelector(id);
+    if (stale) stale.remove();
+  }
   // Also drop any stale scoot styles from a previous draw — every draw
   // computes them fresh.
   content.querySelectorAll(".bubble[data-scoot]").forEach(b => {
@@ -7726,10 +7766,152 @@ function drawMeConnectors(container) {
     || (content.id === "content" && state.activeTab === "me"
         && currentTopView() === "list");
   if (!showsMeSchedule) return;
+  if (state.schedule.length === 0) return;
 
-  const scheduled = new Set(state.schedule);
-  if (scheduled.size === 0) return;
+  // Elbows first (they may scoot bubbles sideways), then the conflict
+  // backdrops, which measure the settled positions and are inserted ahead
+  // of the SVG so they paint beneath it.
+  drawMeConnectorTree(content);
+  drawMeConflicts(content);
+}
 
+/* Container-relative geometry for the Me overlays, measured via the
+   offsetParent chain rather than getBoundingClientRect()-minus-scroll.
+
+   Why: the overlays are position:absolute; top:0/left:0 inside `content`,
+   so they live in the container's CONTENT coordinate space (origin at the
+   top of the scrollable content, independent of where the container sits
+   on screen and independent of scroll). getBoundingClientRect()-based
+   math has to subtract the container's on-screen top (cr.top) and add
+   scrollTop — but cr.top depends on the chrome above the pane (header +
+   the scroll-indicator bar, which appears partway through the render
+   pipeline). If the connectors are drawn in a frame where that chrome's
+   height differs from the settled value, every coordinate is shifted by
+   a constant (the "blur chip sits ~10px above its label" bug, which was
+   the 28px indicator bar landing between measurement and paint).
+   offsetTop/Left are layout positions relative to the offset parent and
+   don't depend on the chrome or scroll at all, so they're stable
+   whenever we run. */
+function offsetWithin(content, el) {
+  let x = 0, y = 0, node = el;
+  while (node && node !== content) {
+    x += node.offsetLeft;
+    y += node.offsetTop;
+    node = node.offsetParent;
+    if (node && node !== content && !content.contains(node)) break;
+  }
+  return { x, y };
+}
+function rectWithin(content, el) {
+  const o = offsetWithin(content, el);
+  return {
+    top:    o.y,
+    bottom: o.y + el.offsetHeight,
+    left:   o.x,
+    right:  o.x + el.offsetWidth,
+  };
+}
+
+/* Conflict backdrops: behind every run of scheduled items whose time ranges
+   overlap, paint one subtle red band spanning from the first bubble of the
+   run to the last, slightly wider than the bubbles themselves. Bubbles are
+   opaque and paint above, so the band reads as a halo around the run and a
+   tint in the gaps between its members — enough to say "these collide"
+   without shouting.
+
+   What counts as a conflict: two visible scheduled items whose [start, end)
+   ranges intersect (abutting items don't). A talk never conflicts with the
+   session it belongs to, nor with another talk of that same session — those
+   are one commitment, not two (the user attends the session and hears its
+   talks). Items without both timestamps are ignored. Overlap is transitive
+   for drawing purposes: A∩B and B∩C put A, B and C under one band even when
+   A and C themselves don't touch, so a long session that straddles two
+   short talks gets a single band rather than two overlapping ones.
+
+   Positions are measured from the rendered DOM (so hidden past items,
+   scooted bubbles and the Now bucket are all accounted for automatically)
+   and the overlay is inserted as the container's first child, ahead of the
+   connector SVG, so it paints beneath the elbows as well. */
+function drawMeConflicts(content) {
+  const bubbles = [...content.querySelectorAll(".bubble.added[data-bubble-id]")];
+  if (bubbles.length < 2) return;
+
+  const entries = [];
+  for (const b of bubbles) {
+    const id = b.dataset.bubbleId;
+    const item = talkMap[id] || sessionMap[id];
+    if (!item || item.start_ts == null || item.end_ts == null) continue;
+    const s = tsToDate(item.start_ts), e = tsToDate(item.end_ts);
+    if (!s || !e) continue;
+    entries.push({
+      b, id,
+      sid: item.session_id || null,     // parent session id for talks
+      start: s.getTime(), end: e.getTime(),
+      group: null,
+    });
+  }
+  if (entries.length < 2) return;
+
+  const related = (p, q) =>
+    (p.sid && p.sid === q.id) || (q.sid && q.sid === p.id) ||   // talk ↔ own session
+    (p.sid && q.sid && p.sid === q.sid);                        // talks of one session
+  const overlaps = (p, q) => p.start < q.end && q.start < p.end;
+
+  // Union-find over conflicting pairs → connected runs.
+  const parent = entries.map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+  let any = false;
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const p = entries[i], q = entries[j];
+      if (related(p, q) || !overlaps(p, q)) continue;
+      parent[find(i)] = find(j);
+      any = true;
+    }
+  }
+  if (!any) return;
+
+  const runs = new Map();
+  entries.forEach((en, i) => {
+    const r = find(i);
+    // A singleton root is an item with no conflicts; skip it below.
+    let arr = runs.get(r);
+    if (!arr) runs.set(r, arr = []);
+    arr.push(en);
+  });
+
+  const PAD_X = 4, PAD_Y = 4;
+  const host = el("div", { id: "me-conflicts" });
+  host.style.position = "absolute";   // out of flow the instant it exists
+  host.style.top = "0";
+  host.style.left = "0";
+  for (const members of runs.values()) {
+    if (members.length < 2) continue;
+    let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
+    for (const m of members) {
+      const r = rectWithin(content, m.b);
+      if (r.top    < top)    top    = r.top;
+      if (r.bottom > bottom) bottom = r.bottom;
+      if (r.left   < left)   left   = r.left;
+      if (r.right  > right)  right  = r.right;
+    }
+    const band = el("div", {
+      class: "conflict-band",
+      "data-conflict-ids": members.map(m => m.id).join(" "),
+    });
+    band.style.left   = `${Math.round(left - PAD_X)}px`;
+    band.style.top    = `${Math.round(top - PAD_Y)}px`;
+    band.style.width  = `${Math.round(right - left + 2 * PAD_X)}px`;
+    band.style.height = `${Math.round(bottom - top + 2 * PAD_Y)}px`;
+    host.appendChild(band);
+  }
+  if (!host.firstChild) return;
+  content.insertBefore(host, content.firstChild);
+}
+
+/* The session→talk elbow tree itself; see drawMeConnectors above for the
+   gating and the stale-overlay cleanup that precede it. */
+function drawMeConnectorTree(content) {
   // Find scheduled session bubbles and group them with their scheduled
   // child talks (matched via the data-session-id attribute that
   // makeBubble emits).
@@ -7750,42 +7932,9 @@ function drawMeConnectors(container) {
   }
   if (groups.length === 0) return;
 
-  // Container-relative coords in the SVG overlay's space, measured via the
-  // offsetParent chain rather than getBoundingClientRect()-minus-scroll.
-  //
-  // Why: the overlay is position:absolute; top:0/left:0 inside `content`,
-  // so it lives in the container's CONTENT coordinate space (origin at the
-  // top of the scrollable content, independent of where the container sits
-  // on screen and independent of scroll). getBoundingClientRect()-based
-  // math has to subtract the container's on-screen top (cr.top) and add
-  // scrollTop — but cr.top depends on the chrome above the pane (header +
-  // the scroll-indicator bar, which appears partway through the render
-  // pipeline). If the connectors are drawn in a frame where that chrome's
-  // height differs from the settled value, every coordinate is shifted by
-  // a constant (the "blur chip sits ~10px above its label" bug, which was
-  // the 28px indicator bar landing between measurement and paint).
-  // offsetTop/Left are layout positions relative to the offset parent and
-  // don't depend on the chrome or scroll at all, so they're stable
-  // whenever we run.
-  const offsetIn = (el) => {
-    let x = 0, y = 0, node = el;
-    while (node && node !== content) {
-      x += node.offsetLeft;
-      y += node.offsetTop;
-      node = node.offsetParent;
-      if (node && node !== content && !content.contains(node)) break;
-    }
-    return { x, y };
-  };
-  const rectIn = (el) => {
-    const o = offsetIn(el);
-    return {
-      top:    o.y,
-      bottom: o.y + el.offsetHeight,
-      left:   o.x,
-      right:  o.x + el.offsetWidth,
-    };
-  };
+  // Container-relative coords in the SVG overlay's space (see offsetWithin
+  // for why the offsetParent chain and not getBoundingClientRect()).
+  const rectIn = (el) => rectWithin(content, el);
 
   // Step 1 — measure each group's geometry. The spine drops from the
   // session bubble's BOTTOM-LEFT down to the LAST child's vertical
@@ -7938,7 +8087,7 @@ function drawMeConnectors(container) {
   // Step 5 — build the SVG. Size it to the container's full content box:
   // clientWidth (excludes scrollbar) for width, scrollHeight for the full
   // scrollable height. These are layout values independent of scroll, in
-  // the same space as offsetIn() above.
+  // the same space as offsetWithin().
   const svgW = content.clientWidth;
   const svgH = content.scrollHeight;
   const svg = document.createElementNS(SVG_NS, "svg");
