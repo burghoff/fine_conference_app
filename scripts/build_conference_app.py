@@ -2388,6 +2388,34 @@ def enrich_affiliations(data: dict) -> dict:
 # HTML template + main
 # =============================================================================
 HTML_TEMPLATE = r"""<!DOCTYPE html>
+<!--!
+  =====================================================================
+   THIS FILE IS A WEB APP.  IF YOU ARE READING THIS, IT WAS OPENED AS
+   TEXT INSTEAD OF IN A BROWSER.
+  =====================================================================
+
+   The conference program is inside this one file. Open it in a web
+   browser and it becomes the app. There is nothing to install, and no account needed.
+
+   ANDROID
+     Long-press the file (or tap its menu) -> "Open with" -> Chrome,
+     Firefox or Samsung Internet. From a messaging app, save the
+     file first, then open it from the Files / My Files app.
+
+   IPHONE / IPAD
+     Save the file to the Files app, then tap it there. If it still
+     shows text, tap the Share icon and choose Safari, Chrome or
+     another browser from the list.
+
+   WINDOWS / MAC / LINUX
+     Double-click the file, or right-click -> "Open with" -> your
+     browser. Dragging the file onto an open browser window also
+     works.
+
+   Your schedule and notes are saved in that browser, so keep
+   opening the file the same way on the same device.
+  =====================================================================
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -3125,6 +3153,15 @@ body[data-active-view="session-detail"] .abstract-body {
 .bubble.added .schedule-btn {
   background: var(--accent); color: white;
 }
+/* "Implicit" — a talk that is on the schedule only through its scheduled
+   session (see isOnSchedule). It keeps the − (it can be taken off), but is
+   not shown as added in its own right: the same thin outline as a .partial
+   session, and the plain, unfilled circle. */
+.bubble.added.implicit { box-shadow: inset 0 0 0 1px var(--accent-faint); }
+.bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.55); color: var(--text); }
+@media (prefers-color-scheme: dark) {
+  .bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.12); }
+}
 .schedule-btn:active { transform: translateY(-50%) scale(.92); }
 
 /* ── Empty state ───────────────────────────────────────────────────── */
@@ -3399,6 +3436,12 @@ body[data-active-view="session-detail"] .abstract-body {
   .dh-add { background: rgba(255,255,255,.14); }
 }
 .dh-add.added { background: var(--accent); color: white; }
+/* A talk on the schedule only through its session: − on the plain circle
+   (see .bubble.added.implicit). */
+.dh-add.added.implicit { background: rgba(255,255,255,.55); color: var(--text); }
+@media (prefers-color-scheme: dark) {
+  .dh-add.added.implicit { background: rgba(255,255,255,.14); }
+}
 .dh-add:active { transform: scale(.92); }
 
 .section-title {
@@ -3718,41 +3761,43 @@ body.has-indicator #scroll-indicator { display: flex; }
    from the sync sheet so the visual is consistent — just adds the
    toggleable day grid. Each tile is a button; .selected fills it with
    the accent color. */
-.dr-day-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
-  gap: 8px;
-  margin: 12px 0 4px;
-}
-.dr-day {
-  display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  gap: 2px;
-  min-height: 56px;
-  padding: 8px 6px;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  color: var(--text);
-  border: 1px solid var(--line);
-  -webkit-tap-highlight-color: transparent;
-  transition: background .12s ease, color .12s ease, border-color .12s ease;
-}
-.dr-day:active { background: var(--accent-soft); }
-.dr-day.selected {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-}
-.dr-day-dow {
+.dr-range { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 4px; }
+.dr-range-pair { display: flex; gap: 8px; }
+.dr-range-select-day  { flex: 3; min-width: 0; }
+.dr-range-select-hour { flex: 2; min-width: 0; }
+.dr-range-field {
+  flex: 1; display: flex; flex-direction: column; gap: 4px;
   font-size: calc(11px * var(--fs));
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
-  opacity: .85;
+  color: var(--muted);
 }
-.dr-day-num {
+.dr-range-day {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+  font-size: calc(12px * var(--fs));
+}
+.dr-range-select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
   font-size: calc(14px * var(--fs));
   font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dr-hours-foot { display: flex; justify-content: flex-end; gap: 16px; margin-top: 8px; }
+.dr-hours-link {
+  background: none; border: 0; padding: 4px 0;
+  color: var(--accent);
+  font-size: calc(12px * var(--fs));
 }
 #types-panel {
   position: fixed;
@@ -4420,6 +4465,8 @@ function defaultState() {
     typesPanelOpen: false,
     lastSyncAt: null,         // epoch ms of last successful Paste (import)
     selectedDates: [],        // 'YYYY-MM-DD' filter; [] = show all days
+    selectedTimes: {},        // 'YYYY-MM-DD' -> {from, to} clock hours: only that
+                              // window of the day; a day absent here is whole
     notes: {},                // {itemId: "free text"} — keyed by session OR talk id
     // Sessions list: ids of sessions currently EXPANDED inline (their talks +
     // full detail shown directly under the bubble, in place of navigating to a
@@ -4427,6 +4474,10 @@ function defaultState() {
     // part of the sync code (see buildSyncPayload), since it's a transient view
     // preference, not schedule data. Multiple may be open at once.
     expandedSessions: [],
+    // Me schedule: ids of scheduled sessions the user has opened up to list
+    // their talks (see renderMe). Separate from expandedSessions — that one is
+    // the Sessions list — and local-only for the same reason.
+    meExpandedSessions: [],
     // Width of the wide-screen "Me" pane, in CSS pixels. null = use the
     // default (one third of the viewport). Set by dragging the divider;
     // persisted locally and included in the sync code so the layout
@@ -4485,6 +4536,8 @@ function loadState() {
       }
     }
     delete s.dateRange;
+    s.selectedDates = contiguousDays(s.selectedDates);
+    s.selectedTimes = sanitizeSelectedTimes(s.selectedTimes, s.selectedDates);
     // Migration: synthesize `scheduleLog` for users whose state predates
     // it. Every currently-scheduled id gets a baseline "add" entry; any
     // subsequent add or delete (on any device) will outrank this on
@@ -4499,6 +4552,7 @@ function loadState() {
       }
     }
     if (!Array.isArray(s.expandedSessions)) s.expandedSessions = [];
+    if (!Array.isArray(s.meExpandedSessions)) s.meExpandedSessions = [];
     // Drop any trailing "searchresults:" views from each restored nav stack.
     // Click-searches (tapping an author/affiliation/presider) push a TEMPORARY
     // results view onto the current tab's stack; persisting them means a reload
@@ -4597,6 +4651,16 @@ if (Array.isArray(state.expandedSessions) && state.expandedSessions.length) {
   const kept = state.expandedSessions.filter(isExpandableSession);
   if (kept.length !== state.expandedSessions.length) {
     state.expandedSessions = kept;
+    saveState();
+  }
+}
+// Same for the Me schedule's opened-up sessions: only a session that is still
+// in the schedule and has talks can be open there.
+if (Array.isArray(state.meExpandedSessions) && state.meExpandedSessions.length) {
+  const kept = state.meExpandedSessions.filter(
+    id => isExpandableSession(id) && state.schedule.includes(id));
+  if (kept.length !== state.meExpandedSessions.length) {
+    state.meExpandedSessions = kept;
     saveState();
   }
 }
@@ -4963,8 +5027,11 @@ function recordScheduleOp(id, op) {
     _redoStack = [];          // a fresh user action invalidates the redo branch
   }
 }
-function beginUndoBatch() { _undoBatch = []; }
+let _undoBatchDepth = 0;
+function beginUndoBatch() { if (_undoBatchDepth++ === 0) _undoBatch = []; }
 function endUndoBatch() {
+  if (--_undoBatchDepth > 0) return;       // an inner batch: the outer one owns it
+  _undoBatchDepth = 0;
   if (_undoBatch && _undoBatch.length) { _undoStack.push(_undoBatch); _redoStack = []; }
   _undoBatch = null;
 }
@@ -4977,8 +5044,11 @@ function undoSchedule() {
   if (!_undoStack.length) return;
   const tx = _undoStack.pop();
   _replayingSchedule = true;
-  for (let i = tx.length - 1; i >= 0; i--) _setScheduled(tx[i].id, tx[i].op === "del");
-  _replayingSchedule = false;
+  try {
+    withDeferredRefresh(() => {
+      for (let i = tx.length - 1; i >= 0; i--) _setScheduled(tx[i].id, tx[i].op === "del");
+    });
+  } finally { _replayingSchedule = false; }
   _redoStack.push(tx);
   applySelection();
 }
@@ -4986,8 +5056,11 @@ function redoSchedule() {
   if (!_redoStack.length) return;
   const tx = _redoStack.pop();
   _replayingSchedule = true;
-  for (const entry of tx) _setScheduled(entry.id, entry.op === "add");
-  _replayingSchedule = false;
+  try {
+    withDeferredRefresh(() => {
+      for (const entry of tx) _setScheduled(entry.id, entry.op === "add");
+    });
+  } finally { _replayingSchedule = false; }
   _undoStack.push(tx);
   applySelection();
 }
@@ -5019,56 +5092,115 @@ function toggleScheduled(id) {
   //   bubble must be inserted or removed somewhere. Bigger but localized
   //   work, and renderMePane now benefits from the IntersectionObserver-
   //   driven fit (only visible bylines refit).
-  const isAdded = op === "add";
+  //
+  // What can change look: this item's own bubbles; for a talk, its session's
+  // (the .partial ring); and for a session, every one of its talks — a
+  // scheduled session shows all its talks as added (see isOnSchedule).
+  invalidatePartial();
+  const dirty = _dirtyScheduled || (_dirtyScheduled = new Set());
+  dirty.add(id);
+  const t = talkMap[id];
+  if (t && t.session_id) dirty.add(t.session_id);
+  const sess = sessionMap[id];
+  if (sess) for (const tid of (sess.talk_ids || [])) dirty.add(tid);
 
-  // Flip .added on every left-pane bubble for this item id (a session and a
-  // talk are never the same id, so this is exactly the right set of nodes).
-  document.querySelectorAll(
-    `#content .bubble[data-bubble-id="${CSS.escape(id)}"]`
-  ).forEach(b => {
-    b.classList.toggle("added", isAdded);
-    if (isAdded) b.classList.remove("partial");   // can't be both
+  if (_deferScheduleRefresh) return;
+  flushScheduledDom();
+  refreshAfterScheduleChange();
+}
+
+/* ---- a scheduled session carries all its talks --------------------------
+   Adding a session adds the whole session, so every talk in it is on the
+   schedule too — IMPLICITLY: the talks are not written to state.schedule
+   (only the session id is), they are just shown as added wherever they
+   appear, with a − instead of a +.
+
+   Taking one of those talks off means the session as a whole can no longer be
+   on the schedule, so − on a talk of a scheduled session SPLITS the session:
+   the session and that talk go, and every other talk of the session is added
+   in its own right (see splitSessionAtTalk). */
+function isOnSchedule(id) {
+  if (state.schedule.includes(id)) return true;
+  const t = talkMap[id];
+  return !!(t && t.session_id && state.schedule.includes(t.session_id));
+}
+/* What a press on an item's +/− does. */
+function toggleOnSchedule(id) {
+  const t = talkMap[id];
+  if (t && t.session_id && state.schedule.includes(t.session_id)) {
+    splitSessionAtTalk(t.session_id, id);
+  } else {
+    toggleScheduled(id);
+  }
+}
+
+/* Bring the left pane's existing bubbles (and an open detail head) in line
+   with the schedule for the ids toggleScheduled marked dirty: .added,
+   .implicit, .partial and the +/− label. */
+let _dirtyScheduled = null;
+function flushScheduledDom() {
+  const dirty = _dirtyScheduled;
+  _dirtyScheduled = null;
+  if (!dirty || !dirty.size) return;
+  const sched = new Set(state.schedule);
+  const partial = partialSessionIds();
+  const lookOf = (id) => {
+    const t = talkMap[id];
+    const explicit = sched.has(id);
+    const implicit = !explicit && !!(t && t.session_id && sched.has(t.session_id));
+    return { t, implicit, added: explicit || implicit };
+  };
+  const apply = (b) => {
+    const id = b.dataset.bubbleId;
+    const look = lookOf(id);
+    b.classList.toggle("added", look.added);
+    b.classList.toggle("implicit", look.implicit);
+    b.classList.toggle("partial", !look.t && !look.added && partial.has(id));
     const btn = b.querySelector(".schedule-btn");
     if (btn) btn.setAttribute("aria-label",
-      isAdded ? "Remove from schedule" : "Add to schedule");
-  });
-
-  // If a detail view (talk or session) for this id is currently showing, its
-  // header has a .dh-add button whose visual state must also flip. The
-  // detail head is identified by data-detail-id (annotated in
-  // renderTalkDetail / buildSessionHead).
-  const detailHead = document.querySelector(
-    `#content .detail-head[data-detail-id="${CSS.escape(id)}"]`
-  );
-  if (detailHead) {
-    const dh = detailHead.querySelector(".dh-add");
-    if (dh) {
-      dh.classList.toggle("added", isAdded);
-      dh.setAttribute("aria-label",
-        isAdded ? "Remove from schedule" : "Add to schedule");
+      look.added ? "Remove from schedule" : "Add to schedule");
+  };
+  if (dirty.size > 6) {
+    // A session toggle touches all its talks: one pass beats a query per id.
+    document.querySelectorAll("#content .bubble[data-bubble-id]").forEach(b => {
+      if (dirty.has(b.dataset.bubbleId)) apply(b);
+    });
+  } else {
+    for (const id of dirty) {
+      document.querySelectorAll(
+        `#content .bubble[data-bubble-id="${CSS.escape(id)}"]`
+      ).forEach(apply);
     }
   }
+  // A detail view (talk or session) for a dirty id: its header's .dh-add
+  // button flips too. The head is identified by data-detail-id (annotated in
+  // renderTalkDetail / buildSessionHead).
+  document.querySelectorAll("#content .detail-head[data-detail-id]").forEach(head => {
+    if (!dirty.has(head.dataset.detailId)) return;
+    const dh = head.querySelector(".dh-add");
+    if (!dh) return;
+    const look = lookOf(head.dataset.detailId);
+    dh.classList.toggle("added", look.added);
+    dh.classList.toggle("implicit", look.implicit);
+    dh.setAttribute("aria-label", look.added ? "Remove from schedule" : "Add to schedule");
+  });
+}
 
-  // Session bubbles show a .partial indicator when ANY of their talks are
-  // scheduled but the session itself is not. A talk toggle can flip the
-  // parent session's partial state; a session toggle can clear or restore
-  // its own partial state. Invalidate the cache and recompute for affected
-  // sessions.
-  invalidatePartial();
-  const t = talkMap[id];
-  const affectedSessionIds = [];
-  if (t && t.session_id) affectedSessionIds.push(t.session_id);
-  if (sessionMap[id]) affectedSessionIds.push(id);
-  for (const sid of affectedSessionIds) {
-    document.querySelectorAll(
-      `#content .bubble[data-bubble-id="${CSS.escape(sid)}"]`
-    ).forEach(sb => {
-      const sessionAdded = state.schedule.includes(sid);
-      const partial = !sessionAdded && partialSessionIds().has(sid);
-      sb.classList.toggle("partial", partial);
-    });
-  }
+/* Run several schedule changes as one: the targeted updates and the Me
+   redraw happen once, after the last of them. Nests. */
+function withDeferredRefresh(fn) {
+  if (_deferScheduleRefresh) { fn(); return; }
+  _deferScheduleRefresh = true;
+  try { fn(); } finally { _deferScheduleRefresh = false; }
+  if (!_dirtyScheduled) return;            // nothing actually changed
+  flushScheduledDom();
+  refreshAfterScheduleChange();
+}
 
+/* What a schedule change needs redrawn beyond the targeted updates above.
+   withDeferredRefresh holds it back so several toggles redraw once. */
+let _deferScheduleRefresh = false;
+function refreshAfterScheduleChange() {
   // Re-render the Me pane (right pane on wide layouts).
   if (isWide()) {
     renderMePane();
@@ -5080,6 +5212,110 @@ function toggleScheduled(id) {
   }
 
   refreshTypesPanel();
+}
+
+/* ---- conflicts between a scheduled session and something else ----------
+   A scheduled session is one bubble on the Me schedule until it is opened up
+   (a tap — see renderMe), so when it collides with another scheduled item a
+   backdrop around it could only say "somewhere in this (often long)
+   session". Instead, a session that has a conflict is opened up
+   automatically: ALL its talks are listed under it, and the conflict is
+   drawn only around the individual talks that overlap.
+
+   That only helps when the talks carry the timing — at least two different
+   start times. A poster session (every poster spans the whole session), a
+   single-talk session or one with untimed talks stays a single bubble and
+   conflicts as a whole, as before. */
+function sessionTalks(s) {
+  return ((s && s.talk_ids) || []).map(tid => talkMap[tid]).filter(Boolean);
+}
+const _talksCarryTiming = new Map();
+function sessionTalksCarryTiming(s) {
+  if (!s) return false;
+  let v = _talksCarryTiming.get(s.id);
+  if (v === undefined) {
+    const starts = new Set(sessionTalks(s)
+      .filter(t => t.start_ts && t.end_ts).map(t => t.start_ts));
+    v = starts.size >= 2;
+    _talksCarryTiming.set(s.id, v);
+  }
+  return v;
+}
+
+/* Which scheduled sessions are opened up on the Me schedule, and which of
+   their talks are therefore shown without being in the schedule themselves.
+   Works on what the Me list would actually show (Concluded toggle, Day
+   selector), with the same overlap rule as drawMeConflicts: [start, end)
+   ranges intersect, and a session and its own talks are one commitment. */
+function meConflictModel() {
+  const sched = new Set(state.schedule);
+  const visible = (it) =>
+    (state.showPast || (!isPast(it) && !isWithdrawn(it))) && passesDayFilter(it);
+  const atoms = [];           // the units that can collide
+  const push = (it, key, owner) => {
+    const st = tsToDate(it.start_ts), en = tsToDate(it.end_ts);
+    if (!st || !en || !visible(it)) return;
+    atoms.push({ key, owner, start: st.getTime(), end: en.getTime() });
+  };
+  const covered = new Set();  // talks standing in for their scheduled session
+  for (const id of state.schedule) {
+    const s = sessionMap[id];
+    if (!s) continue;
+    if (sessionTalksCarryTiming(s) && visible(s)) {
+      for (const t of sessionTalks(s)) { covered.add(t.id); push(t, s.id, s.id); }
+    } else {
+      push(s, s.id, null);
+    }
+  }
+  for (const id of state.schedule) {
+    const t = talkMap[id];
+    if (t && !covered.has(id)) push(t, t.session_id || id, null);
+  }
+  atoms.sort((a, b) => a.start - b.start);
+  const expanded = new Set();
+  for (let i = 0; i < atoms.length; i++) {
+    for (let j = i + 1; j < atoms.length && atoms[j].start < atoms[i].end; j++) {
+      if (atoms[i].key === atoms[j].key) continue;
+      if (atoms[i].owner) expanded.add(atoms[i].owner);
+      if (atoms[j].owner) expanded.add(atoms[j].owner);
+    }
+  }
+  const implicit = new Set();
+  for (const sid of expanded) {
+    for (const t of sessionTalks(sessionMap[sid])) if (!sched.has(t.id)) implicit.add(t.id);
+  }
+  return { expanded, implicit };
+}
+
+/* − on a talk of a scheduled session: the user is giving up THAT talk, so
+   the session as a whole can no longer be in the schedule. Remove the session
+   and the talk, and keep every other talk — adding the ones that were only
+   on the schedule through the session. One undo step, one redraw. */
+function splitSessionAtTalk(sid, tid) {
+  const s = sessionMap[sid];
+  if (!s || !state.schedule.includes(sid)) { toggleScheduled(tid); return; }
+  beginUndoBatch();
+  try {
+    withDeferredRefresh(() => {
+      _setScheduled(sid, false);
+      for (const t of sessionTalks(s)) _setScheduled(t.id, t.id !== tid);
+    });
+  } finally {
+    endUndoBatch();
+  }
+}
+
+/* Me schedule: open up / close a scheduled session (a tap on its bubble).
+   `forced` — the session is open because it has a conflict (meConflictModel),
+   which a tap can't close. */
+function toggleMeSessionExpanded(id, forced) {
+  if (forced) { flashToast("Session cannot be closed while it has a conflict."); return; }
+  const set = new Set(state.meExpandedSessions || []);
+  if (set.has(id)) set.delete(id); else set.add(id);
+  state.meExpandedSessions = [...set];
+  saveState();
+  // Keep the tapped session where it is while its talks appear/disappear.
+  if (isWide()) renderMePane(); else rerenderPreservingAnchor();
 }
 
 /* Sessions list: expand/collapse a session inline (show its full detail +
@@ -5217,17 +5453,30 @@ function flashNoTalksNotice(id) {
 
 function makeBubble(item, opts = {}) {
   const isTalk = !!item.session_id;
-  const added  = state.schedule.includes(item.id);
+  // A talk of a scheduled session is on the schedule IMPLICITLY: it shows as
+  // added in every view without being in state.schedule itself, and its −
+  // splits the session (see isOnSchedule / toggleOnSchedule).
+  const explicit = state.schedule.includes(item.id);
+  const implicit = !explicit && isTalk && state.schedule.includes(item.session_id);
+  const added    = explicit || implicit;
+  const onToggle = () => toggleOnSchedule(item.id);
   // Sessions only: signal "interest" when one or more of the session's
   // talks is in the schedule but the session itself isn't.
   const partial = !isTalk && !added && partialSessionIds().has(item.id);
 
   // In the Sessions list, tapping a session expands it inline (full detail +
   // talks under the bubble) rather than navigating to a separate Session
-  // detail view. `expandable` is set only by the Sessions list; talks are
+  // detail view. `expandable` is set by the Sessions list, and by the Me
+  // schedule for its scheduled sessions — there the open/closed state and the
+  // tap handler are the caller's (`opts.expanded` / `opts.onExpand`), since
+  // opening a session on Me lists its talks in the schedule itself. Talks are
   // never expandable.
   const expandable = !!opts.expandable && !isTalk;
-  const expanded   = expandable && isSessionExpanded(item.id);
+  const expanded   = expandable &&
+    (opts.expanded !== undefined ? !!opts.expanded : isSessionExpanded(item.id));
+  const doExpand = () => {
+    if (opts.onExpand) opts.onExpand(); else toggleSessionExpanded(item.id);
+  };
 
   // A session with no talks to drill into (a meal, break, reception, or other
   // standalone event). Hatch it so it reads as "nothing to open here" and
@@ -5238,6 +5487,7 @@ function makeBubble(item, opts = {}) {
     "bubble",
     `clr-${item.color || "neutral"}`,
     added    ? "added"    : "",
+    implicit ? "implicit" : "",
     partial  ? "partial"  : "",
     expanded ? "expanded" : "",
     emptySession ? "empty-session" : "",
@@ -5265,12 +5515,12 @@ function makeBubble(item, opts = {}) {
       // opening the detail (see inAddZone), so it's hard to overshoot the
       // small circle and land on the bubble. The +/- circle itself has its
       // own handler (stopPropagation), so this only catches the surround.
-      if (inAddZone(e.clientX, e.clientY)) { toggleScheduled(item.id); return; }
+      if (inAddZone(e.clientX, e.clientY)) { onToggle(); return; }
       // A quick press: the chevron gutter and the body both expand (a hold opens
       // detail instead — see bubblePressAction).
       const act = bubblePressAction(isTalk, expandable, emptySession,
                                     inExpandZone(e.clientX), false);
-      if (act === "expand")  { toggleSessionExpanded(item.id); return; }
+      if (act === "expand")  { doExpand(); return; }
       if (act === "notalks") { flashNoTalksNotice(item.id); return; }
       navigate(isTalk ? `talk:${item.id}` : `session:${item.id}`);
     },
@@ -5295,6 +5545,7 @@ function makeBubble(item, opts = {}) {
   // bar plus the chevron). A click here toggles the inline expand/collapse under
   // the chevron model. Measured live so it tracks --sp scaling and title wrap.
   function inExpandZone(x) {
+    if (opts.noGutter) return false;       // no chevron drawn (Me schedule)
     const t = wrap.querySelector(".bubble-title");
     if (!t) return false;
     return x < t.getBoundingClientRect().left;
@@ -5345,7 +5596,7 @@ function makeBubble(item, opts = {}) {
         lpTimer = null;
         wrap._lpFired = true;        // suppress the click that follows on release
         const act = bubblePressAction(isTalk, expandable, emptySession, pdGutter, true);
-        if (act === "expand") toggleSessionExpanded(item.id);
+        if (act === "expand") doExpand();
         else if (act === "notalks") flashNoTalksNotice(item.id);
         else navigate(detailView);
       }, LP_MS);
@@ -5450,7 +5701,7 @@ function makeBubble(item, opts = {}) {
   wrap.appendChild(el("button", {
     class: "schedule-btn",
     "aria-label": added ? "Remove from schedule" : "Add to schedule",
-    onclick: (e) => { e.stopPropagation(); toggleScheduled(item.id); },
+    onclick: (e) => { e.stopPropagation(); onToggle(); },
   }));
 
   return wrap;
@@ -5996,6 +6247,16 @@ let _bylineSearchCtx = null;
 /* list rendering                                                   */
 /* =============================================================== */
 
+/* The global Day selector: does the item fall in the chosen range? */
+function passesDayFilter(it) {
+  const sel = state.selectedDates || [];
+  if (!sel.length || !it.start_ts) return true;   // no filter; undated rows pass
+  const day = it.start_ts.slice(0, 10);
+  if (!sel.includes(day)) return false;
+  const win = (state.selectedTimes || {})[day];
+  return !win || itemInTimeWindow(it, win);
+}
+
 function renderTimeGrouped(container, items, opts = {}) {
   const showConcluded = !!state.showPast;
   // When the toggle is off we hide BOTH past and withdrawn items (neither can
@@ -6012,16 +6273,7 @@ function renderTimeGrouped(container, items, opts = {}) {
   }
   // Day filter — global, applies on every list view but bypassed for
   // detail-view talks-of-a-session (which set alwaysAll).
-  if (!opts.alwaysAll) {
-    const sel = state.selectedDates || [];
-    if (sel.length) {
-      const selSet = new Set(sel);
-      filtered = filtered.filter(it => {
-        if (!it.start_ts) return true;     // undated rows pass through
-        return selSet.has(it.start_ts.slice(0, 10));
-      });
-    }
-  }
+  if (!opts.alwaysAll) filtered = filtered.filter(passesDayFilter);
 
   if (filtered.length === 0) {
     container.appendChild(el("p", { class: "empty" },
@@ -6077,10 +6329,11 @@ function renderTimeGrouped(container, items, opts = {}) {
   const viewItems = nowItems.concat(filtered);
   for (const it of viewItems) {
     if (!it.session_id) continue;                   // sessions skipped
-    if (!scheduledSet.has(it.id)) continue;         // unscheduled talks don't get added class
     const sid = it.session_id;
     if (!inViewIds.has(sid)) continue;              // parent not visible
     if (!scheduledSet.has(sid)) continue;           // parent not scheduled (no .added)
+    // (A scheduled parent makes the talk added too, whether or not the talk
+    // is in the schedule itself — see isOnSchedule.)
     connectorIds.add(sid);
   }
 
@@ -6226,6 +6479,7 @@ function renderTimeGrouped(container, items, opts = {}) {
       frag.appendChild(makeBubble(it, {
         inlineTime: !!opts.inlineTime,
         expandable: !!opts.expandable,
+        ...(opts.bubbleOpts ? opts.bubbleOpts(it) : null),
       }));
       // Inline expansion for an open session in the Now bucket — same as the
       // main loop below. Without this, tapping a "Now" session bubble fell
@@ -6262,6 +6516,7 @@ function renderTimeGrouped(container, items, opts = {}) {
     frag.appendChild(makeBubble(it, {
       inlineTime: !!opts.inlineTime,
       expandable: !!opts.expandable,
+      ...(opts.bubbleOpts ? opts.bubbleOpts(it) : null),
     }));
     // Sessions list inline expansion: when a session is open, render its
     // talk bubbles in a wrapper right beneath it. The session's own detail
@@ -6544,7 +6799,8 @@ function renderTalkDetail(c, tid) {
   const t = talkMap[tid];
   if (!t) { c.appendChild(el("p", { class: "empty" }, "Talk not found.")); return; }
   const s = sessionMap[t.session_id];
-  const added = state.schedule.includes(t.id);
+  const added = isOnSchedule(t.id);      // in the schedule, or its session is
+  const implicit = added && !state.schedule.includes(t.id);
 
   // data-detail-id lets toggleScheduled find this head's .dh-add button to
   // flip its .added class in lockstep with the schedule state, so a tap on
@@ -6570,9 +6826,9 @@ function renderTalkDetail(c, tid) {
   if (t.status && t.status.toLowerCase() !== "sessioned")
     head.appendChild(el("div", { class: "dh-meta" }, `Status: ${t.status}`));
   head.appendChild(el("button", {
-    class: `dh-add${added ? " added" : ""}`,
+    class: `dh-add${added ? " added" : ""}${implicit ? " implicit" : ""}`,
     "aria-label": added ? "Remove from schedule" : "Add to schedule",
-    onclick: () => toggleScheduled(t.id),
+    onclick: () => toggleOnSchedule(t.id),
   }));
   c.appendChild(head);
 
@@ -7415,9 +7671,17 @@ function renderMe(c) {
   // two-pane Me views look the same and neither carries an inline banner.
 
   const ids = scheduledIds();
+  // A scheduled session is one bubble that stands for all its talks. Tapping
+  // it opens it up — its talks are then listed too, each in its own time slot
+  // and shown as added (they are on the schedule through the session) — and a
+  // long-press opens the Session detail, as in the Sessions list. A session
+  // with a conflict is opened up automatically (see meConflictModel).
+  const conflicts = meConflictModel();
+  const opened = new Set(state.meExpandedSessions || []);
+  const isOpen = (sid) => ids.has(sid) && (opened.has(sid) || conflicts.expanded.has(sid));
   const items = [
     ...DATA.sessions.filter(s => ids.has(s.id)),
-    ...DATA.talks   .filter(t => ids.has(t.id)),
+    ...DATA.talks   .filter(t => ids.has(t.id) || isOpen(t.session_id)),
   ].sort((a, b) => cmpTs(a.start_ts, b.start_ts));
 
   if (items.length === 0) {
@@ -7426,7 +7690,15 @@ function renderMe(c) {
     // Still show the general conference-notes section, copy button, and
     // attribution below, so notes can be taken even with an empty schedule.
   } else {
-    renderTimeGrouped(c, items, { ignoreTypes: true });
+    renderTimeGrouped(c, items, {
+      ignoreTypes: true,
+      // A talk-less session (a meal, a reception) has nothing to open: a tap
+      // goes straight to its detail, as before.
+      bubbleOpts: (it) => (!it.session_id && isExpandableSession(it.id))
+        ? { expandable: true, expanded: isOpen(it.id), noGutter: true,
+            onExpand: () => toggleMeSessionExpanded(it.id, conflicts.expanded.has(it.id)) }
+        : null,
+    });
   }
 
   // General conference notes — not tied to any session/talk. Stored under the
@@ -7472,12 +7744,16 @@ function renderMe(c) {
   // carries at least a name, render two lines "<conference> data curated by"
   // / "<name, affiliation>"; the "<name, affiliation>" text links out when a
   // curator.link is supplied, and is plain (still styled muted) when it isn't.
-  // With no curator (or no curator name) nothing is added and the attribution
-  // and rights below sit directly under each other.
+  // The block always ends with the size of the program, "X sessions, Y talks".
+  // With no curator (or no curator name) the block is instead just the
+  // conference name over that count, in the same place and style.
   const curator = DATA.curator || null;
   const curatorName = curator && (curator.name || "").trim();
+  const confName = (DATA.conference_name || "Conference").trim();
+  const countOf = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+  const programSize =
+    `${countOf(DATA.sessions.length, "session")}, ${countOf(DATA.talks.length, "talk")}`;
   if (curatorName) {
-    const confName = (DATA.conference_name || "Conference").trim();
     const curatorAff = (curator.affiliation || "").trim();
     // "name, affiliation" when an affiliation exists, otherwise just the name.
     const curatorText = curatorAff ? (curatorName + ", " + curatorAff)
@@ -7495,6 +7771,14 @@ function renderMe(c) {
       confName + " data curated by",
       el("br"),
       curatorCredit,
+      el("br"),
+      programSize,
+    ]));
+  } else {
+    about.appendChild(el("div", { class: "me-curator" }, [
+      confName,
+      el("br"),
+      programSize,
     ]));
   }
 
@@ -7813,14 +8097,17 @@ function rectWithin(content, el) {
 }
 
 /* Conflict backdrops: behind every run of scheduled items whose time ranges
-   overlap, paint one subtle red band spanning from the first bubble of the
-   run to the last, slightly wider than the bubbles themselves. Bubbles are
+   overlap, paint a subtle red band around them, slightly wider than the
+   bubbles themselves (one band per stretch of adjacent bubbles in the run). Bubbles are
    opaque and paint above, so the band reads as a halo around the run and a
    tint in the gaps between its members — enough to say "these collide"
    without shouting.
 
    What counts as a conflict: two visible scheduled items whose [start, end)
-   ranges intersect (abutting items don't). A talk never conflicts with the
+   ranges intersect (abutting items don't). A session whose talks carry the
+   timing is never banded itself: when it has a conflict renderMe lists all
+   its talks (meConflictModel), and the band goes around the individual talks
+   that overlap. A talk never conflicts with the
    session it belongs to, nor with another talk of that same session — those
    are one commitment, not two (the user attends the session and hears its
    talks). Items without both timestamps are ignored. Overlap is transitive
@@ -7841,6 +8128,11 @@ function drawMeConflicts(content) {
     const id = b.dataset.bubbleId;
     const item = talkMap[id] || sessionMap[id];
     if (!item || item.start_ts == null || item.end_ts == null) continue;
+    if (!item.session_id && sessionTalksCarryTiming(item)) continue;   // its talks stand in
+    // ...and the other way round: a session whose talks DON'T carry the
+    // timing conflicts as one bubble, so talks listed only through it stay out.
+    if (item.session_id && b.classList.contains("implicit")
+        && !sessionTalksCarryTiming(sessionMap[item.session_id])) continue;
     const s = tsToDate(item.start_ts), e = tsToDate(item.end_ts);
     if (!s || !e) continue;
     entries.push({
@@ -7885,25 +8177,35 @@ function drawMeConflicts(content) {
   host.style.position = "absolute";   // out of flow the instant it exists
   host.style.top = "0";
   host.style.left = "0";
+  // A band must not swallow a bubble that isn't part of the conflict (the
+  // session bubble sitting between an outside talk and the session's own
+  // conflicting talk, say), so a run is drawn as one band per stretch of
+  // members that are adjacent in the list.
+  const order = new Map([...content.querySelectorAll(".bubble")].map((b, i) => [b, i]));
   for (const members of runs.values()) {
     if (members.length < 2) continue;
-    let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
-    for (const m of members) {
-      const r = rectWithin(content, m.b);
-      if (r.top    < top)    top    = r.top;
-      if (r.bottom > bottom) bottom = r.bottom;
-      if (r.left   < left)   left   = r.left;
-      if (r.right  > right)  right  = r.right;
+    members.sort((p, q) => order.get(p.b) - order.get(q.b));
+    const ids = members.map(m => m.id).join(" ");
+    for (let i = 0; i < members.length;) {
+      let j = i;
+      while (j + 1 < members.length
+             && order.get(members[j + 1].b) === order.get(members[j].b) + 1) j++;
+      let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
+      for (let k = i; k <= j; k++) {
+        const r = rectWithin(content, members[k].b);
+        if (r.top    < top)    top    = r.top;
+        if (r.bottom > bottom) bottom = r.bottom;
+        if (r.left   < left)   left   = r.left;
+        if (r.right  > right)  right  = r.right;
+      }
+      const band = el("div", { class: "conflict-band", "data-conflict-ids": ids });
+      band.style.left   = `${Math.round(left - PAD_X)}px`;
+      band.style.top    = `${Math.round(top - PAD_Y)}px`;
+      band.style.width  = `${Math.round(right - left + 2 * PAD_X)}px`;
+      band.style.height = `${Math.round(bottom - top + 2 * PAD_Y)}px`;
+      host.appendChild(band);
+      i = j + 1;
     }
-    const band = el("div", {
-      class: "conflict-band",
-      "data-conflict-ids": members.map(m => m.id).join(" "),
-    });
-    band.style.left   = `${Math.round(left - PAD_X)}px`;
-    band.style.top    = `${Math.round(top - PAD_Y)}px`;
-    band.style.width  = `${Math.round(right - left + 2 * PAD_X)}px`;
-    band.style.height = `${Math.round(bottom - top + 2 * PAD_Y)}px`;
-    host.appendChild(band);
   }
   if (!host.firstChild) return;
   content.insertBefore(host, content.firstChild);
@@ -8603,6 +8905,7 @@ function exportState() {
     showPast: state.showPast,
     hiddenTypes: state.hiddenTypes,
     selectedDates: state.selectedDates,
+    selectedTimes: state.selectedTimes,
     notes: state.notes,
     // Per-session running-delays (minutes). Old clients ignore this field;
     // new clients merge it (see importState).
@@ -8769,7 +9072,8 @@ function importState(code) {
                       ? Object.values(data.showPast).some(Boolean)
                       : !!data.showPast,
     hiddenTypes:    Array.isArray(data.hiddenTypes) ? data.hiddenTypes : [],
-    selectedDates:  selDates,
+    selectedDates:  contiguousDays(selDates),
+    selectedTimes:  sanitizeSelectedTimes(data.selectedTimes, contiguousDays(selDates)),
     notes:          mergedNotes,
     sessionDelays:  mergedDelays,
     // Adopt the incoming pane width if it's a sane number; otherwise keep
@@ -9132,15 +9436,79 @@ function updateDateRangeLabel() {
     return;
   }
   btn.classList.add("active");
-  if (sel.length === 1) {
-    lab.textContent = _fmtDayShort(sel[0]);
-  } else if (sel.length === ALL_DATES.length) {
-    // Edge case — user selected every day. Treat as "all" visually
-    // even though state-wise it's distinct from the empty array.
-    lab.textContent = "All days";
-  } else {
-    lab.textContent = `${sel.length} days`;
+  // A day narrowed to a time window reads the same here; the window shows
+  // on the day's tile in the sheet.
+  lab.textContent = sel.length === 1 ? _fmtDayShort(sel[0]) : `${sel.length} days`;
+}
+
+/* ---- per-day time window --------------------------------------------
+   A day in selectedDates may be narrowed to a window of clock hours
+   (selectedTimes[iso] = {from: 9, to: 13} = after 9 AM, before 1 PM). Items
+   on that day then show only when they overlap the window. */
+
+/* The selection is a contiguous range of calendar days. Older builds let
+   single days be picked, so a saved or synced list may have gaps: fill them,
+   first day to last. Days with no programme simply match nothing. */
+function contiguousDays(list) {
+  const days = (Array.isArray(list) ? list : [])
+    .filter(d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  if (days.length < 2) return days;
+  const out = [];
+  const d = new Date(days[0] + "T00:00:00"), last = days[days.length - 1];
+  for (let i = 0; i < 366; i++) {
+    const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")
+      + "-" + String(d.getDate()).padStart(2, "0");
+    out.push(iso);
+    if (iso >= last) break;
+    d.setDate(d.getDate() + 1);
   }
+  return out;
+}
+
+/* Drop anything malformed: only days in `days`, integer hours, from < to. */
+function sanitizeSelectedTimes(raw, days) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const day of (Array.isArray(days) ? days : [])) {
+    const w = raw[day];
+    if (!w || typeof w !== "object") continue;
+    const from = w.from, to = w.to;
+    if (Number.isInteger(from) && Number.isInteger(to)
+        && from >= 0 && to <= 24 && from < to) out[day] = { from, to };
+  }
+  return out;
+}
+
+/* [first, last] clock hours the programme occupies on `iso`; the window
+   pickers offer `first` … `last + 1`. */
+function dayHourSpan(iso) {
+  let lo = 24, hi = -1;
+  for (const x of [...DATA.sessions, ...DATA.talks]) {
+    if (!x.start_ts || x.start_ts.slice(0, 10) !== iso) continue;
+    const st = tsToDate(x.start_ts); if (!st) continue;
+    const en = tsToDate(x.end_ts) || st;
+    lo = Math.min(lo, st.getHours());
+    // An item ending exactly on the hour doesn't occupy that hour.
+    const endH = (en.getMinutes() || en.getSeconds()) ? en.getHours() : en.getHours() - 1;
+    hi = Math.max(hi, st.getHours(), endH);
+  }
+  return hi < lo ? [0, 23] : [lo, hi];
+}
+
+function _fmtHour(h) {
+  if (h === 24) return "midnight";
+  return `${h % 12 || 12} ${h >= 12 ? "PM" : "AM"}`;
+}
+function _fmtWindow(w) { return `${_fmtHour(w.from)} – ${_fmtHour(w.to)}`; }
+
+/* Does the item overlap the window (clock hours, same day as its start)? */
+function itemInTimeWindow(it, w) {
+  const st = tsToDate(it.start_ts); if (!st) return true;
+  const en = tsToDate(it.end_ts) || st;
+  const sMin = st.getHours() * 60 + st.getMinutes();
+  let eMin = en.getHours() * 60 + en.getMinutes();
+  if (eMin <= sMin) eMin = sMin + 1;        // no/zero-length end: a point in time
+  return sMin < w.to * 60 && eMin > w.from * 60;
 }
 
 /* The bottom controls bar ("Show me: Concluded", Days, Types) is a single
@@ -9168,49 +9536,78 @@ function showDateRangeSheet() {
 
   const overlay = el("div", { class: "sheet-overlay" });
   const card    = el("div", { class: "sheet-card" });
-  card.appendChild(el("h2", { class: "sheet-title" }, "Days"));
+  card.appendChild(el("h2", { class: "sheet-title" }, "Day selector"));
   card.appendChild(el("p", { class: "sheet-hint" },
-    "Tap days to show only those. Tap again to remove. "
-    + "Leave none selected to see every day."));
+    "Show only the events in a certain range. Whole conference clears both."));
 
-  // Working copy — changes apply on Done, so Cancel can bail cleanly.
-  let working = new Set(state.selectedDates || []);
+  // Working copy — the moment to show from (After) and up to (Before), each a
+  // conference day plus a clock hour. Applied on Done, so Cancel can bail
+  // cleanly. Stored as the list of days in between plus windows on the first
+  // and last day (selectedDates / selectedTimes), which is what the filter,
+  // the label and the sync code already understand; the whole conference is
+  // stored as no selection at all.
+  const first = ALL_DATES[0], last = ALL_DATES[ALL_DATES.length - 1];
+  const spanOf = (iso) => dayHourSpan(iso);                 // [first, last] hour
+  const known = new Set(ALL_DATES);
+  const sel = (state.selectedDates || []).filter(d => known.has(d)).sort();
+  const win = state.selectedTimes || {};
+  let aDay = sel.length ? sel[0] : first;                   // After
+  let bDay = sel.length ? sel[sel.length - 1] : last;       // Before
+  let aH = (sel.length && win[aDay]) ? win[aDay].from : spanOf(aDay)[0];
+  let bH = (sel.length && win[bDay]) ? win[bDay].to   : spanOf(bDay)[1] + 1;
 
-  const grid = el("div", { class: "dr-day-grid" });
+  const afterIsLater = () => aDay > bDay || (aDay === bDay && aH >= bH);
+  const isWhole = () => aDay === first && aH <= spanOf(first)[0]
+                     && bDay === last  && bH >= spanOf(last)[1] + 1;
 
-  const renderGrid = () => {
-    grid.innerHTML = "";
-    // "All days" tile — selected look when working set is empty.
-    const allBtn = el("button", {
-      class: "dr-day" + (working.size === 0 ? " selected" : ""),
-      type: "button",
-      onclick: () => { working.clear(); renderGrid(); },
-    });
-    allBtn.appendChild(el("div", { class: "dr-day-dow" }, "All"));
-    allBtn.appendChild(el("div", { class: "dr-day-num" }, "days"));
-    grid.appendChild(allBtn);
+  const body = el("div", { class: "dr-range" });
 
-    for (const iso of ALL_DATES) {
-      const d = new Date(iso + "T00:00:00");
-      const dow = _DAY[d.getDay()].slice(0, 3);
-      const monDay = `${_MON[d.getMonth()]} ${d.getDate()}`;
-      const isSel = working.has(iso);
-      const tile = el("button", {
-        class: "dr-day" + (isSel ? " selected" : ""),
-        type: "button",
-        onclick: () => {
-          if (working.has(iso)) working.delete(iso);
-          else                  working.add(iso);
-          renderGrid();
-        },
-      });
-      tile.appendChild(el("div", { class: "dr-day-dow" }, dow));
-      tile.appendChild(el("div", { class: "dr-day-num" }, monDay));
-      grid.appendChild(tile);
-    }
+  const render = () => {
+    body.innerHTML = "";
+    const row = (label, day, hour, hourMin, hourMax, onDay, onHour) => {
+      const field = el("div", { class: "dr-range-field" });
+      field.appendChild(el("span", { class: "dr-range-label" }, label));
+      const pair = el("div", { class: "dr-range-pair" });
+      const daySel = el("select", { class: "dr-range-select dr-range-select-day", "aria-label": label + " day" });
+      for (const iso of ALL_DATES) {
+        const o = el("option", { value: iso }, _fmtDayShort(iso));
+        if (iso === day) o.selected = true;
+        daySel.appendChild(o);
+      }
+      daySel.addEventListener("change", () => { onDay(daySel.value); render(); });
+      const hourSel = el("select", { class: "dr-range-select dr-range-select-hour", "aria-label": label + " time" });
+      for (let h = hourMin; h <= hourMax; h++) {
+        const o = el("option", { value: String(h) }, _fmtHour(h));
+        if (h === hour) o.selected = true;
+        hourSel.appendChild(o);
+      }
+      hourSel.addEventListener("change", () => { onHour(+hourSel.value); render(); });
+      pair.appendChild(daySel);
+      pair.appendChild(hourSel);
+      field.appendChild(pair);
+      return field;
+    };
+    const [aLo, aHi] = spanOf(aDay), [bLo, bHi] = spanOf(bDay);
+    body.appendChild(row("After", aDay, aH, aLo, aHi,
+      (d) => { aDay = d; aH = spanOf(aDay)[0];
+               if (afterIsLater()) { bDay = aDay; bH = Math.min(aH + 1, spanOf(bDay)[1] + 1); } },
+      (h) => { aH = h;
+               if (afterIsLater()) { bDay = aDay; bH = Math.min(aH + 1, spanOf(bDay)[1] + 1); } }));
+    body.appendChild(row("Before", bDay, bH, bLo + 1, bHi + 1,
+      (d) => { bDay = d; bH = spanOf(bDay)[1] + 1;
+               if (afterIsLater()) { aDay = bDay; aH = Math.max(bH - 1, spanOf(aDay)[0]); } },
+      (h) => { bH = h;
+               if (afterIsLater()) { aDay = bDay; aH = Math.max(bH - 1, spanOf(aDay)[0]); } }));
+    const foot = el("div", { class: "dr-hours-foot" });
+    const whole = el("button", { class: "dr-hours-link", type: "button",
+      onclick: () => { aDay = first; aH = spanOf(first)[0]; bDay = last; bH = spanOf(last)[1] + 1; render(); } },
+      "Whole conference");
+    whole.disabled = isWhole();
+    foot.appendChild(whole);
+    body.appendChild(foot);
   };
-  renderGrid();
-  card.appendChild(grid);
+  render();
+  card.appendChild(body);
 
   const btns   = el("div", { class: "sheet-btns" });
   const cancel = el("button", { class: "sheet-btn sheet-btn-cancel" }, "Cancel");
@@ -9226,9 +9623,20 @@ function showDateRangeSheet() {
   overlay.addEventListener("click", e => { if (e.target === overlay) close(); });
   card.addEventListener("click", e => e.stopPropagation());
   done.addEventListener("click", () => {
-    // Persist in chronological order — keeps the label deterministic and
-    // any future logic that iterates the array sane.
-    state.selectedDates = [...working].sort();
+    const days = isWhole() ? [] : ALL_DATES.filter(d => d >= aDay && d <= bDay);
+    const wins = {};
+    if (days.length) {
+      const [aLo, aHi] = spanOf(aDay), [bLo, bHi] = spanOf(bDay);
+      const trimA = aH > aLo, trimB = bH < bHi + 1;    // a trim that doesn't shorten the day isn't stored
+      if (aDay === bDay) {
+        if (trimA || trimB) wins[aDay] = { from: aH, to: bH };
+      } else {
+        if (trimA) wins[aDay] = { from: aH, to: aHi + 1 };
+        if (trimB) wins[bDay] = { from: bLo, to: bH };
+      }
+    }
+    state.selectedDates = days;
+    state.selectedTimes = wins;
     saveState();
     close();
     // Changing which days show alters the list above the fold; keep place.
@@ -11247,12 +11655,17 @@ document.addEventListener("keydown", (e) => {
       const add = e.key === "ArrowRight";
       // Group the whole bulk change into one undo transaction.
       beginUndoBatch();
-      for (const id of ids) {
-        const already = state.schedule.includes(id);
-        if (add && !already) toggleScheduled(id);
-        else if (!add && already) toggleScheduled(id);
-      }
-      endUndoBatch();
+      try {
+        withDeferredRefresh(() => {
+          for (const id of ids) {
+            // A talk of a scheduled session is already on the schedule (→ is
+            // a no-op); ← on it splits the session, like its − button.
+            const already = isOnSchedule(id);
+            if (add && !already) toggleScheduled(id);
+            else if (!add && already) toggleOnSchedule(id);
+          }
+        });
+      } finally { endUndoBatch(); }
       // toggleScheduled does targeted updates on wide (items survive), so
       // re-assert the rings rather than relying on a full re-render.
       applySelection();
@@ -11755,7 +12168,7 @@ def minify_html(template: str) -> str:
     # inside the (already comment-stripped) script/style, we only remove HTML
     # comments that aren't within those — but since JS/CSS comments are gone,
     # any surviving <!-- --> is genuine markup. Safe to remove globally.
-    template = re.sub(r"<!--.*?-->", "", template, flags=re.S)
+    template = re.sub(r"<!--(?!!).*?-->", "", template, flags=re.S)
 
     # Collapse runs of blank lines left by stripping.
     template = re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", template)

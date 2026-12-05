@@ -1,4 +1,32 @@
 <!DOCTYPE html>
+<!--!
+  =====================================================================
+   THIS FILE IS A WEB APP.  IF YOU ARE READING THIS, IT WAS OPENED AS
+   TEXT INSTEAD OF IN A BROWSER.
+  =====================================================================
+
+   The conference program is inside this one file. Open it in a web
+   browser and it becomes the app. There is nothing to install, and no account needed.
+
+   ANDROID
+     Long-press the file (or tap its menu) -> "Open with" -> Chrome,
+     Firefox or Samsung Internet. From a messaging app, save the
+     file first, then open it from the Files / My Files app.
+
+   IPHONE / IPAD
+     Save the file to the Files app, then tap it there. If it still
+     shows text, tap the Share icon and choose Safari, Chrome or
+     another browser from the list.
+
+   WINDOWS / MAC / LINUX
+     Double-click the file, or right-click -> "Open with" -> your
+     browser. Dragging the file onto an open browser window also
+     works.
+
+   Your schedule and notes are saved in that browser, so keep
+   opening the file the same way on the same device.
+  =====================================================================
+-->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -49,6 +77,9 @@
   --c-neutral-fg: #525252;  --c-neutral-bg: #ececea;
   --c-gold-fg:    #a16207;  --c-gold-bg:    #fef9c3;
   --c-orange-fg:  #ea580c;  --c-orange-bg:  #ffedd5;
+
+  --conflict-bg:   rgba(225,29,72,.10);
+  --conflict-ring: rgba(225,29,72,.30);
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -78,6 +109,9 @@
     --c-neutral-bg: #2a2a2a;
     --c-gold-bg:    #3a3010;
     --c-orange-bg:  #3b1d0a;
+
+    --conflict-bg:   rgba(251,113,133,.14);
+    --conflict-ring: rgba(251,113,133,.38);
   }
 }
 
@@ -260,8 +294,24 @@ body[data-active-tab="me"] #back-btn[hidden] ~ #page-title {
 .date-header:first-child { margin-top: 4px; }
 
 #me-connectors + .date-header,
+#me-conflicts + .date-header,
 #session-connectors + .date-header,
 #session-list-connectors + .date-header { margin-top: 4px; }
+
+#me-conflicts {
+  position: absolute;
+  top: 0; left: 0;
+  width: 0; height: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
+.conflict-band {
+  position: absolute;
+  border-radius: calc(var(--radius) + 4px);
+  background: var(--conflict-bg);
+  box-shadow: inset 0 0 0 1px var(--conflict-ring);
+}
 
 .time-header {
   margin: 4px 2px 2px;
@@ -492,6 +542,12 @@ body[data-active-view="session-detail"] .abstract-body {
 }
 .bubble.added .schedule-btn {
   background: var(--accent); color: white;
+}
+
+.bubble.added.implicit { box-shadow: inset 0 0 0 1px var(--accent-faint); }
+.bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.55); color: var(--text); }
+@media (prefers-color-scheme: dark) {
+  .bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.12); }
 }
 .schedule-btn:active { transform: translateY(-50%) scale(.92); }
 
@@ -736,6 +792,11 @@ body[data-active-view="session-detail"] .abstract-body {
   .dh-add { background: rgba(255,255,255,.14); }
 }
 .dh-add.added { background: var(--accent); color: white; }
+
+.dh-add.added.implicit { background: rgba(255,255,255,.55); color: var(--text); }
+@media (prefers-color-scheme: dark) {
+  .dh-add.added.implicit { background: rgba(255,255,255,.14); }
+}
 .dh-add:active { transform: scale(.92); }
 
 .section-title {
@@ -989,41 +1050,43 @@ body.has-indicator #scroll-indicator { display: flex; }
 .dr-toggle.active     { color: var(--accent); }
 .dr-toggle.active #dr-arrow { color: var(--accent); }
 
-.dr-day-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(78px, 1fr));
-  gap: 8px;
-  margin: 12px 0 4px;
-}
-.dr-day {
-  display: flex; flex-direction: column;
-  align-items: center; justify-content: center;
-  gap: 2px;
-  min-height: 56px;
-  padding: 8px 6px;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  color: var(--text);
-  border: 1px solid var(--line);
-  -webkit-tap-highlight-color: transparent;
-  transition: background .12s ease, color .12s ease, border-color .12s ease;
-}
-.dr-day:active { background: var(--accent-soft); }
-.dr-day.selected {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-}
-.dr-day-dow {
+.dr-range { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 4px; }
+.dr-range-pair { display: flex; gap: 8px; }
+.dr-range-select-day  { flex: 3; min-width: 0; }
+.dr-range-select-hour { flex: 2; min-width: 0; }
+.dr-range-field {
+  flex: 1; display: flex; flex-direction: column; gap: 4px;
   font-size: calc(11px * var(--fs));
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
-  opacity: .85;
+  color: var(--muted);
 }
-.dr-day-num {
+.dr-range-day {
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--text);
+  font-size: calc(12px * var(--fs));
+}
+.dr-range-select {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
   font-size: calc(14px * var(--fs));
   font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dr-hours-foot { display: flex; justify-content: flex-end; gap: 16px; margin-top: 8px; }
+.dr-hours-link {
+  background: none; border: 0; padding: 4px 0;
+  color: var(--accent);
+  font-size: calc(12px * var(--fs));
 }
 #types-panel {
   position: fixed;
@@ -1864,9 +1927,13 @@ function defaultState() {
     typesPanelOpen: false,
     lastSyncAt: null,         
     selectedDates: [],        
+    selectedTimes: {},        
+                              
     notes: {},                
 
     expandedSessions: [],
+
+    meExpandedSessions: [],
 
     meWidth: null,
 
@@ -1905,6 +1972,8 @@ function loadState() {
       }
     }
     delete s.dateRange;
+    s.selectedDates = contiguousDays(s.selectedDates);
+    s.selectedTimes = sanitizeSelectedTimes(s.selectedTimes, s.selectedDates);
 
     if (!s.scheduleLog || typeof s.scheduleLog !== "object") {
       const base = (typeof s.lastSyncAt === "number") ? s.lastSyncAt : 0;
@@ -1914,6 +1983,7 @@ function loadState() {
       }
     }
     if (!Array.isArray(s.expandedSessions)) s.expandedSessions = [];
+    if (!Array.isArray(s.meExpandedSessions)) s.meExpandedSessions = [];
 
     if (s.tabStacks && typeof s.tabStacks === "object") {
       for (const k of Object.keys(s.tabStacks)) {
@@ -1978,6 +2048,15 @@ if (Array.isArray(state.expandedSessions) && state.expandedSessions.length) {
   const kept = state.expandedSessions.filter(isExpandableSession);
   if (kept.length !== state.expandedSessions.length) {
     state.expandedSessions = kept;
+    saveState();
+  }
+}
+
+if (Array.isArray(state.meExpandedSessions) && state.meExpandedSessions.length) {
+  const kept = state.meExpandedSessions.filter(
+    id => isExpandableSession(id) && state.schedule.includes(id));
+  if (kept.length !== state.meExpandedSessions.length) {
+    state.meExpandedSessions = kept;
     saveState();
   }
 }
@@ -2237,8 +2316,11 @@ function recordScheduleOp(id, op) {
     _redoStack = [];          
   }
 }
-function beginUndoBatch() { _undoBatch = []; }
+let _undoBatchDepth = 0;
+function beginUndoBatch() { if (_undoBatchDepth++ === 0) _undoBatch = []; }
 function endUndoBatch() {
+  if (--_undoBatchDepth > 0) return;       
+  _undoBatchDepth = 0;
   if (_undoBatch && _undoBatch.length) { _undoStack.push(_undoBatch); _redoStack = []; }
   _undoBatch = null;
 }
@@ -2250,8 +2332,11 @@ function undoSchedule() {
   if (!_undoStack.length) return;
   const tx = _undoStack.pop();
   _replayingSchedule = true;
-  for (let i = tx.length - 1; i >= 0; i--) _setScheduled(tx[i].id, tx[i].op === "del");
-  _replayingSchedule = false;
+  try {
+    withDeferredRefresh(() => {
+      for (let i = tx.length - 1; i >= 0; i--) _setScheduled(tx[i].id, tx[i].op === "del");
+    });
+  } finally { _replayingSchedule = false; }
   _redoStack.push(tx);
   applySelection();
 }
@@ -2259,8 +2344,11 @@ function redoSchedule() {
   if (!_redoStack.length) return;
   const tx = _redoStack.pop();
   _replayingSchedule = true;
-  for (const entry of tx) _setScheduled(entry.id, entry.op === "add");
-  _replayingSchedule = false;
+  try {
+    withDeferredRefresh(() => {
+      for (const entry of tx) _setScheduled(entry.id, entry.op === "add");
+    });
+  } finally { _replayingSchedule = false; }
   _undoStack.push(tx);
   applySelection();
 }
@@ -2278,45 +2366,93 @@ function toggleScheduled(id) {
   recordScheduleOp(id, op);
   saveState();
 
-  const isAdded = op === "add";
+  invalidatePartial();
+  const dirty = _dirtyScheduled || (_dirtyScheduled = new Set());
+  dirty.add(id);
+  const t = talkMap[id];
+  if (t && t.session_id) dirty.add(t.session_id);
+  const sess = sessionMap[id];
+  if (sess) for (const tid of (sess.talk_ids || [])) dirty.add(tid);
 
-  document.querySelectorAll(
-    `#content .bubble[data-bubble-id="${CSS.escape(id)}"]`
-  ).forEach(b => {
-    b.classList.toggle("added", isAdded);
-    if (isAdded) b.classList.remove("partial");   
+  if (_deferScheduleRefresh) return;
+  flushScheduledDom();
+  refreshAfterScheduleChange();
+}
+
+function isOnSchedule(id) {
+  if (state.schedule.includes(id)) return true;
+  const t = talkMap[id];
+  return !!(t && t.session_id && state.schedule.includes(t.session_id));
+}
+
+function toggleOnSchedule(id) {
+  const t = talkMap[id];
+  if (t && t.session_id && state.schedule.includes(t.session_id)) {
+    splitSessionAtTalk(t.session_id, id);
+  } else {
+    toggleScheduled(id);
+  }
+}
+
+let _dirtyScheduled = null;
+function flushScheduledDom() {
+  const dirty = _dirtyScheduled;
+  _dirtyScheduled = null;
+  if (!dirty || !dirty.size) return;
+  const sched = new Set(state.schedule);
+  const partial = partialSessionIds();
+  const lookOf = (id) => {
+    const t = talkMap[id];
+    const explicit = sched.has(id);
+    const implicit = !explicit && !!(t && t.session_id && sched.has(t.session_id));
+    return { t, implicit, added: explicit || implicit };
+  };
+  const apply = (b) => {
+    const id = b.dataset.bubbleId;
+    const look = lookOf(id);
+    b.classList.toggle("added", look.added);
+    b.classList.toggle("implicit", look.implicit);
+    b.classList.toggle("partial", !look.t && !look.added && partial.has(id));
     const btn = b.querySelector(".schedule-btn");
     if (btn) btn.setAttribute("aria-label",
-      isAdded ? "Remove from schedule" : "Add to schedule");
-  });
-
-  const detailHead = document.querySelector(
-    `#content .detail-head[data-detail-id="${CSS.escape(id)}"]`
-  );
-  if (detailHead) {
-    const dh = detailHead.querySelector(".dh-add");
-    if (dh) {
-      dh.classList.toggle("added", isAdded);
-      dh.setAttribute("aria-label",
-        isAdded ? "Remove from schedule" : "Add to schedule");
+      look.added ? "Remove from schedule" : "Add to schedule");
+  };
+  if (dirty.size > 6) {
+    
+    document.querySelectorAll("#content .bubble[data-bubble-id]").forEach(b => {
+      if (dirty.has(b.dataset.bubbleId)) apply(b);
+    });
+  } else {
+    for (const id of dirty) {
+      document.querySelectorAll(
+        `#content .bubble[data-bubble-id="${CSS.escape(id)}"]`
+      ).forEach(apply);
     }
   }
 
-  invalidatePartial();
-  const t = talkMap[id];
-  const affectedSessionIds = [];
-  if (t && t.session_id) affectedSessionIds.push(t.session_id);
-  if (sessionMap[id]) affectedSessionIds.push(id);
-  for (const sid of affectedSessionIds) {
-    document.querySelectorAll(
-      `#content .bubble[data-bubble-id="${CSS.escape(sid)}"]`
-    ).forEach(sb => {
-      const sessionAdded = state.schedule.includes(sid);
-      const partial = !sessionAdded && partialSessionIds().has(sid);
-      sb.classList.toggle("partial", partial);
-    });
-  }
+  document.querySelectorAll("#content .detail-head[data-detail-id]").forEach(head => {
+    if (!dirty.has(head.dataset.detailId)) return;
+    const dh = head.querySelector(".dh-add");
+    if (!dh) return;
+    const look = lookOf(head.dataset.detailId);
+    dh.classList.toggle("added", look.added);
+    dh.classList.toggle("implicit", look.implicit);
+    dh.setAttribute("aria-label", look.added ? "Remove from schedule" : "Add to schedule");
+  });
+}
 
+function withDeferredRefresh(fn) {
+  if (_deferScheduleRefresh) { fn(); return; }
+  _deferScheduleRefresh = true;
+  try { fn(); } finally { _deferScheduleRefresh = false; }
+  if (!_dirtyScheduled) return;            
+  flushScheduledDom();
+  refreshAfterScheduleChange();
+}
+
+let _deferScheduleRefresh = false;
+function refreshAfterScheduleChange() {
+  
   if (isWide()) {
     renderMePane();
   } else if (state.activeTab === "me") {
@@ -2326,6 +2462,86 @@ function toggleScheduled(id) {
   }
 
   refreshTypesPanel();
+}
+
+function sessionTalks(s) {
+  return ((s && s.talk_ids) || []).map(tid => talkMap[tid]).filter(Boolean);
+}
+const _talksCarryTiming = new Map();
+function sessionTalksCarryTiming(s) {
+  if (!s) return false;
+  let v = _talksCarryTiming.get(s.id);
+  if (v === undefined) {
+    const starts = new Set(sessionTalks(s)
+      .filter(t => t.start_ts && t.end_ts).map(t => t.start_ts));
+    v = starts.size >= 2;
+    _talksCarryTiming.set(s.id, v);
+  }
+  return v;
+}
+
+function meConflictModel() {
+  const sched = new Set(state.schedule);
+  const visible = (it) =>
+    (state.showPast || (!isPast(it) && !isWithdrawn(it))) && passesDayFilter(it);
+  const atoms = [];           
+  const push = (it, key, owner) => {
+    const st = tsToDate(it.start_ts), en = tsToDate(it.end_ts);
+    if (!st || !en || !visible(it)) return;
+    atoms.push({ key, owner, start: st.getTime(), end: en.getTime() });
+  };
+  const covered = new Set();  
+  for (const id of state.schedule) {
+    const s = sessionMap[id];
+    if (!s) continue;
+    if (sessionTalksCarryTiming(s) && visible(s)) {
+      for (const t of sessionTalks(s)) { covered.add(t.id); push(t, s.id, s.id); }
+    } else {
+      push(s, s.id, null);
+    }
+  }
+  for (const id of state.schedule) {
+    const t = talkMap[id];
+    if (t && !covered.has(id)) push(t, t.session_id || id, null);
+  }
+  atoms.sort((a, b) => a.start - b.start);
+  const expanded = new Set();
+  for (let i = 0; i < atoms.length; i++) {
+    for (let j = i + 1; j < atoms.length && atoms[j].start < atoms[i].end; j++) {
+      if (atoms[i].key === atoms[j].key) continue;
+      if (atoms[i].owner) expanded.add(atoms[i].owner);
+      if (atoms[j].owner) expanded.add(atoms[j].owner);
+    }
+  }
+  const implicit = new Set();
+  for (const sid of expanded) {
+    for (const t of sessionTalks(sessionMap[sid])) if (!sched.has(t.id)) implicit.add(t.id);
+  }
+  return { expanded, implicit };
+}
+
+function splitSessionAtTalk(sid, tid) {
+  const s = sessionMap[sid];
+  if (!s || !state.schedule.includes(sid)) { toggleScheduled(tid); return; }
+  beginUndoBatch();
+  try {
+    withDeferredRefresh(() => {
+      _setScheduled(sid, false);
+      for (const t of sessionTalks(s)) _setScheduled(t.id, t.id !== tid);
+    });
+  } finally {
+    endUndoBatch();
+  }
+}
+
+function toggleMeSessionExpanded(id, forced) {
+  if (forced) { flashToast("Session cannot be closed while it has a conflict."); return; }
+  const set = new Set(state.meExpandedSessions || []);
+  if (set.has(id)) set.delete(id); else set.add(id);
+  state.meExpandedSessions = [...set];
+  saveState();
+  
+  if (isWide()) renderMePane(); else rerenderPreservingAnchor();
 }
 
 function isSessionExpanded(id) {
@@ -2409,12 +2625,20 @@ function flashNoTalksNotice(id) {
 
 function makeBubble(item, opts = {}) {
   const isTalk = !!item.session_id;
-  const added  = state.schedule.includes(item.id);
+
+  const explicit = state.schedule.includes(item.id);
+  const implicit = !explicit && isTalk && state.schedule.includes(item.session_id);
+  const added    = explicit || implicit;
+  const onToggle = () => toggleOnSchedule(item.id);
 
   const partial = !isTalk && !added && partialSessionIds().has(item.id);
 
   const expandable = !!opts.expandable && !isTalk;
-  const expanded   = expandable && isSessionExpanded(item.id);
+  const expanded   = expandable &&
+    (opts.expanded !== undefined ? !!opts.expanded : isSessionExpanded(item.id));
+  const doExpand = () => {
+    if (opts.onExpand) opts.onExpand(); else toggleSessionExpanded(item.id);
+  };
 
   const emptySession = !isTalk && !isExpandableSession(item.id);
 
@@ -2422,6 +2646,7 @@ function makeBubble(item, opts = {}) {
     "bubble",
     `clr-${item.color || "neutral"}`,
     added    ? "added"    : "",
+    implicit ? "implicit" : "",
     partial  ? "partial"  : "",
     expanded ? "expanded" : "",
     emptySession ? "empty-session" : "",
@@ -2441,11 +2666,11 @@ function makeBubble(item, opts = {}) {
 
       if (inLeft) setBubbleSelection(item.id);
 
-      if (inAddZone(e.clientX, e.clientY)) { toggleScheduled(item.id); return; }
+      if (inAddZone(e.clientX, e.clientY)) { onToggle(); return; }
 
       const act = bubblePressAction(isTalk, expandable, emptySession,
                                     inExpandZone(e.clientX), false);
-      if (act === "expand")  { toggleSessionExpanded(item.id); return; }
+      if (act === "expand")  { doExpand(); return; }
       if (act === "notalks") { flashNoTalksNotice(item.id); return; }
       navigate(isTalk ? `talk:${item.id}` : `session:${item.id}`);
     },
@@ -2463,6 +2688,7 @@ function makeBubble(item, opts = {}) {
   }
 
   function inExpandZone(x) {
+    if (opts.noGutter) return false;       
     const t = wrap.querySelector(".bubble-title");
     if (!t) return false;
     return x < t.getBoundingClientRect().left;
@@ -2493,7 +2719,7 @@ function makeBubble(item, opts = {}) {
         lpTimer = null;
         wrap._lpFired = true;        
         const act = bubblePressAction(isTalk, expandable, emptySession, pdGutter, true);
-        if (act === "expand") toggleSessionExpanded(item.id);
+        if (act === "expand") doExpand();
         else if (act === "notalks") flashNoTalksNotice(item.id);
         else navigate(detailView);
       }, LP_MS);
@@ -2546,7 +2772,7 @@ function makeBubble(item, opts = {}) {
   wrap.appendChild(el("button", {
     class: "schedule-btn",
     "aria-label": added ? "Remove from schedule" : "Add to schedule",
-    onclick: (e) => { e.stopPropagation(); toggleScheduled(item.id); },
+    onclick: (e) => { e.stopPropagation(); onToggle(); },
   }));
 
   return wrap;
@@ -2915,6 +3141,15 @@ function _norm(s) {
 
 let _bylineSearchCtx = null;
 
+function passesDayFilter(it) {
+  const sel = state.selectedDates || [];
+  if (!sel.length || !it.start_ts) return true;   
+  const day = it.start_ts.slice(0, 10);
+  if (!sel.includes(day)) return false;
+  const win = (state.selectedTimes || {})[day];
+  return !win || itemInTimeWindow(it, win);
+}
+
 function renderTimeGrouped(container, items, opts = {}) {
   const showConcluded = !!state.showPast;
 
@@ -2925,16 +3160,7 @@ function renderTimeGrouped(container, items, opts = {}) {
     filtered = filtered.filter(it => !isTypeHidden(it.color));
   }
 
-  if (!opts.alwaysAll) {
-    const sel = state.selectedDates || [];
-    if (sel.length) {
-      const selSet = new Set(sel);
-      filtered = filtered.filter(it => {
-        if (!it.start_ts) return true;     
-        return selSet.has(it.start_ts.slice(0, 10));
-      });
-    }
-  }
+  if (!opts.alwaysAll) filtered = filtered.filter(passesDayFilter);
 
   if (filtered.length === 0) {
     container.appendChild(el("p", { class: "empty" },
@@ -2959,10 +3185,10 @@ function renderTimeGrouped(container, items, opts = {}) {
   const viewItems = nowItems.concat(filtered);
   for (const it of viewItems) {
     if (!it.session_id) continue;                   
-    if (!scheduledSet.has(it.id)) continue;         
     const sid = it.session_id;
     if (!inViewIds.has(sid)) continue;              
     if (!scheduledSet.has(sid)) continue;           
+
     connectorIds.add(sid);
   }
 
@@ -3085,6 +3311,7 @@ function renderTimeGrouped(container, items, opts = {}) {
       frag.appendChild(makeBubble(it, {
         inlineTime: !!opts.inlineTime,
         expandable: !!opts.expandable,
+        ...(opts.bubbleOpts ? opts.bubbleOpts(it) : null),
       }));
 
       if (opts.expandable && !it.session_id && isSessionExpanded(it.id)) {
@@ -3117,6 +3344,7 @@ function renderTimeGrouped(container, items, opts = {}) {
     frag.appendChild(makeBubble(it, {
       inlineTime: !!opts.inlineTime,
       expandable: !!opts.expandable,
+      ...(opts.bubbleOpts ? opts.bubbleOpts(it) : null),
     }));
 
     if (opts.expandable && !it.session_id && isSessionExpanded(it.id)) {
@@ -3324,7 +3552,8 @@ function renderTalkDetail(c, tid) {
   const t = talkMap[tid];
   if (!t) { c.appendChild(el("p", { class: "empty" }, "Talk not found.")); return; }
   const s = sessionMap[t.session_id];
-  const added = state.schedule.includes(t.id);
+  const added = isOnSchedule(t.id);      
+  const implicit = added && !state.schedule.includes(t.id);
 
   const head = el("section", {
     class: `detail-head clr-${t.color}`,
@@ -3343,9 +3572,9 @@ function renderTalkDetail(c, tid) {
   if (t.status && t.status.toLowerCase() !== "sessioned")
     head.appendChild(el("div", { class: "dh-meta" }, `Status: ${t.status}`));
   head.appendChild(el("button", {
-    class: `dh-add${added ? " added" : ""}`,
+    class: `dh-add${added ? " added" : ""}${implicit ? " implicit" : ""}`,
     "aria-label": added ? "Remove from schedule" : "Add to schedule",
-    onclick: () => toggleScheduled(t.id),
+    onclick: () => toggleOnSchedule(t.id),
   }));
   c.appendChild(head);
 
@@ -3960,9 +4189,13 @@ function renderClickSearchResults(c, payload) {
 function renderMe(c) {
 
   const ids = scheduledIds();
+
+  const conflicts = meConflictModel();
+  const opened = new Set(state.meExpandedSessions || []);
+  const isOpen = (sid) => ids.has(sid) && (opened.has(sid) || conflicts.expanded.has(sid));
   const items = [
     ...DATA.sessions.filter(s => ids.has(s.id)),
-    ...DATA.talks   .filter(t => ids.has(t.id)),
+    ...DATA.talks   .filter(t => ids.has(t.id) || isOpen(t.session_id)),
   ].sort((a, b) => cmpTs(a.start_ts, b.start_ts));
 
   if (items.length === 0) {
@@ -3970,7 +4203,14 @@ function renderMe(c) {
       "Nothing in your schedule. Tap + on any session or talk to add it."));
 
   } else {
-    renderTimeGrouped(c, items, { ignoreTypes: true });
+    renderTimeGrouped(c, items, {
+      ignoreTypes: true,
+
+      bubbleOpts: (it) => (!it.session_id && isExpandableSession(it.id))
+        ? { expandable: true, expanded: isOpen(it.id), noGutter: true,
+            onExpand: () => toggleMeSessionExpanded(it.id, conflicts.expanded.has(it.id)) }
+        : null,
+    });
   }
 
   appendNotesBox(c, CONFERENCE_NOTES_KEY, {
@@ -4002,8 +4242,11 @@ function renderMe(c) {
 
   const curator = DATA.curator || null;
   const curatorName = curator && (curator.name || "").trim();
+  const confName = (DATA.conference_name || "Conference").trim();
+  const countOf = (n, word) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+  const programSize =
+    `${countOf(DATA.sessions.length, "session")}, ${countOf(DATA.talks.length, "talk")}`;
   if (curatorName) {
-    const confName = (DATA.conference_name || "Conference").trim();
     const curatorAff = (curator.affiliation || "").trim();
     
     const curatorText = curatorAff ? (curatorName + ", " + curatorAff)
@@ -4021,6 +4264,14 @@ function renderMe(c) {
       confName + " data curated by",
       el("br"),
       curatorCredit,
+      el("br"),
+      programSize,
+    ]));
+  } else {
+    about.appendChild(el("div", { class: "me-curator" }, [
+      confName,
+      el("br"),
+      programSize,
     ]));
   }
 
@@ -4191,8 +4442,10 @@ function drawMeConnectors(container) {
   const content = container || $("#content");
   if (!content) return;
 
-  const stale = content.querySelector("#me-connectors");
-  if (stale) stale.remove();
+  for (const id of ["#me-connectors", "#me-conflicts"]) {
+    const stale = content.querySelector(id);
+    if (stale) stale.remove();
+  }
 
   content.querySelectorAll(".bubble[data-scoot]").forEach(b => {
     b.style.marginLeft = "";
@@ -4203,9 +4456,120 @@ function drawMeConnectors(container) {
     || (content.id === "content" && state.activeTab === "me"
         && currentTopView() === "list");
   if (!showsMeSchedule) return;
+  if (state.schedule.length === 0) return;
 
-  const scheduled = new Set(state.schedule);
-  if (scheduled.size === 0) return;
+  drawMeConnectorTree(content);
+  drawMeConflicts(content);
+}
+
+function offsetWithin(content, el) {
+  let x = 0, y = 0, node = el;
+  while (node && node !== content) {
+    x += node.offsetLeft;
+    y += node.offsetTop;
+    node = node.offsetParent;
+    if (node && node !== content && !content.contains(node)) break;
+  }
+  return { x, y };
+}
+function rectWithin(content, el) {
+  const o = offsetWithin(content, el);
+  return {
+    top:    o.y,
+    bottom: o.y + el.offsetHeight,
+    left:   o.x,
+    right:  o.x + el.offsetWidth,
+  };
+}
+
+function drawMeConflicts(content) {
+  const bubbles = [...content.querySelectorAll(".bubble.added[data-bubble-id]")];
+  if (bubbles.length < 2) return;
+
+  const entries = [];
+  for (const b of bubbles) {
+    const id = b.dataset.bubbleId;
+    const item = talkMap[id] || sessionMap[id];
+    if (!item || item.start_ts == null || item.end_ts == null) continue;
+    if (!item.session_id && sessionTalksCarryTiming(item)) continue;   
+
+    if (item.session_id && b.classList.contains("implicit")
+        && !sessionTalksCarryTiming(sessionMap[item.session_id])) continue;
+    const s = tsToDate(item.start_ts), e = tsToDate(item.end_ts);
+    if (!s || !e) continue;
+    entries.push({
+      b, id,
+      sid: item.session_id || null,     
+      start: s.getTime(), end: e.getTime(),
+      group: null,
+    });
+  }
+  if (entries.length < 2) return;
+
+  const related = (p, q) =>
+    (p.sid && p.sid === q.id) || (q.sid && q.sid === p.id) ||   
+    (p.sid && q.sid && p.sid === q.sid);                        
+  const overlaps = (p, q) => p.start < q.end && q.start < p.end;
+
+  const parent = entries.map((_, i) => i);
+  const find = (i) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
+  let any = false;
+  for (let i = 0; i < entries.length; i++) {
+    for (let j = i + 1; j < entries.length; j++) {
+      const p = entries[i], q = entries[j];
+      if (related(p, q) || !overlaps(p, q)) continue;
+      parent[find(i)] = find(j);
+      any = true;
+    }
+  }
+  if (!any) return;
+
+  const runs = new Map();
+  entries.forEach((en, i) => {
+    const r = find(i);
+    
+    let arr = runs.get(r);
+    if (!arr) runs.set(r, arr = []);
+    arr.push(en);
+  });
+
+  const PAD_X = 4, PAD_Y = 4;
+  const host = el("div", { id: "me-conflicts" });
+  host.style.position = "absolute";   
+  host.style.top = "0";
+  host.style.left = "0";
+
+  const order = new Map([...content.querySelectorAll(".bubble")].map((b, i) => [b, i]));
+  for (const members of runs.values()) {
+    if (members.length < 2) continue;
+    members.sort((p, q) => order.get(p.b) - order.get(q.b));
+    const ids = members.map(m => m.id).join(" ");
+    for (let i = 0; i < members.length;) {
+      let j = i;
+      while (j + 1 < members.length
+             && order.get(members[j + 1].b) === order.get(members[j].b) + 1) j++;
+      let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
+      for (let k = i; k <= j; k++) {
+        const r = rectWithin(content, members[k].b);
+        if (r.top    < top)    top    = r.top;
+        if (r.bottom > bottom) bottom = r.bottom;
+        if (r.left   < left)   left   = r.left;
+        if (r.right  > right)  right  = r.right;
+      }
+      const band = el("div", { class: "conflict-band", "data-conflict-ids": ids });
+      band.style.left   = `${Math.round(left - PAD_X)}px`;
+      band.style.top    = `${Math.round(top - PAD_Y)}px`;
+      band.style.width  = `${Math.round(right - left + 2 * PAD_X)}px`;
+      band.style.height = `${Math.round(bottom - top + 2 * PAD_Y)}px`;
+      host.appendChild(band);
+      i = j + 1;
+    }
+  }
+  if (!host.firstChild) return;
+  content.insertBefore(host, content.firstChild);
+}
+
+function drawMeConnectorTree(content) {
 
   const sessionBubbles = [...content.querySelectorAll(
     '.bubble.added[data-kind="session"]')];
@@ -4224,25 +4588,7 @@ function drawMeConnectors(container) {
   }
   if (groups.length === 0) return;
 
-  const offsetIn = (el) => {
-    let x = 0, y = 0, node = el;
-    while (node && node !== content) {
-      x += node.offsetLeft;
-      y += node.offsetTop;
-      node = node.offsetParent;
-      if (node && node !== content && !content.contains(node)) break;
-    }
-    return { x, y };
-  };
-  const rectIn = (el) => {
-    const o = offsetIn(el);
-    return {
-      top:    o.y,
-      bottom: o.y + el.offsetHeight,
-      left:   o.x,
-      right:  o.x + el.offsetWidth,
-    };
-  };
+  const rectIn = (el) => rectWithin(content, el);
 
   for (const g of groups) {
     const sr = rectIn(g.sb);
@@ -4707,6 +5053,7 @@ function exportState() {
     showPast: state.showPast,
     hiddenTypes: state.hiddenTypes,
     selectedDates: state.selectedDates,
+    selectedTimes: state.selectedTimes,
     notes: state.notes,
 
     sessionDelays: state.sessionDelays,
@@ -4822,7 +5169,8 @@ function importState(code) {
                       ? Object.values(data.showPast).some(Boolean)
                       : !!data.showPast,
     hiddenTypes:    Array.isArray(data.hiddenTypes) ? data.hiddenTypes : [],
-    selectedDates:  selDates,
+    selectedDates:  contiguousDays(selDates),
+    selectedTimes:  sanitizeSelectedTimes(data.selectedTimes, contiguousDays(selDates)),
     notes:          mergedNotes,
     sessionDelays:  mergedDelays,
 
@@ -5136,14 +5484,66 @@ function updateDateRangeLabel() {
     return;
   }
   btn.classList.add("active");
-  if (sel.length === 1) {
-    lab.textContent = _fmtDayShort(sel[0]);
-  } else if (sel.length === ALL_DATES.length) {
 
-    lab.textContent = "All days";
-  } else {
-    lab.textContent = `${sel.length} days`;
+  lab.textContent = sel.length === 1 ? _fmtDayShort(sel[0]) : `${sel.length} days`;
+}
+
+function contiguousDays(list) {
+  const days = (Array.isArray(list) ? list : [])
+    .filter(d => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d)).sort();
+  if (days.length < 2) return days;
+  const out = [];
+  const d = new Date(days[0] + "T00:00:00"), last = days[days.length - 1];
+  for (let i = 0; i < 366; i++) {
+    const iso = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0")
+      + "-" + String(d.getDate()).padStart(2, "0");
+    out.push(iso);
+    if (iso >= last) break;
+    d.setDate(d.getDate() + 1);
   }
+  return out;
+}
+
+function sanitizeSelectedTimes(raw, days) {
+  const out = {};
+  if (!raw || typeof raw !== "object") return out;
+  for (const day of (Array.isArray(days) ? days : [])) {
+    const w = raw[day];
+    if (!w || typeof w !== "object") continue;
+    const from = w.from, to = w.to;
+    if (Number.isInteger(from) && Number.isInteger(to)
+        && from >= 0 && to <= 24 && from < to) out[day] = { from, to };
+  }
+  return out;
+}
+
+function dayHourSpan(iso) {
+  let lo = 24, hi = -1;
+  for (const x of [...DATA.sessions, ...DATA.talks]) {
+    if (!x.start_ts || x.start_ts.slice(0, 10) !== iso) continue;
+    const st = tsToDate(x.start_ts); if (!st) continue;
+    const en = tsToDate(x.end_ts) || st;
+    lo = Math.min(lo, st.getHours());
+    
+    const endH = (en.getMinutes() || en.getSeconds()) ? en.getHours() : en.getHours() - 1;
+    hi = Math.max(hi, st.getHours(), endH);
+  }
+  return hi < lo ? [0, 23] : [lo, hi];
+}
+
+function _fmtHour(h) {
+  if (h === 24) return "midnight";
+  return `${h % 12 || 12} ${h >= 12 ? "PM" : "AM"}`;
+}
+function _fmtWindow(w) { return `${_fmtHour(w.from)} – ${_fmtHour(w.to)}`; }
+
+function itemInTimeWindow(it, w) {
+  const st = tsToDate(it.start_ts); if (!st) return true;
+  const en = tsToDate(it.end_ts) || st;
+  const sMin = st.getHours() * 60 + st.getMinutes();
+  let eMin = en.getHours() * 60 + en.getMinutes();
+  if (eMin <= sMin) eMin = sMin + 1;        
+  return sMin < w.to * 60 && eMin > w.from * 60;
 }
 
 function fitBottomControls() {
@@ -5164,48 +5564,72 @@ function showDateRangeSheet() {
 
   const overlay = el("div", { class: "sheet-overlay" });
   const card    = el("div", { class: "sheet-card" });
-  card.appendChild(el("h2", { class: "sheet-title" }, "Days"));
+  card.appendChild(el("h2", { class: "sheet-title" }, "Day selector"));
   card.appendChild(el("p", { class: "sheet-hint" },
-    "Tap days to show only those. Tap again to remove. "
-    + "Leave none selected to see every day."));
+    "Show only the events in a certain range. Whole conference clears both."));
 
-  let working = new Set(state.selectedDates || []);
+  const first = ALL_DATES[0], last = ALL_DATES[ALL_DATES.length - 1];
+  const spanOf = (iso) => dayHourSpan(iso);                 
+  const known = new Set(ALL_DATES);
+  const sel = (state.selectedDates || []).filter(d => known.has(d)).sort();
+  const win = state.selectedTimes || {};
+  let aDay = sel.length ? sel[0] : first;                   
+  let bDay = sel.length ? sel[sel.length - 1] : last;       
+  let aH = (sel.length && win[aDay]) ? win[aDay].from : spanOf(aDay)[0];
+  let bH = (sel.length && win[bDay]) ? win[bDay].to   : spanOf(bDay)[1] + 1;
 
-  const grid = el("div", { class: "dr-day-grid" });
+  const afterIsLater = () => aDay > bDay || (aDay === bDay && aH >= bH);
+  const isWhole = () => aDay === first && aH <= spanOf(first)[0]
+                     && bDay === last  && bH >= spanOf(last)[1] + 1;
 
-  const renderGrid = () => {
-    grid.innerHTML = "";
-    
-    const allBtn = el("button", {
-      class: "dr-day" + (working.size === 0 ? " selected" : ""),
-      type: "button",
-      onclick: () => { working.clear(); renderGrid(); },
-    });
-    allBtn.appendChild(el("div", { class: "dr-day-dow" }, "All"));
-    allBtn.appendChild(el("div", { class: "dr-day-num" }, "days"));
-    grid.appendChild(allBtn);
+  const body = el("div", { class: "dr-range" });
 
-    for (const iso of ALL_DATES) {
-      const d = new Date(iso + "T00:00:00");
-      const dow = _DAY[d.getDay()].slice(0, 3);
-      const monDay = `${_MON[d.getMonth()]} ${d.getDate()}`;
-      const isSel = working.has(iso);
-      const tile = el("button", {
-        class: "dr-day" + (isSel ? " selected" : ""),
-        type: "button",
-        onclick: () => {
-          if (working.has(iso)) working.delete(iso);
-          else                  working.add(iso);
-          renderGrid();
-        },
-      });
-      tile.appendChild(el("div", { class: "dr-day-dow" }, dow));
-      tile.appendChild(el("div", { class: "dr-day-num" }, monDay));
-      grid.appendChild(tile);
-    }
+  const render = () => {
+    body.innerHTML = "";
+    const row = (label, day, hour, hourMin, hourMax, onDay, onHour) => {
+      const field = el("div", { class: "dr-range-field" });
+      field.appendChild(el("span", { class: "dr-range-label" }, label));
+      const pair = el("div", { class: "dr-range-pair" });
+      const daySel = el("select", { class: "dr-range-select dr-range-select-day", "aria-label": label + " day" });
+      for (const iso of ALL_DATES) {
+        const o = el("option", { value: iso }, _fmtDayShort(iso));
+        if (iso === day) o.selected = true;
+        daySel.appendChild(o);
+      }
+      daySel.addEventListener("change", () => { onDay(daySel.value); render(); });
+      const hourSel = el("select", { class: "dr-range-select dr-range-select-hour", "aria-label": label + " time" });
+      for (let h = hourMin; h <= hourMax; h++) {
+        const o = el("option", { value: String(h) }, _fmtHour(h));
+        if (h === hour) o.selected = true;
+        hourSel.appendChild(o);
+      }
+      hourSel.addEventListener("change", () => { onHour(+hourSel.value); render(); });
+      pair.appendChild(daySel);
+      pair.appendChild(hourSel);
+      field.appendChild(pair);
+      return field;
+    };
+    const [aLo, aHi] = spanOf(aDay), [bLo, bHi] = spanOf(bDay);
+    body.appendChild(row("After", aDay, aH, aLo, aHi,
+      (d) => { aDay = d; aH = spanOf(aDay)[0];
+               if (afterIsLater()) { bDay = aDay; bH = Math.min(aH + 1, spanOf(bDay)[1] + 1); } },
+      (h) => { aH = h;
+               if (afterIsLater()) { bDay = aDay; bH = Math.min(aH + 1, spanOf(bDay)[1] + 1); } }));
+    body.appendChild(row("Before", bDay, bH, bLo + 1, bHi + 1,
+      (d) => { bDay = d; bH = spanOf(bDay)[1] + 1;
+               if (afterIsLater()) { aDay = bDay; aH = Math.max(bH - 1, spanOf(aDay)[0]); } },
+      (h) => { bH = h;
+               if (afterIsLater()) { aDay = bDay; aH = Math.max(bH - 1, spanOf(aDay)[0]); } }));
+    const foot = el("div", { class: "dr-hours-foot" });
+    const whole = el("button", { class: "dr-hours-link", type: "button",
+      onclick: () => { aDay = first; aH = spanOf(first)[0]; bDay = last; bH = spanOf(last)[1] + 1; render(); } },
+      "Whole conference");
+    whole.disabled = isWhole();
+    foot.appendChild(whole);
+    body.appendChild(foot);
   };
-  renderGrid();
-  card.appendChild(grid);
+  render();
+  card.appendChild(body);
 
   const btns   = el("div", { class: "sheet-btns" });
   const cancel = el("button", { class: "sheet-btn sheet-btn-cancel" }, "Cancel");
@@ -5221,8 +5645,20 @@ function showDateRangeSheet() {
   overlay.addEventListener("click", e => { if (e.target === overlay) close(); });
   card.addEventListener("click", e => e.stopPropagation());
   done.addEventListener("click", () => {
-
-    state.selectedDates = [...working].sort();
+    const days = isWhole() ? [] : ALL_DATES.filter(d => d >= aDay && d <= bDay);
+    const wins = {};
+    if (days.length) {
+      const [aLo, aHi] = spanOf(aDay), [bLo, bHi] = spanOf(bDay);
+      const trimA = aH > aLo, trimB = bH < bHi + 1;    
+      if (aDay === bDay) {
+        if (trimA || trimB) wins[aDay] = { from: aH, to: bH };
+      } else {
+        if (trimA) wins[aDay] = { from: aH, to: aHi + 1 };
+        if (trimB) wins[bDay] = { from: bLo, to: bH };
+      }
+    }
+    state.selectedDates = days;
+    state.selectedTimes = wins;
     saveState();
     close();
     
@@ -6617,12 +7053,16 @@ document.addEventListener("keydown", (e) => {
       const add = e.key === "ArrowRight";
       
       beginUndoBatch();
-      for (const id of ids) {
-        const already = state.schedule.includes(id);
-        if (add && !already) toggleScheduled(id);
-        else if (!add && already) toggleScheduled(id);
-      }
-      endUndoBatch();
+      try {
+        withDeferredRefresh(() => {
+          for (const id of ids) {
+
+            const already = isOnSchedule(id);
+            if (add && !already) toggleScheduled(id);
+            else if (!add && already) toggleOnSchedule(id);
+          }
+        });
+      } finally { endUndoBatch(); }
 
       applySelection();
       return;
