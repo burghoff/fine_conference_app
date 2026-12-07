@@ -25,7 +25,7 @@
 
 Reads the single "Technical Program" PDF for the conference from data/ and
 emits conference_data.json (the source-agnostic schema in
-docs/CONFERENCE_JSON.md) for the shared builder.
+scripts/docs/CONFERENCE_JSON.md) for the shared builder.
 
 SOURCE FORMAT
 -------------

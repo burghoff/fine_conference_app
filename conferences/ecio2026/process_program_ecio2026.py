@@ -74,7 +74,7 @@ discovery synthesises a fixed generic label from the row's classifier
 ("Opening Ceremony", "Welcome Reception", "Coffee + Poster Session N", …).
 
 Output:
-    conference_data.json   schema documented in docs/CONFERENCE_JSON.md
+    conference_data.json   schema documented in scripts/docs/CONFERENCE_JSON.md
 """
 
 from __future__ import annotations

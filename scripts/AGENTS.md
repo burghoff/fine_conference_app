@@ -157,7 +157,7 @@ identifiers.
 
 4. **Write `process_program_<slug>.py`.** Read the files in `data/`, parse
    them at runtime, and emit `conference_data.json` matching the schema in
-   `docs/CONFERENCE_JSON.md`. Constraints:
+   `scripts/docs/CONFERENCE_JSON.md`. Constraints:
 
    - Reads from `SCRIPT_DIR / "data"` (relative to the processor's own path).
    - Writes to `SCRIPT_DIR / "conference_data.json"`.
@@ -365,7 +365,7 @@ source book and record it. It does NOT cut the PDF — the builder does that.
    matched talk, where `file` is the source PDF's path *relative to `data/`* and
    `pages` is a 1-based, inclusive range (`[n, n]` for a single page). Omit the
    field on talks with no paper. See [Full paper attachments] in
-   `docs/CONFERENCE_JSON.md` for the field's contract.
+   `scripts/docs/CONFERENCE_JSON.md` for the field's contract.
 
 3. **`make_app.py` + the builder do the rest.** When at least one `paper.file`
    resolves to a file on disk, the builder produces a second output
@@ -385,7 +385,7 @@ Same content rules apply: don't paste any of the book's text into tracked
 source — the source PDF stays under `data/`, on the user's machine, and the
 processor records only filenames and page numbers.
 
-[Full paper attachments]: ../docs/CONFERENCE_JSON.md#full-paper-attachments
+[Full paper attachments]: docs/CONFERENCE_JSON.md#full-paper-attachments
 
 ## Login-required sources
 
@@ -432,7 +432,7 @@ Read these before writing code:
 - **`conferences/test2026/`** — Synthetic, PDF-only, minimal. The cleanest
   reference for what a small, clean conference looks like end to end. Start
   here.
-- **`docs/CONFERENCE_JSON.md`** — The exact `conference_data.json` schema:
+- **`scripts/docs/CONFERENCE_JSON.md`** — The exact `conference_data.json` schema:
   every field, every constraint, what is required and what is optional. The
   processor's output MUST match this.
 - **`make_app.py`** (repo root) — The orchestration contract. The module docstring

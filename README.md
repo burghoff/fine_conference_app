@@ -4,8 +4,8 @@ The Fine Conference App is a free, lightweight planner that can replace clunky c
 
 <table>
   <tr>
-    <td align="center"><img src="docs/desktop.png" height="280" alt="Desktop layout"></td>
-    <td align="center"><img src="docs/mobile.png" height="280" alt="Mobile layout"></td>
+    <td align="center"><img src="scripts/docs/desktop.png" height="280" alt="Desktop layout"></td>
+    <td align="center"><img src="scripts/docs/mobile.png" height="280" alt="Mobile layout"></td>
   </tr>
   <tr>
     <td align="center">Desktop view</td>
@@ -59,7 +59,7 @@ There is no prescribed way to get the files, since conferences distribute their 
 
 ### Processor
 
-The processor reads the downloaded files and converts them into `conference_data.json`, without accessing the network. The required format is described in [`docs/CONFERENCE_JSON.md`](docs/CONFERENCE_JSON.md). The builder reads this JSON, not the original source files. As long as your processor produces the required structure, the builder can handle your conference without modification. The processor should also clean up the data and fill in missing information where possible. For example:
+The processor reads the downloaded files and converts them into `conference_data.json`, without accessing the network. The required format is described in [`scripts/docs/CONFERENCE_JSON.md`](scripts/docs/CONFERENCE_JSON.md). The builder reads this JSON, not the original source files. As long as your processor produces the required structure, the builder can handle your conference without modification. The processor should also clean up the data and fill in missing information where possible. For example:
 
 - recovering the full names of authors and speakers
 - deciding what type each session and talk is
@@ -72,6 +72,6 @@ You need Python 3 for the build pipeline and a modern web browser to open the bu
 
 ## License and Copyright
 
-MIT licensed. Conference content belongs to its respective owners, and you are responsible for ensuring that your use and sharing comply with applicable copyright law and the source's terms. Keep any copyright notices intact. Note that a built app contains the program data too—check that you have the right to share it before distributing the HTML.
+MIT licensed. Conference content belongs to its respective owners, and you are responsible for ensuring that your use and sharing comply with applicable copyright law and the source's terms. Note that a built app contains the program data—you must have the right to share it to distribute the HTML. This repository never contains built apps.
 
 Conference names and logos are used for identification only. Unless explicitly stated otherwise, this project is not affiliated with or endorsed by the organizers, publishers, sponsors, or societies involved.

@@ -45,7 +45,7 @@ Inputs (under data/):
                              artifact for future cross-referencing.
 
 Output (conference_data.json, beside this script):
-    The schema documented in docs/CONFERENCE_JSON.md (conference_name,
+    The schema documented in scripts/docs/CONFERENCE_JSON.md (conference_name,
     sessions[] each with its own talks[], session_types[], talk_types[],
     affiliation_sources[]).
 

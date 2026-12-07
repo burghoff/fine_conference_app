@@ -43,7 +43,7 @@ Input  (data/Full_Program_OTST_2026.pdf, written by fetch_program_otst2026.py):
     "Poster Session" header.
 
 Output (conference_data.json, beside this script):
-    The schema in docs/CONFERENCE_JSON.md — conference_name, sessions[] (each
+    The schema in scripts/docs/CONFERENCE_JSON.md — conference_name, sessions[] (each
     with its own talks[]), session_types[], talk_types[], affiliation_sources[].
 
 Design notes for THIS conference:
