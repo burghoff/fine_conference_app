@@ -831,8 +831,7 @@ def build_conference_data(conference_name: str,
                           schedule_sessions: list[dict],
                           abstracts: dict[str, dict],
                           pdf_affiliation_lines: list[str]) -> dict:
-    sessions: dict[str, dict] = {}
-    talks: list[dict] = []
+    sessions: list[dict] = []
 
     n_with_abstract = 0
     presider_aff_strings: set[str] = set()
@@ -845,8 +844,8 @@ def build_conference_data(conference_name: str,
         if presider_aff:
             presider_aff_strings.add(presider_aff)
 
-        sessions[code] = {
-            "id":           code,
+        session = {
+            "code":         code,
             "title":        s["title"],
             "date":         s["date"],
             "location":     s["location"],
@@ -856,19 +855,19 @@ def build_conference_data(conference_name: str,
             "start_ts":     parse_dt(s["date"], s["start"]),
             "end_ts":       parse_dt(s["date"], s["end"]),
             "color":        classify_session_color(s["stype"], s["title"]),
-            "talk_ids":     [],
+            "talks":        [],
         }
+        sessions.append(session)
         _tags = _session_tags(s["stype"], s["topic"], code)
         if _tags:
-            sessions[code]["tags"] = _tags
+            session["tags"] = _tags
 
         for t in s["talks"]:
-            fid = t["code"]
+            tcode = t["code"]
             status = t["status"]
             withdrawn = (status == "Withdrawn")
-            sessions[code]["talk_ids"].append(fid)
 
-            entry = abstracts.get(fid)
+            entry = abstracts.get(tcode)
             if entry:
                 n_with_abstract += 1
                 pairs = [tuple(p) for p in entry["pairs"]]
@@ -932,11 +931,10 @@ def build_conference_data(conference_name: str,
             structured_authors = _structured_authors(affil_map)
             institutions = _structured_institutions(inst_bodies, clean_variants)
 
-            talks.append({
-                "id":            fid,
-                "session_id":    code,
+            session["talks"].append({
+                "code":          tcode,
                 "title":         title,
-                "number":        fid,
+                "number":        tcode,
                 "start_ts":      parse_dt(s["date"], t["start"]),
                 "end_ts":        parse_dt(s["date"], t["end"]),
                 "presenter":     speaker,
@@ -958,13 +956,14 @@ def build_conference_data(conference_name: str,
                 # title above (status carries the tag, exactly as a real conference does).
                 "color":         classify_talk_color(
                                      _tag_for(status) + title,
-                                     sessions[code]["title"],
+                                     session["title"],
                                      s["stype"]),
-                "location":      sessions[code]["location"],
+                "location":      session["location"],
             })
 
-    log(f"[build] {len(sessions)} sessions, {len(talks)} talks")
-    log(f"[build]   talks with an abstract page: {n_with_abstract}/{len(talks)}")
+    n_talks = sum(len(s["talks"]) for s in sessions)
+    log(f"[build] {len(sessions)} sessions, {n_talks} talks")
+    log(f"[build]   talks with an abstract page: {n_with_abstract}/{n_talks}")
 
     # Pool every affiliation source into one flat, de-duplicated, sorted list for
     # the builder's affiliation map. Full-address lines are kept whole; the
@@ -979,8 +978,7 @@ def build_conference_data(conference_name: str,
 
     data = {
         "conference_name": conference_name or "",
-        "sessions": sorted(sessions.values(), key=lambda s: (s["start_ts"] or "")),
-        "talks":    sorted(talks, key=lambda t: (t["start_ts"] or "")),
+        "sessions": sorted(sessions, key=lambda s: (s["start_ts"] or "")),
         "session_types": SESSION_TYPE_REGISTRY,
         "talk_types":    TALK_TYPE_REGISTRY,
         "affiliation_sources": sorted(affiliation_pool),
@@ -1023,10 +1021,10 @@ def _schedule_title_only(raw_rest: str, status: str) -> str:
 # =============================================================================
 # Main — wire the pieces together and write conference_data.json.
 # =============================================================================
-def _session_tags(fmt: str, topic: str, sid: str) -> list[dict]:
+def _session_tags(fmt: str, topic: str, code: str) -> list[dict]:
     """Build a session's ordered ``tags`` list ({"key", "value"} pairs) directly
     from its format/topic, shown in the app as "Key: Value · Key: Value".
-    Redundant topics are dropped: empty, identical to the session id, or merely
+    Redundant topics are dropped: empty, identical to the session code, or merely
     restating the format. Returns [] when there is nothing to show."""
     fmt = (fmt or "").strip()
     topic = (topic or "").strip()
@@ -1036,7 +1034,7 @@ def _session_tags(fmt: str, topic: str, sid: str) -> list[dict]:
     tl, fl = topic.casefold(), fmt.casefold()
     redundant = (
         not topic
-        or tl == str(sid).casefold()
+        or tl == str(code).casefold()
         or (bool(fl) and (tl == fl or tl.startswith(fl)))
     )
     if not redundant:
@@ -1110,8 +1108,9 @@ def main() -> None:
     with open(OUTPUT_JSON, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     size_kb = OUTPUT_JSON.stat().st_size / 1024
+    n_talks = sum(len(s["talks"]) for s in data["sessions"])
     log(f"[json] Wrote {OUTPUT_JSON} ({size_kb:,.1f} KB) — "
-        f"{len(data['sessions'])} sessions, {len(data['talks'])} talks")
+        f"{len(data['sessions'])} sessions, {n_talks} talks")
 
     print(flush=True)
     print("=" * 72, flush=True)

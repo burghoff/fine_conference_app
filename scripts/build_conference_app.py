@@ -54,17 +54,17 @@ emit the same shape.
   {
     "conference_name": "Conference Name Year",
     "curator": {name, affiliation, link},  # OPTIONAL credit, shown in About
-    "sessions": [ {id, title, tags, date, location, short_location,
+    "sessions": [ {code, title, tags, date, location, short_location,
                    presider, presider_aff (RAW), details, start_ts, end_ts,
-                   color, talk_ids} ],
-    "talks":    [ {id, session_id, title, number, start_ts, end_ts, presenter,
-                   speaker, speaker_pos,
-                   authors:        [ {name, insts:[int,...]} ],  # ordered
-                   author_aliases: [ "loose name form", ... ],   # search only
-                   institutions:   [ {n:int, name} ],            # RAW, numbered
-                   institutions_may_dedup: bool,
-                   abstract, status, withdrawn, first_author, last_author,
-                   color, location, short_location} ],
+                   color,
+                   talks: [ {code, title, number, start_ts, end_ts, presenter,
+                             speaker, speaker_pos,
+                             authors:        [ {name, insts:[int,...]} ],  # ordered
+                             author_aliases: [ "loose name form", ... ],   # search only
+                             institutions:   [ {n:int, name} ],            # RAW, numbered
+                             institutions_may_dedup: bool,
+                             abstract, status, withdrawn, first_author,
+                             last_author, color, location, short_location} ]} ],
     "session_types": [ {id, label} ],   # id == color token the app filters on
     "talk_types":    [ {id, label} ],
     "affiliation_sources": [ ... ],     # ONE flat, de-duplicated list of RAW
@@ -74,7 +74,12 @@ emit the same shape.
                                         # shortener learns short labels from.
   }
 
-About `talks[].authors` / `institutions`:
+A talk belongs to the session it is listed under, and nothing in the JSON is
+keyed: the ids the app uses are assigned here (see item_ids.py). On load the
+talks are lifted into one flat list beside the sessions, which is the form the
+rest of this builder — and the app — works on.
+
+About a talk's `authors` / `institutions`:
   * `authors` is the ordered author list. Each author's `insts` holds the
     EXPLICIT institution numbers (the `n` values in `institutions`) they
     belong to; an empty list means "unknown / no structured affiliation".
@@ -103,6 +108,8 @@ import sys
 import unicodedata
 import zlib
 from pathlib import Path
+
+import item_ids
 
 
 SCRIPT_DIR      = Path(__file__).resolve().parent
@@ -232,6 +239,13 @@ PAPERS_MODE = bool(os.environ.get("FCA_PAPERS_MODE"))
 PAPERS_DATA_DIR = (
     Path(os.environ["FCA_PAPERS_DATA_DIR"])
     if os.environ.get("FCA_PAPERS_DATA_DIR") else None)
+
+# Where this conference's ids are remembered between builds (see item_ids.py).
+# make_app.py sets it to a file in the conference's own directory. Unset — this
+# script run by itself — nothing is remembered and every id is derived afresh.
+IDS_FILE = (
+    Path(os.environ["FCA_IDS_FILE"])
+    if os.environ.get("FCA_IDS_FILE") else None)
 
 
 # -----------------------------------------------------------------------------
@@ -668,7 +682,32 @@ def _load_data_json() -> dict:
               f"{INPUT_DATA_JSON.name} next to itself.")
         sys.exit(1)
     with open(INPUT_DATA_JSON, encoding="utf-8") as f:
-        return json.load(f)
+        data = json.load(f)
+    if "talks" in data:
+        print(f"[error] {INPUT_DATA_JSON.name} has a top-level \"talks\" list: "
+              "it was written before talks were nested under their sessions.")
+        print("Run the conference's processor again (make_app.py does so "
+              "by itself; --force-process forces it).")
+        sys.exit(1)
+    return _flatten_program(data)
+
+
+def _flatten_program(data: dict) -> dict:
+    """Lift every session's `talks` into one flat `data["talks"]` list, in
+    program order (sessions in order, each one's talks in order). Until
+    _resolve_display_codes_and_ids turns the link into ids, a talk's `_session`
+    names its session by that session's `_mark`, and its `_place` is where it
+    stood in the program — numbers, so the link and each session's own order
+    of talks hold however the two lists are sorted in between."""
+    talks: list = []
+    for mark, session in enumerate(data.get("sessions") or []):
+        session["_mark"] = mark
+        for talk in session.pop("talks", None) or []:
+            talk["_session"] = mark
+            talk["_place"] = len(talks)
+            talks.append(talk)
+    data["talks"] = talks
+    return data
 
 
 _DATA: dict = _load_data_json()
@@ -2159,7 +2198,7 @@ def enrich_affiliations(data: dict) -> dict:
                 _renum_changed += 1
         except ValueError as e:
             _renum_skipped += 1
-            print(f"[insts] skipped {t.get('id') or t.get('number') or '<?>'}"
+            print(f"[insts] skipped {t.get('code') or t.get('title') or '<?>'}"
                   f": {e}")
     print(f"[insts] renumbered {_renum_changed} talk(s) into author order"
           + (f"; left {_renum_skipped} untouched (unsafe to renumber)"
@@ -2482,10 +2521,9 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --c-gold-fg:    #a16207;  --c-gold-bg:    #fef9c3;
   --c-orange-fg:  #ea580c;  --c-orange-bg:  #ffedd5;
 
-  /* Me-schedule conflict backdrop (see drawMeConflicts): a faint red tint
-     plus a hairline ring, painted behind every run of time-overlapping items. */
-  --conflict-bg:   rgba(225,29,72,.10);
-  --conflict-ring: rgba(225,29,72,.30);
+  /* Me-schedule conflicts (see meConflictGroups): the red of the ring around
+     a scheduled item that overlaps another, and of the connectors joining them. */
+  --conflict-line: #e11d48;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -2516,8 +2554,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     --c-gold-bg:    #3a3010;
     --c-orange-bg:  #3b1d0a;
 
-    --conflict-bg:   rgba(251,113,133,.14);
-    --conflict-ring: rgba(251,113,133,.38);
+    --conflict-line: #f43f5e;
   }
 }
 
@@ -2781,6 +2818,18 @@ body[data-active-tab="me"] #back-btn[hidden] ~ #page-title {
   z-index: 0;
   overflow: visible;
 }
+/* The Me schedule's conflict connectors run down the RIGHT of the list, so
+   their overlay is anchored top-right instead (and is only a narrow strip):
+   it then follows the list's right edge, and with it the bubbles, whenever
+   the list changes width. Same caveat as above — one horizontal and one
+   vertical anchor only, never both of a pair. */
+#me-conflict-connectors {
+  position: absolute;
+  top: 0; right: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: visible;
+}
 
 .date-header {
   margin: 14px 2px 4px;
@@ -2796,30 +2845,8 @@ body[data-active-tab="me"] #back-btn[hidden] ~ #page-title {
    geometry was measured, leaving every spine and fade-chip ~10px above its
    target. Keep the small top margin when the SVG precedes the header. */
 #me-connectors + .date-header,
-#me-conflicts + .date-header,
 #session-connectors + .date-header,
 #session-list-connectors + .date-header { margin-top: 4px; }
-
-/* Conflict backdrops on the Me schedule (drawMeConflicts). A zero-size
-   absolutely-positioned anchor at the container's content origin — the same
-   coordinate space as the connector SVG — holding one .conflict-band per run
-   of mutually overlapping scheduled items. Inserted BEFORE the connector SVG
-   so it paints beneath both the elbows and the (opaque) bubbles: the band
-   shows only in the gaps between bubbles and as a halo around the run. */
-#me-conflicts {
-  position: absolute;
-  top: 0; left: 0;
-  width: 0; height: 0;
-  pointer-events: none;
-  z-index: 0;
-  overflow: visible;
-}
-.conflict-band {
-  position: absolute;
-  border-radius: calc(var(--radius) + 4px);
-  background: var(--conflict-bg);
-  box-shadow: inset 0 0 0 1px var(--conflict-ring);
-}
 
 .time-header {
   margin: 4px 2px 2px;
@@ -3158,6 +3185,11 @@ body[data-active-view="session-detail"] .abstract-body {
    not shown as added in its own right: the same thin outline as a .partial
    session, and the plain, unfilled circle. */
 .bubble.added.implicit { box-shadow: inset 0 0 0 1px var(--accent-faint); }
+/* A scheduled item that overlaps another one (meConflictGroups sets the class):
+   the ring turns red, in place of the orange "added" ring, listed-through-a-
+   session or not. An inset ring, so the bubble keeps its size. */
+.bubble.added.conflict,
+.bubble.added.implicit.conflict { box-shadow: inset 0 0 0 1.5px var(--conflict-line); }
 .bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.55); color: var(--text); }
 @media (prefers-color-scheme: dark) {
   .bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.12); }
@@ -3309,8 +3341,14 @@ body[data-active-view="session-detail"] .abstract-body {
   background: var(--bg);
   padding: 4px 0 10px;
   z-index: 5;
+  /* The box and, while a search has results, the add-all circle at its right
+     (#search-addall, filled by rebuildSearchResults); the box gives way to it. */
+  display: flex; align-items: center; gap: 8px;
 }
+#search-addall { flex: 0 0 auto; display: flex; }
+#search-addall:empty { display: none; }
 .search-controls input[type=search] {
+  flex: 1 1 auto; min-width: 0;
   width: 100%;
   height: 40px;
   padding: 0 12px;
@@ -3536,12 +3574,17 @@ body[data-active-view="session-detail"] .detail-head {
    tapped to get here. */
 .click-search-banner {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
   margin: 4px 2px 12px;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
+}
+/* The kind pill and the query, on one baseline; centred as a row on the
+   add-all circle beside them. */
+.click-search-banner .csb-text {
+  display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap;
+  flex: 1 1 auto; min-width: 0;
 }
 .click-search-banner .csb-kind {
   font-size: calc(11px * var(--fs));
@@ -3558,6 +3601,41 @@ body[data-active-view="session-detail"] .detail-head {
   font-weight: 600;
   color: var(--text);
 }
+.click-search-banner .add-all-btn { margin-left: auto; margin-right: calc(6px * var(--sp) - 2px); }
+#search-addall .add-all-btn { margin-right: calc(6px * var(--sp)); }
+
+/* The add-all circle of a search (makeAddAllButton): the +/− of a bubble,
+   built the same way (bars from pseudo-elements, scaled by --sp), standing on
+   the page. + puts every result on the schedule; once they all are, it is a −
+   that takes them all off. */
+.add-all-btn {
+  --aa-d: calc(36px * var(--sp));
+  position: relative; flex: 0 0 auto;
+  width: var(--aa-d); height: var(--aa-d);
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  display: block;
+}
+.add-all-btn::before,
+.add-all-btn::after {
+  content: "";
+  position: absolute; top: 50%; left: 50%;
+  background: currentColor;
+  border-radius: 1px;
+}
+.add-all-btn::before {               /* horizontal bar (− and +'s crossbar) */
+  width: calc(var(--aa-d) * 0.42); height: calc(var(--aa-d) * 0.066);
+  transform: translate(-50%, -50%);
+}
+.add-all-btn::after {                /* vertical bar (plus only) */
+  width: calc(var(--aa-d) * 0.066); height: calc(var(--aa-d) * 0.42);
+  transform: translate(-50%, -50%);
+}
+.add-all-btn.added::after { display: none; }   /* all on the schedule => minus */
+.add-all-btn.added { background: var(--accent); border-color: var(--accent); color: white; }
+.add-all-btn:active { transform: scale(.92); }
 
 /* A real ordered list: the browser draws the "1." markers and handles the
    hanging indent / baseline alignment natively (list-style-position: outside),
@@ -3729,6 +3807,30 @@ body[data-active-view="session-detail"] .detail-head {
   margin: 0 8px;
 }
 body.has-indicator #scroll-indicator { display: flex; }
+/* Shown only where scripting is off (a file viewer's preview, say): the app
+   draws everything by script, so without it the page would be blank. */
+.noscript-note {
+  margin: 32px auto; max-width: 28em; padding: 0 16px;
+  text-align: center; font-size: 15px; line-height: 1.5; color: var(--text);
+}
+/* "Conflict(s)" at the bar's right, with a small bracket like the conflict
+   connectors, in the red of the Me schedule's conflict rings and connectors,
+   while the schedule has any conflict connector drawn (see
+   updateScrollIndicatorIn). Both bars. The bracket stands on the word's
+   baseline and reaches its cap height (0.71em: Segoe UI, Roboto and San
+   Francisco all have their capitals within a hundredth of that). */
+#scroll-indicator .conflict-flag,
+#me-scroll-indicator .conflict-flag {
+  margin-left: auto; padding-left: 8px;
+  flex: 0 0 auto; white-space: nowrap;
+  display: inline-flex; align-items: baseline; gap: 4px;
+  color: var(--conflict-line);
+  font-size: calc(12px * var(--fs)); font-weight: 600;
+}
+.conflict-flag svg {
+  height: 0.71em; width: calc(0.71em * 10 / 12);
+  flex: 0 0 auto;
+}
 
 /* ── Types filter panel ────────────────────────────────────────────── */
 .types-toggle {
@@ -4307,7 +4409,7 @@ body[data-empty-style="hatch"] .bubble.empty-session[data-kind="session"] {
 </header>
 <div id="scroll-indicator" aria-hidden="true"></div>
 
-<main id="content"></main>
+<main id="content"><noscript><p class="noscript-note">This app requires Javascript. Please open it in a browser that supports it, such as Chrome, Safari, or Firefox.</p></noscript></main>
 
 <footer id="bottom-controls">
   <label><span id="show-me-label">Show me:</span><input type="checkbox" id="show-past"> Concluded</label>
@@ -4381,8 +4483,8 @@ __DECODER_BLOCK__const DATA = __DATA_INIT__;
 // ("SPIE Photonics West 2027" -> "spiephotonicswest2027"). Every app built from
 // this template used to share one key, so two conferences opened from the same
 // origin (all file:// pages count as one origin in Chrome; so do two pages on
-// one host) read each other's schedule and notes — and since ids are S001/T001
-// in every conference, the stars silently landed on the wrong talks.
+// one host) read each other's schedule and notes — and since ids were then
+// S001/T001 in every conference, the stars silently landed on the wrong talks.
 const CONFERENCE_SLUG =
   String(DATA.conference_name || "").toLowerCase().replace(/[^a-z0-9]+/g, "") || "conference";
 const STORAGE_KEY = "conference.state.v1." + CONFERENCE_SLUG;
@@ -4427,13 +4529,15 @@ function conferenceIsOver() {
 function defaultState() {
   return {
     schedule: [],
-    // Per-id schedule audit log: { id: { op: "add"|"del", ts: <ms> } }.
+    // Per-id schedule audit log: { id: { op: "add"|"del"|"skip", ts: <ms> } }.
     // Source of truth for sync merges — `schedule` above is just the
     // derived "currently scheduled" subset for fast lookups. On every
     // toggle we update BOTH (toggle writes a new {op, ts} entry); on
     // every import we merge per id (latest ts wins) and rebuild
     // `schedule` from the merged log. Lets us propagate deletions
     // across devices, which the old union-only paste couldn't do.
+    // "skip" is a talk taken out of its scheduled session (see isSkipped):
+    // not in `schedule`, and not on the schedule through the session either.
     scheduleLog: {},
     // The "Show concluded" toggle is a single global control shared across
     // every tab. When off it hides both past and withdrawn items (neither can
@@ -5017,9 +5121,9 @@ let _redoStack = [];
 let _undoBatch = null;
 let _replayingSchedule = false;
 
-function recordScheduleOp(id, op) {
+function recordScheduleOp(id, op, from) {
   if (_replayingSchedule) return;
-  const entry = { id, op };
+  const entry = { id, op, from };
   if (_undoBatch) {
     _undoBatch.push(entry);
   } else {
@@ -5035,18 +5139,15 @@ function endUndoBatch() {
   if (_undoBatch && _undoBatch.length) { _undoStack.push(_undoBatch); _redoStack = []; }
   _undoBatch = null;
 }
-/* Drive state.schedule to `wantScheduled` for `id` via toggleScheduled (so all
-   the targeted UI updates happen), but only if it isn't already there. */
-function _setScheduled(id, wantScheduled) {
-  if (state.schedule.includes(id) !== wantScheduled) toggleScheduled(id);
-}
+/* Undo puts every item of the transaction back in the state it had before
+   (`from`), newest change first; redo re-applies the changes in order. */
 function undoSchedule() {
   if (!_undoStack.length) return;
   const tx = _undoStack.pop();
   _replayingSchedule = true;
   try {
     withDeferredRefresh(() => {
-      for (let i = tx.length - 1; i >= 0; i--) _setScheduled(tx[i].id, tx[i].op === "del");
+      for (let i = tx.length - 1; i >= 0; i--) setScheduleState(tx[i].id, tx[i].from);
     });
   } finally { _replayingSchedule = false; }
   _redoStack.push(tx);
@@ -5058,26 +5159,62 @@ function redoSchedule() {
   _replayingSchedule = true;
   try {
     withDeferredRefresh(() => {
-      for (const entry of tx) _setScheduled(entry.id, entry.op === "add");
+      for (const entry of tx) setScheduleState(entry.id, entry.op);
     });
   } finally { _replayingSchedule = false; }
   _undoStack.push(tx);
   applySelection();
 }
 
+/* The schedule state of one item, in the audit log's terms:
+     "add"  — in the schedule itself (state.schedule);
+     "skip" — a talk taken out of its scheduled session (see isSkipped);
+     "del"  — neither. A talk that is on the schedule only through its session
+              is "del" here: nothing is recorded for the talk itself. */
+function scheduleStateOf(id) {
+  if (state.schedule.includes(id)) return "add";
+  return isSkipped(id) ? "skip" : "del";
+}
+
+/* Put one item in the given state ("add" | "del" | "skip"). The single place
+   the schedule and its audit log are written by a user action. */
+function setScheduleState(id, op) {
+  const from = scheduleStateOf(id);
+  if (from === op) return;
+  // A session that leaves the schedule lets go of the talks that were taken
+  // out of it, so adding it again brings all its talks back. They change as
+  // one undo step with the session — before it, so that undo (which runs
+  // backwards) re-adds the session first and then takes the talks out again.
+  const sess = sessionMap[id];
+  const released = (sess && op === "del")
+    ? sessionTalks(sess).filter(t => isSkipped(t.id)) : [];
+  if (released.length) beginUndoBatch();
+  try {
+    for (const t of released) writeScheduleState(t.id, "del", "skip");
+    writeScheduleState(id, op, from);
+  } finally {
+    if (released.length) endUndoBatch();
+  }
+  saveState();
+  if (_deferScheduleRefresh) return;
+  flushScheduledDom();
+  refreshAfterScheduleChange();
+}
+
 function toggleScheduled(id) {
+  setScheduleState(id, state.schedule.includes(id) ? "del" : "add");
+}
+
+function writeScheduleState(id, op, from) {
   const s = new Set(state.schedule);
-  let op;
-  if (s.has(id)) { s.delete(id); op = "del"; }
-  else           { s.add(id);    op = "add"; }
+  if (op === "add") s.add(id); else s.delete(id);
   state.schedule = [...s];
   // Record the action in the audit log so a later sync can propagate
   // it (especially deletions) instead of just unioning ids.
   state.scheduleLog = state.scheduleLog || {};
   state.scheduleLog[id] = { op, ts: Date.now() };
   // Feed the in-memory undo history (Ctrl+Z / Ctrl+Y), unless we're replaying.
-  recordScheduleOp(id, op);
-  saveState();
+  recordScheduleOp(id, op, from);
 
   // Targeted DOM update instead of a full render(). With thousands of talks
   // scheduled, render() is dominated by tearing down and rebuilding bubbles
@@ -5103,10 +5240,6 @@ function toggleScheduled(id) {
   if (t && t.session_id) dirty.add(t.session_id);
   const sess = sessionMap[id];
   if (sess) for (const tid of (sess.talk_ids || [])) dirty.add(tid);
-
-  if (_deferScheduleRefresh) return;
-  flushScheduledDom();
-  refreshAfterScheduleChange();
 }
 
 /* ---- a scheduled session carries all its talks --------------------------
@@ -5115,20 +5248,46 @@ function toggleScheduled(id) {
    (only the session id is), they are just shown as added wherever they
    appear, with a − instead of a +.
 
-   Taking one of those talks off means the session as a whole can no longer be
-   on the schedule, so − on a talk of a scheduled session SPLITS the session:
-   the session and that talk go, and every other talk of the session is added
-   in its own right (see splitSessionAtTalk). */
-function isOnSchedule(id) {
-  if (state.schedule.includes(id)) return true;
+   − on a talk of a scheduled session takes THAT talk out and leaves the
+   session and its other talks as they are: the talk is SKIPPED — recorded in
+   the audit log as { op: "skip" } — and from then on it is not on the
+   schedule through its session: not listed on Me, not shown as added. The
+   skip ends when the talk is added in its own right (+ on it), or when the
+   session leaves the schedule: adding the session again brings every talk
+   back. That second rule is also held by the timestamps, so it survives a
+   sync — a skip older than the session's latest "add" does not count. */
+function isSkipped(id) {
+  const log = state.scheduleLog || {};
+  const mine = log[id];
+  if (!mine || mine.op !== "skip") return false;
   const t = talkMap[id];
-  return !!(t && t.session_id && state.schedule.includes(t.session_id));
+  if (!t || !t.session_id || !state.schedule.includes(t.session_id)) return false;
+  const sess = log[t.session_id];
+  return !(sess && sess.op === "add" && Number(sess.ts) > Number(mine.ts));
+}
+/* Every skipped talk, for the loops that would otherwise ask per talk. */
+function skippedTalkIds() {
+  const log = state.scheduleLog || {};
+  const out = new Set();
+  for (const id in log) if (log[id] && log[id].op === "skip" && isSkipped(id)) out.add(id);
+  return out;
+}
+/* A talk that is on the schedule only through its scheduled session. */
+function isImplicit(id) {
+  const t = talkMap[id];
+  return !!(t && t.session_id && state.schedule.includes(t.session_id))
+    && !state.schedule.includes(id) && !isSkipped(id);
+}
+function isOnSchedule(id) {
+  return state.schedule.includes(id) || isImplicit(id);
 }
 /* What a press on an item's +/− does. */
 function toggleOnSchedule(id) {
   const t = talkMap[id];
   if (t && t.session_id && state.schedule.includes(t.session_id)) {
-    splitSessionAtTalk(t.session_id, id);
+    // − skips the talk, whether it was on the schedule through the session
+    // or in its own right; + on a skipped talk adds it in its own right.
+    setScheduleState(id, isSkipped(id) ? "add" : "skip");
   } else {
     toggleScheduled(id);
   }
@@ -5143,11 +5302,13 @@ function flushScheduledDom() {
   _dirtyScheduled = null;
   if (!dirty || !dirty.size) return;
   const sched = new Set(state.schedule);
+  const skipped = skippedTalkIds();
   const partial = partialSessionIds();
   const lookOf = (id) => {
     const t = talkMap[id];
     const explicit = sched.has(id);
-    const implicit = !explicit && !!(t && t.session_id && sched.has(t.session_id));
+    const implicit = !explicit && !skipped.has(id)
+      && !!(t && t.session_id && sched.has(t.session_id));
     return { t, implicit, added: explicit || implicit };
   };
   const apply = (b) => {
@@ -5184,6 +5345,8 @@ function flushScheduledDom() {
     dh.classList.toggle("implicit", look.implicit);
     dh.setAttribute("aria-label", look.added ? "Remove from schedule" : "Add to schedule");
   });
+  // A search's add-all circle reads the whole result set afresh.
+  refreshAddAllButtons();
 }
 
 /* Run several schedule changes as one: the targeted updates and the Me
@@ -5217,10 +5380,10 @@ function refreshAfterScheduleChange() {
 /* ---- conflicts between a scheduled session and something else ----------
    A scheduled session is one bubble on the Me schedule until it is opened up
    (a tap — see renderMe), so when it collides with another scheduled item a
-   backdrop around it could only say "somewhere in this (often long)
+   mark on it could only say "somewhere in this (often long)
    session". Instead, a session that has a conflict is opened up
    automatically: ALL its talks are listed under it, and the conflict is
-   drawn only around the individual talks that overlap.
+   marked only on the individual talks that overlap.
 
    That only helps when the talks carry the timing — at least two different
    start times. A poster session (every poster spans the whole session), a
@@ -5245,10 +5408,13 @@ function sessionTalksCarryTiming(s) {
 /* Which scheduled sessions are opened up on the Me schedule, and which of
    their talks are therefore shown without being in the schedule themselves.
    Works on what the Me list would actually show (Concluded toggle, Day
-   selector), with the same overlap rule as drawMeConflicts: [start, end)
+   selector), with the same overlap rule as meConflictGroups: [start, end)
    ranges intersect, and a session and its own talks are one commitment. */
 function meConflictModel() {
   const sched = new Set(state.schedule);
+  // A talk taken out of its session (isSkipped) is not being attended: it
+  // neither collides with anything nor shows when the session is opened up.
+  const skipped = skippedTalkIds();
   const visible = (it) =>
     (state.showPast || (!isPast(it) && !isWithdrawn(it))) && passesDayFilter(it);
   const atoms = [];           // the units that can collide
@@ -5262,7 +5428,10 @@ function meConflictModel() {
     const s = sessionMap[id];
     if (!s) continue;
     if (sessionTalksCarryTiming(s) && visible(s)) {
-      for (const t of sessionTalks(s)) { covered.add(t.id); push(t, s.id, s.id); }
+      for (const t of sessionTalks(s)) {
+        if (skipped.has(t.id)) continue;
+        covered.add(t.id); push(t, s.id, s.id);
+      }
     } else {
       push(s, s.id, null);
     }
@@ -5282,27 +5451,11 @@ function meConflictModel() {
   }
   const implicit = new Set();
   for (const sid of expanded) {
-    for (const t of sessionTalks(sessionMap[sid])) if (!sched.has(t.id)) implicit.add(t.id);
+    for (const t of sessionTalks(sessionMap[sid])) {
+      if (!sched.has(t.id) && !skipped.has(t.id)) implicit.add(t.id);
+    }
   }
   return { expanded, implicit };
-}
-
-/* − on a talk of a scheduled session: the user is giving up THAT talk, so
-   the session as a whole can no longer be in the schedule. Remove the session
-   and the talk, and keep every other talk — adding the ones that were only
-   on the schedule through the session. One undo step, one redraw. */
-function splitSessionAtTalk(sid, tid) {
-  const s = sessionMap[sid];
-  if (!s || !state.schedule.includes(sid)) { toggleScheduled(tid); return; }
-  beginUndoBatch();
-  try {
-    withDeferredRefresh(() => {
-      _setScheduled(sid, false);
-      for (const t of sessionTalks(s)) _setScheduled(t.id, t.id !== tid);
-    });
-  } finally {
-    endUndoBatch();
-  }
 }
 
 /* Me schedule: open up / close a scheduled session (a tap on its bubble).
@@ -5455,9 +5608,9 @@ function makeBubble(item, opts = {}) {
   const isTalk = !!item.session_id;
   // A talk of a scheduled session is on the schedule IMPLICITLY: it shows as
   // added in every view without being in state.schedule itself, and its −
-  // splits the session (see isOnSchedule / toggleOnSchedule).
+  // takes just that talk out (see isOnSchedule / toggleOnSchedule).
   const explicit = state.schedule.includes(item.id);
-  const implicit = !explicit && isTalk && state.schedule.includes(item.session_id);
+  const implicit = isTalk && isImplicit(item.id);
   const added    = explicit || implicit;
   const onToggle = () => toggleOnSchedule(item.id);
   // Sessions only: signal "interest" when one or more of the session's
@@ -6333,7 +6486,9 @@ function renderTimeGrouped(container, items, opts = {}) {
     if (!inViewIds.has(sid)) continue;              // parent not visible
     if (!scheduledSet.has(sid)) continue;           // parent not scheduled (no .added)
     // (A scheduled parent makes the talk added too, whether or not the talk
-    // is in the schedule itself — see isOnSchedule.)
+    // is in the schedule itself — unless the talk was taken out of the
+    // session; see isOnSchedule.)
+    if (!isOnSchedule(it.id)) continue;
     connectorIds.add(sid);
   }
 
@@ -6948,8 +7103,8 @@ function renderTalkDetail(c, tid) {
 /* =============================================================== */
 
 /* Diacritic-insensitive folding, shared by the typed Search tab and the
-   click-to-search trips. Folds accented Latin to ASCII so "Gunter"
-   matches "Günter", "Andre" matches "André", etc. NFD handles most of
+   click-to-search trips. Folds accented Latin to ASCII so "Bjorn"
+   matches "Björn", "Andre" matches "André", etc. NFD handles most of
    it; the map covers single-char extensions that don't decompose. */
 const _FOLD_MAP = {
   "ß":"ss","ẞ":"SS","ø":"o","Ø":"O","æ":"ae","Æ":"AE",
@@ -7050,8 +7205,8 @@ function personNamesMatch(qName, candName) {
    carries a structured `authors` list (full author names), we match ONLY
    those and ignore the loose alias forms (`author_aliases`).
    Otherwise — e.g. a poster with no detailed entry — we fall back to whatever
-   loose forms exist. (Concretely: a "Qili Hu" talk also stores the
-   initials "Q. Hu", which would wrongly match a search for "Qing Hu";
+   loose forms exist. (Concretely: a "Qili Oz" talk also stores the
+   initials "Q. Oz", which would wrongly match a search for "Qing Oz";
    keying off the full author names prevents that.) */
 function recordPersonNames(rec) {
   const names = [];
@@ -7132,9 +7287,9 @@ function suggestPools() {
 
 /* Surname match for suggestions: equal, OR the typed surname is a prefix of
    the candidate's AND is at least 3 letters. The 3-letter floor is what keeps
-   "Capas" → "Capasso" working while stopping a short fragment like "Hu" from
-   prefix-matching "Huang"/"Hughes" (a bare 2-letter "Hu" still matches a real
-   surname "Hu" exactly via the equality branch). */
+   "Velda" → "Veldano" working while stopping a short fragment like "Oz" from
+   prefix-matching "Ozley"/"Ozmund" (a bare 2-letter "Oz" still matches a real
+   surname "Oz" exactly via the equality branch). */
 function _surnameSuggestMatch(qSur, candSur) {
   if (!qSur || !candSur) return false;
   if (qSur === candSur) return true;
@@ -7143,8 +7298,8 @@ function _surnameSuggestMatch(qSur, candSur) {
 
 /* Does a pooled author name satisfy a typed name query? Surname per the rule
    above; given names via the SAME initials-tolerant consistency check the
-   co-author search uses (so "Scott Diddams" hits "Scott A. A. Diddams",
-   "Q. Hu" hits "Qing Hu", but "Qing Hu" never hits "Qili Hu"). */
+   co-author search uses (so "Scott Tarnby" hits "Scott A. A. Tarnby",
+   "Q. Oz" hits "Qing Oz", but "Qing Oz" never hits "Qili Oz"). */
 function _nameSuggestMatch(qName, cand) {
   if (!qName || !cand || !cand.pname) return false;
   if (!_surnameSuggestMatch(qName.surname, cand.pname.surname)) return false;
@@ -7160,11 +7315,11 @@ function _nameSuggestMatch(qName, cand) {
    the stricter _surnameSuggestMatch (3+ letters) instead.
 
    The candidate MUST itself carry given tokens. Without this, a query whose
-   "given" name is really an affiliation fragment ("BAE S" parses to given
-   "bae" + surname "s") would match a structureless author like "Sukeert ."
-   (surname "sukeert", no givens): the empty candidate given list is a
-   wildcard, so the bogus "bae" given is never contradicted. Demanding the
-   candidate have a given name forces "bae" to actually be checked, which it
+   "given" name is really an affiliation fragment ("ACME S" parses to given
+   "acme" + surname "s") would match a structureless author like "Sorvald ."
+   (surname "sorvald", no givens): the empty candidate given list is a
+   wildcard, so the bogus "acme" given is never contradicted. Demanding the
+   candidate have a given name forces "acme" to actually be checked, which it
    then fails. Legitimate authors ("David Burghoff") always have a given. */
 function _namePrefixSuggestMatch(qName, cand) {
   if (!qName || !cand || !cand.pname) return false;
@@ -7226,13 +7381,13 @@ function _suggestionResultCount(disp, mode) {
    interior word like "Austin" → "UT Austin".
 
    AUTHOR NAMES match through the initials-robust person-name logic shared
-   with co-author search: a partial surname ("Capas" → "Capasso"), a name
-   missing middle initials ("Scott Diddams" → "Scott A. A. Diddams"), or
-   given-name initials ("Q. Hu" → "Qing Hu") all hit, while wrong initials
-   never do ("Qing Hu" ↛ "Qili Hu"). When the query is a SINGLE word, it ALSO
+   with co-author search: a partial surname ("Velda" → "Veldano"), a name
+   missing middle initials ("Scott Tarnby" → "Scott A. A. Tarnby"), or
+   given-name initials ("Q. Oz" → "Qing Oz") all hit, while wrong initials
+   never do ("Qing Oz" ↛ "Qili Oz"). When the query is a SINGLE word, it ALSO
    matches at the start of any word of a name — interior and hyphenated parts
-   included — so "David" → "David Burghoff", "Fed" → "Federico Capasso", and
-   "Cristina" → "Ileana-Cristina Benea-Chelmus".
+   included — so "David" → "David Burghoff", "Fed" → "Federico Veldano", and
+   "Cristina" → "Ana-Cristina Dorvan-Kelt".
 
    Candidates are gathered from both passes, then the final list is the THREE
    with the most underlying results, in descending count order (ties keep the
@@ -7277,8 +7432,8 @@ function suggestionsFor(raw, limit = 3) {
       }
       // Single-word query: match the typed fragment at the start of ANY word of
       // the full name — first/middle/last and each hyphenated sub-part. So
-      // "cristina" → "Ileana-Cristina Benea-Chelmus", "fed" → "Federico Capasso",
-      // "capas" → "Capasso".
+      // "cristina" → "Ana-Cristina Dorvan-Kelt", "fed" → "Federico Veldano",
+      // "velda" → "Veldano".
       if (singleWord && _wordPrefixHit(it.fold, q)) { add(it.disp, "name"); }
     }
   }
@@ -7305,6 +7460,50 @@ function renderSuggestions(raw) {
       onclick: () => searchFor(s.disp, s.mode),
     }, s.disp));
   }
+}
+
+/* The add-all circle of a search: a +/− like a bubble's that acts on every
+   result at once. + puts each result that is not yet on the schedule onto it
+   (a talk of a scheduled session is already there); once every result is on
+   the schedule it is a −, which takes them all off (a talk listed through
+   its scheduled session is taken out of it, as its own − would). One undo
+   step either way. `hits` are the results as rendered; the button keeps
+   them and re-reads the schedule whenever it changes (refreshAddAllButtons),
+   so a − pressed on one result among them turns it back into a +. */
+function makeAddAllButton(hits) {
+  const btn = el("button", { class: "add-all-btn" });
+  const allOn = () => hits.every(h => isOnSchedule(h.id));
+  const refresh = () => {
+    const all = allOn();
+    btn.classList.toggle("added", all);
+    const label = all ? `Remove all ${hits.length} results from schedule`
+                      : `Add all ${hits.length} results to schedule`;
+    btn.setAttribute("aria-label", label);
+    btn.title = label;
+  };
+  btn._refreshAddAll = refresh;
+  btn.addEventListener("click", (e) => {
+    e.stopPropagation();
+    const removing = allOn();
+    beginUndoBatch();
+    try {
+      withDeferredRefresh(() => {
+        for (const h of hits) {
+          if (isOnSchedule(h.id) === removing) toggleOnSchedule(h.id);
+        }
+      });
+    } finally {
+      endUndoBatch();
+    }
+    refresh();
+  });
+  refresh();
+  return btn;
+}
+function refreshAddAllButtons() {
+  document.querySelectorAll(".add-all-btn").forEach(b => {
+    if (b._refreshAddAll) b._refreshAddAll();
+  });
 }
 
 function renderSearch(c) {
@@ -7348,6 +7547,8 @@ function renderSearch(c) {
     }
   });
   ctrl.appendChild(input);
+  // The add-all circle goes here while the search has results.
+  ctrl.appendChild(el("div", { id: "search-addall" }));
 
   c.appendChild(ctrl);
   // One-tap exact-target bubbles (affiliation / co-author) live just below
@@ -7425,6 +7626,8 @@ function rebuildSearchResults() {
   const wrap = $("#search-results");
   if (!wrap) return;
   wrap.innerHTML = "";
+  const addAll = $("#search-addall");
+  if (addAll) addAll.innerHTML = "";
   const raw = (state.searchQuery || "").trim();
 
   // Testing directive: typing "DEBUG TFCA" in search toggles a live overlay of
@@ -7482,14 +7685,14 @@ function rebuildSearchResults() {
   // Diacritic-insensitive search (shared folding + hit predicates).
   // Searching every stored form of a name/affiliation lets a query like
   // "antoine" match a full name even on talks with no structured author entry,
-  // while "descos" still matches the initials-form fields.
+  // while "morvent" still matches the initials-form fields.
   const q = searchFold(raw);
   const { talkHit, sessHit } =
     _textHitPredicates(q);
 
   // Plain substring matching misses a name when the stored form carries a
-  // middle name/initial the query omits: searching "Weng Chow" can't find
-  // the substring inside "Weng W. Chow". So when the query LOOKS like a
+  // middle name/initial the query omits: searching "Weng Halvik" can't find
+  // the substring inside "Weng W. Halvik". So when the query LOOKS like a
   // person name (a surname plus at least one given token), additionally
   // OR-in the initials-tolerant name matcher, which treats the omitted
   // middle as a wildcard. This only ever ADDS hits to the substring pass.
@@ -7511,6 +7714,7 @@ function rebuildSearchResults() {
     wrap.appendChild(el("p", { class: "empty" }, `No matches for “${raw}”.`));
     return;
   }
+  if (addAll) addAll.appendChild(makeAddAllButton(hits));
   // Typed search has no single "mode": the query might be a name, an
   // affiliation, or title text. Expose it as a generic probe so the byline
   // can reveal a hidden author or affiliation when one explains the match.
@@ -7610,9 +7814,11 @@ function renderClickSearchResults(c, payload) {
     text:  "Search",
   };
   const banner = el("div", { class: "click-search-banner" });
-  banner.appendChild(el("span", { class: "csb-kind" },
+  const text = el("span", { class: "csb-text" });
+  text.appendChild(el("span", { class: "csb-kind" },
     KIND_LABEL[mode] || "Search"));
-  banner.appendChild(el("span", { class: "csb-query" }, raw));
+  text.appendChild(el("span", { class: "csb-query" }, raw));
+  banner.appendChild(text);
   c.appendChild(banner);
 
   const wrap = el("div", { id: "search-results" });
@@ -7652,6 +7858,7 @@ function renderClickSearchResults(c, payload) {
     wrap.appendChild(el("p", { class: "empty" }, `No matches for “${raw}”.`));
     return;
   }
+  banner.appendChild(makeAddAllButton(hits));
   _bylineSearchCtx = {
     mode,
     query: raw,
@@ -7679,9 +7886,12 @@ function renderMe(c) {
   const conflicts = meConflictModel();
   const opened = new Set(state.meExpandedSessions || []);
   const isOpen = (sid) => ids.has(sid) && (opened.has(sid) || conflicts.expanded.has(sid));
+  // A talk taken out of its session (isSkipped) is not listed with it.
+  const skipped = skippedTalkIds();
   const items = [
     ...DATA.sessions.filter(s => ids.has(s.id)),
-    ...DATA.talks   .filter(t => ids.has(t.id) || isOpen(t.session_id)),
+    ...DATA.talks   .filter(t => ids.has(t.id)
+                                 || (isOpen(t.session_id) && !skipped.has(t.id))),
   ].sort((a, b) => cmpTs(a.start_ts, b.start_ts));
 
   if (items.length === 0) {
@@ -8034,16 +8244,17 @@ function drawMeConnectors(container) {
   // Remove any prior overlays first — render() wipes innerHTML so this is
   // usually unnecessary, but it's safe to call repeatedly and protects
   // against resize-handler races.
-  for (const id of ["#me-connectors", "#me-conflicts"]) {
-    const stale = content.querySelector(id);
-    if (stale) stale.remove();
-  }
+  content.querySelectorAll("#me-connectors, #me-conflict-connectors")
+    .forEach(stale => stale.remove());
   // Also drop any stale scoot styles from a previous draw — every draw
   // computes them fresh.
   content.querySelectorAll(".bubble[data-scoot]").forEach(b => {
     b.style.marginLeft = "";
+    b.style.marginRight = "";
     b.removeAttribute("data-scoot");
   });
+  // ...and the red conflict rings, likewise set afresh by every draw.
+  content.querySelectorAll(".bubble.conflict").forEach(b => b.classList.remove("conflict"));
 
   // Is this container actually showing a Me schedule right now?
   const showsMeSchedule = (content.id === "me-content")
@@ -8052,11 +8263,9 @@ function drawMeConnectors(container) {
   if (!showsMeSchedule) return;
   if (state.schedule.length === 0) return;
 
-  // Elbows first (they may scoot bubbles sideways), then the conflict
-  // backdrops, which measure the settled positions and are inserted ahead
-  // of the SVG so they paint beneath it.
+  // The session trees (down the left) and the conflict connectors (down the
+  // right) are laid out together; either kind may scoot bubbles sideways.
   drawMeConnectorTree(content);
-  drawMeConflicts(content);
 }
 
 /* Container-relative geometry for the Me overlays, measured via the
@@ -8096,32 +8305,37 @@ function rectWithin(content, el) {
   };
 }
 
-/* Conflict backdrops: behind every run of scheduled items whose time ranges
-   overlap, paint a subtle red band around them, slightly wider than the
-   bubbles themselves (one band per stretch of adjacent bubbles in the run). Bubbles are
-   opaque and paint above, so the band reads as a halo around the run and a
-   tint in the gaps between its members — enough to say "these collide"
-   without shouting.
+/* Conflicts on the Me schedule: every scheduled item that overlaps another
+   gets a red ring (the .conflict class), and the items of each overlap are
+   joined by a red connector of the same kind as the session→talk ones — a
+   spine down the right with an elbow into each item (drawMeConnectorTree
+   draws both kinds). This function only works out the groups.
 
    What counts as a conflict: two visible scheduled items whose [start, end)
    ranges intersect (abutting items don't). A session whose talks carry the
-   timing is never banded itself: when it has a conflict renderMe lists all
-   its talks (meConflictModel), and the band goes around the individual talks
-   that overlap. A talk never conflicts with the
-   session it belongs to, nor with another talk of that same session — those
-   are one commitment, not two (the user attends the session and hears its
-   talks). Items without both timestamps are ignored. Overlap is transitive
-   for drawing purposes: A∩B and B∩C put A, B and C under one band even when
-   A and C themselves don't touch, so a long session that straddles two
-   short talks gets a single band rather than two overlapping ones.
+   timing is never marked itself: when it has a conflict renderMe lists all
+   its talks (meConflictModel), and the marks go on the individual talks
+   that overlap. A talk never conflicts with the session it belongs to, nor
+   with another talk of that same session — those are one commitment, not
+   two (the user attends the session and hears its talks). Items without
+   both timestamps are ignored.
 
-   Positions are measured from the rendered DOM (so hidden past items,
-   scooted bubbles and the Now bucket are all accounted for automatically)
-   and the overlay is inserted as the container's first child, ahead of the
-   connector SVG, so it paints beneath the elbows as well. */
-function drawMeConflicts(content) {
+   One group per overlap, not one per run of overlaps. A group is a set of
+   items that are ALL on at one moment — two of them, or more when they
+   share a stretch of time — and only the largest such sets count (a set
+   inside a bigger one would add nothing). So an item that overlaps two
+   others which don't overlap each other is in two groups, one with each,
+   whereas a three-way clash is a single group of three. The groups come
+   from walking the start and end times in order: whenever an item ends and
+   one has begun since the last group was taken, the items on at that
+   moment are a group that no other contains.
+
+   Returns the groups, each a list of bubbles in list order. Works from the
+   rendered DOM, so hidden past items and the Now bucket are accounted for
+   automatically. */
+function meConflictGroups(content) {
   const bubbles = [...content.querySelectorAll(".bubble.added[data-bubble-id]")];
-  if (bubbles.length < 2) return;
+  if (bubbles.length < 2) return [];
 
   const entries = [];
   for (const b of bubbles) {
@@ -8136,309 +8350,353 @@ function drawMeConflicts(content) {
     const s = tsToDate(item.start_ts), e = tsToDate(item.end_ts);
     if (!s || !e) continue;
     entries.push({
-      b, id,
-      sid: item.session_id || null,     // parent session id for talks
+      b,
+      family: item.session_id || id,    // a session and its talks: one commitment
       start: s.getTime(), end: e.getTime(),
-      group: null,
     });
   }
-  if (entries.length < 2) return;
+  if (entries.length < 2) return [];
 
-  const related = (p, q) =>
-    (p.sid && p.sid === q.id) || (q.sid && q.sid === p.id) ||   // talk ↔ own session
-    (p.sid && q.sid && p.sid === q.sid);                        // talks of one session
-  const overlaps = (p, q) => p.start < q.end && q.start < p.end;
-
-  // Union-find over conflicting pairs → connected runs.
-  const parent = entries.map((_, i) => i);
-  const find = (i) => { while (parent[i] !== i) i = parent[i] = parent[parent[i]]; return i; };
-  let any = false;
-  for (let i = 0; i < entries.length; i++) {
-    for (let j = i + 1; j < entries.length; j++) {
-      const p = entries[i], q = entries[j];
-      if (related(p, q) || !overlaps(p, q)) continue;
-      parent[find(i)] = find(j);
-      any = true;
-    }
-  }
-  if (!any) return;
-
-  const runs = new Map();
+  // The start and end times, in order. At one instant, items ending there go
+  // first (abutting items don't overlap), then items of no length (each on
+  // only while something else is under way), then items starting there.
+  const events = [];
   entries.forEach((en, i) => {
-    const r = find(i);
-    // A singleton root is an item with no conflicts; skip it below.
-    let arr = runs.get(r);
-    if (!arr) runs.set(r, arr = []);
-    arr.push(en);
-  });
-
-  const PAD_X = 4, PAD_Y = 4;
-  const host = el("div", { id: "me-conflicts" });
-  host.style.position = "absolute";   // out of flow the instant it exists
-  host.style.top = "0";
-  host.style.left = "0";
-  // A band must not swallow a bubble that isn't part of the conflict (the
-  // session bubble sitting between an outside talk and the session's own
-  // conflicting talk, say), so a run is drawn as one band per stretch of
-  // members that are adjacent in the list.
-  const order = new Map([...content.querySelectorAll(".bubble")].map((b, i) => [b, i]));
-  for (const members of runs.values()) {
-    if (members.length < 2) continue;
-    members.sort((p, q) => order.get(p.b) - order.get(q.b));
-    const ids = members.map(m => m.id).join(" ");
-    for (let i = 0; i < members.length;) {
-      let j = i;
-      while (j + 1 < members.length
-             && order.get(members[j + 1].b) === order.get(members[j].b) + 1) j++;
-      let top = Infinity, bottom = -Infinity, left = Infinity, right = -Infinity;
-      for (let k = i; k <= j; k++) {
-        const r = rectWithin(content, members[k].b);
-        if (r.top    < top)    top    = r.top;
-        if (r.bottom > bottom) bottom = r.bottom;
-        if (r.left   < left)   left   = r.left;
-        if (r.right  > right)  right  = r.right;
-      }
-      const band = el("div", { class: "conflict-band", "data-conflict-ids": ids });
-      band.style.left   = `${Math.round(left - PAD_X)}px`;
-      band.style.top    = `${Math.round(top - PAD_Y)}px`;
-      band.style.width  = `${Math.round(right - left + 2 * PAD_X)}px`;
-      band.style.height = `${Math.round(bottom - top + 2 * PAD_Y)}px`;
-      host.appendChild(band);
-      i = j + 1;
+    if (en.end > en.start) {
+      events.push({ t: en.start, rank: 2, i, open: true });
+      events.push({ t: en.end,   rank: 0, i, open: false });
+    } else {
+      events.push({ t: en.start, rank: 1, i, open: true });
+      events.push({ t: en.start, rank: 1, i, open: false });
     }
-  }
-  if (!host.firstChild) return;
-  content.insertBefore(host, content.firstChild);
-}
-
-/* The session→talk elbow tree itself; see drawMeConnectors above for the
-   gating and the stale-overlay cleanup that precede it. */
-function drawMeConnectorTree(content) {
-  // Find scheduled session bubbles and group them with their scheduled
-  // child talks (matched via the data-session-id attribute that
-  // makeBubble emits).
-  const sessionBubbles = [...content.querySelectorAll(
-    '.bubble.added[data-kind="session"]')];
-  if (sessionBubbles.length === 0) return;
-
-  const allBubbles  = [...content.querySelectorAll(".bubble")];
-  const talkBubbles = allBubbles.filter(
-    b => b.dataset.kind === "talk" && b.classList.contains("added"));
+  });
+  events.sort((p, q) => (p.t - q.t) || (p.rank - q.rank) || (p.i - q.i)
+                        || (p.open ? 0 : 1) - (q.open ? 0 : 1));
 
   const groups = [];
-  for (const sb of sessionBubbles) {
-    const sid = sb.dataset.bubbleId;
-    const children = talkBubbles.filter(tb => tb.dataset.sessionId === sid);
-    if (children.length === 0) continue;
-    groups.push({ sb, sid, children });
+  const on = new Set();
+  let grown = false;      // has anything begun since the last group was taken?
+  for (const ev of events) {
+    if (ev.open) { on.add(ev.i); grown = true; continue; }
+    if (grown) {
+      // entries are in list order, and so then is each group
+      const members = [...on].sort((p, q) => p - q).map(i => entries[i]);
+      // Items of a single commitment being on together is no conflict.
+      if (new Set(members.map(m => m.family)).size > 1) {
+        groups.push(members.map(m => m.b));
+        for (const m of members) m.b.classList.add("conflict");
+      }
+      grown = false;
+    }
+    on.delete(ev.i);
   }
+  return groups;
+}
+
+/* The connector trees of a Me schedule; see drawMeConnectors above for the
+   gating and the stale-overlay cleanup that precede it. Two kinds, one down
+   each side of the list:
+
+   - session→talk, on the LEFT: a spine in the session's colour that comes
+     out of the session bubble's coloured strip and runs down to its last
+     scheduled talk, with an elbow turning right into each of those talks;
+   - conflict, on the RIGHT: a red spine from the first to the last item of
+     a conflict group (meConflictGroups), with an elbow turning left into
+     every item of the group.
+
+   A spine never runs behind a bubble: whatever lies alongside a spine is
+   scooted away from it (a larger margin on that side, flagged data-scoot)
+   until it is clear of it. A conflict's spine is put where that costs the
+   least scooting and, among such places, as near its bubbles as it can be;
+   when the list's side padding is wide enough, a lone conflict's spine sits
+   in the padding and moves nothing. A bubble in several conflicts has their
+   elbows stacked one above the other and centred on its middle: conflicts
+   that end at this bubble, then those passing it, then those starting at it
+   (which keeps a spine arriving from above over one leaving below).
+
+   Each kind is drawn in an overlay of its own, pinned to its side of the
+   list and drawn in coordinates counted from that side: the session trees
+   in #me-connectors from the left edge, the conflicts in
+   #me-conflict-connectors from the right edge. A bubble keeps its distance
+   from both edges when the list changes width (the pane's divider being
+   dragged, the window being resized), so both kinds stay on their bubbles
+   all the while, before the redraw that follows.
+
+   The layout is worked out on the ORDER of the bubbles rather than on
+   pixels, because scooting a bubble narrows it and can rewrap its text;
+   positions are measured only once every bubble is where it will stay. Each
+   side is laid out in its own coordinate — how far a spine or a bubble's
+   edge is in from the list's edge on that side — so the two sides share one
+   piece of arithmetic: the left side's distances grow rightwards, the right
+   side's leftwards. */
+function drawMeConnectorTree(content) {
+  const allBubbles = [...content.querySelectorAll(".bubble")];
+  if (allBubbles.length === 0) return;
+  const at = new Map(allBubbles.map((b, i) => [b, i]));
+
+  // The groups. A session group has the session bubble as its anchor and its
+  // scheduled talks (matched via the data-session-id attribute makeBubble
+  // emits) as kids; a conflict group has no anchor, only kids.
+  const groups = [];
+  const talkBubbles = allBubbles.filter(
+    b => b.dataset.kind === "talk" && b.classList.contains("added"));
+  for (const sb of allBubbles) {
+    if (sb.dataset.kind !== "session" || !sb.classList.contains("added")) continue;
+    const sid = sb.dataset.bubbleId;
+    const kids = talkBubbles.filter(tb => tb.dataset.sessionId === sid);
+    if (kids.length) groups.push({ anchor: sb, kids });
+  }
+  for (const kids of meConflictGroups(content)) groups.push({ anchor: null, kids });
   if (groups.length === 0) return;
+
+  // Which stretch of the list each group's spine runs alongside.
+  for (const g of groups) {
+    const idx = g.kids.map(b => at.get(b));
+    if (g.anchor) idx.push(at.get(g.anchor));
+    g.first = Math.min(...idx);
+    g.last  = Math.max(...idx);
+    g.members = new Set(g.kids);
+  }
+  // Top to bottom; of two conflicts starting at one bubble, the longer first:
+  // it takes the outer place (the side padding, when there is one) and the
+  // shorter then nests inside it, nearer the bubbles.
+  groups.sort((p, q) => (p.first - q.first) || (q.last - p.last));
+  const sessionGroups  = groups.filter(g => g.anchor);
+  const conflictGroups = groups.filter(g => !g.anchor);
 
   // Container-relative coords in the SVG overlay's space (see offsetWithin
   // for why the offsetParent chain and not getBoundingClientRect()).
   const rectIn = (el) => rectWithin(content, el);
-
-  // Step 1 — measure each group's geometry. The spine drops from the
-  // session bubble's BOTTOM-LEFT down to the LAST child's vertical
-  // MIDPOINT. From the spine, each child gets a horizontal elbow that
-  // turns right at the child's midY and terminates a hair INSIDE the
-  // child's colored left strip, so the line visibly touches the middle
-  // of the strip.
-  for (const g of groups) {
-    const sr = rectIn(g.sb);
-    g.xAnchor = sr.left;     // outer edge of session's colored strip
-    g.yStart  = sr.bottom;   // top of the spine
-    g.kids    = g.children.map(tb => {
-      const r = rectIn(tb);
-      return {
-        el:     tb,
-        left:   r.left,      // outer edge of CHILD's colored strip
-        bottom: r.bottom,
-        top:    r.top,
-        right:  r.right,
-        midY:   (r.top + r.bottom) / 2,
-      };
-    });
-    // Spine ends at the last child's vertical midpoint — the elbow into
-    // that child is the natural terminus.
-    g.yEnd = g.kids[g.kids.length - 1].midY;
-  }
-
-  // Step 2 — sequential layout. Every group's spine sits at slot 0,
-  // i.e. exactly inside its own session's colored strip (xAnchor +
-  // SPINE_INSET). Where two groups' spines would otherwise occupy the
-  // same X column, we SCOOT the later group's session bubble right far
-  // enough to clear the earlier group's spine + a clearance margin.
-  // This produces a layout where every spine cleanly emerges from its
-  // own session's bottom-left corner — no "second slot" sitting in
-  // empty space next to a session.
-  //
-  // Process groups in start-Y order so an earlier group's spine X is
-  // committed before we lay out the next. The "active" list tracks
-  // spines still vertically in play (their yEnd hasn't passed the
-  // current group's yStart).
-  groups.sort((a, b) => a.yStart - b.yStart);
-  const active = []; // [{xSpine, yEnd}]
-  const PUSH_PAST = 6;
-  for (const g of groups) {
-    // Expire any spines that ended above this group's start.
-    for (let i = active.length - 1; i >= 0; i--) {
-      if (active[i].yEnd < g.yStart) active.splice(i, 1);
-    }
-    // Compute this group's desired spine X (slot 0 in its current
-    // bubble position). If any active spine intersects this session's
-    // bubble (i.e., would emerge through its strip or to the left of
-    // its strip in a way that looks broken), scoot the session right
-    // far enough to clear that spine.
-    let sr = rectIn(g.sb);
-    let need = 0;
-    for (const a of active) {
-      // The active spine pierces THIS bubble's vertical band if its X
-      // is at or to the right of (bubble.left - SPINE_W) and not yet
-      // past (bubble.left + PUSH_PAST). When it does, push so the
-      // bubble's new left lands a clearance margin past the spine.
-      if (a.xSpine > sr.left - SPINE_W && a.xSpine < sr.left + PUSH_PAST) {
-        const want = a.xSpine + PUSH_PAST - sr.left;
-        if (want > need) need = want;
-      }
-    }
-    if (need > 0) {
-      const cur = parseFloat(getComputedStyle(g.sb).marginLeft) || 0;
-      g.sb.style.marginLeft = `${Math.round(cur + need)}px`;
-      g.sb.dataset.scoot = "1";
-      sr = rectIn(g.sb); // re-read post-scoot position
-    }
-    g.xAnchor = sr.left;
-    // Start the spine at the session bubble's VERTICAL MIDDLE rather
-    // than its bottom edge. The bubble's opaque fill paints on top of
-    // the SVG, so the segment inside the bubble is hidden — the visible
-    // line appears to emerge from the bubble and run "all the way up"
-    // into it. Because the line now lives behind the bubble's solid
-    // paint, the rounded bottom-left corner no longer reveals a gap, so
-    // the bubble keeps its normal rounding (no corner-squaring needed).
-    g.yStart  = (sr.top + sr.bottom) / 2;
-    g.xSpine  = sr.left + SPINE_INSET;
-    g.color = getComputedStyle(g.sb).borderLeftColor || "currentColor";
-    // We keep the group "active" until its yEnd, computed below.
-    active.push(g);
-  }
-
-  // Step 3 — re-measure children AFTER sessions are scooted, and
-  // compute each group's yEnd. Also scoot ANY non-member bubble (talk
-  // or session) whose left edge would sit under a spine. Children of a
-  // group don't get scooted by their own group's spine, but they CAN be
-  // scooted by an UNRELATED group's spine that overlaps in Y. Likewise
-  // for orphan talks.
-  for (const g of groups) {
-    g._memberIds = new Set([g.sid, ...g.children.map(c => c.dataset.bubbleId)]);
-    g.kids = g.children.map(tb => {
-      const r = rectIn(tb);
-      return {
-        el: tb, left: r.left, bottom: r.bottom, top: r.top,
-        right: r.right, midY: (r.top + r.bottom) / 2,
-      };
-    });
-    g.yEnd = g.kids[g.kids.length - 1].midY;
-    // Update the active record's yEnd now that we know it.
-    const rec = active.find(a => a === g);
-    if (rec) rec.yEnd = g.yEnd;
-  }
-
-  // Scoot any bubble (non-session, or sessions we missed because they
-  // weren't groups themselves) whose left edge is punctured by a spine
-  // it doesn't belong to. Need to iterate because scooting one bubble
-  // changes what's where; but two passes is plenty for realistic
-  // schedules.
-  for (let pass = 0; pass < 2; pass++) {
-    let didScoot = false;
-    for (const b of allBubbles) {
-      const bid = b.dataset.bubbleId;
-      const r = rectIn(b);
-      let scoot = 0;
-      for (const g of groups) {
-        if (g._memberIds.has(bid)) continue;
-        if (r.bottom <= g.yStart || r.top >= g.yEnd) continue;
-        if (g.xSpine > r.left - SPINE_W && g.xSpine < r.left + PUSH_PAST) {
-          const need = g.xSpine + PUSH_PAST - r.left;
-          if (need > scoot) scoot = need;
-        }
-      }
-      if (scoot > 0) {
-        const cur = parseFloat(getComputedStyle(b).marginLeft) || 0;
-        b.style.marginLeft = `${Math.round(cur + scoot)}px`;
-        b.dataset.scoot = "1";
-        didScoot = true;
-      }
-    }
-    if (!didScoot) break;
-  }
-
-  // After children may have scooted, re-read kid positions one more
-  // time so the elbow endpoints are accurate.
-  for (const g of groups) {
-    g.kids = g.children.map(tb => {
-      const r = rectIn(tb);
-      return {
-        el: tb, left: r.left, bottom: r.bottom, top: r.top,
-        right: r.right, midY: (r.top + r.bottom) / 2,
-      };
-    });
-    g.yEnd = g.kids[g.kids.length - 1].midY;
-  }
-
-  // Step 5 — build the SVG. Size it to the container's full content box:
-  // clientWidth (excludes scrollbar) for width, scrollHeight for the full
-  // scrollable height. These are layout values independent of scroll, in
-  // the same space as offsetWithin().
   const svgW = content.clientWidth;
+
+  // Step 1 — where every bubble sits before any scooting (drawMeConnectors
+  // has cleared the previous draw's): each edge's distance in from the
+  // list's edge on its side, that edge being the outermost margin edge.
+  const rects0 = allBubbles.map(rectIn);
+  const styles = allBubbles.map(b => getComputedStyle(b));
+  const marginL = styles.map(c => parseFloat(c.marginLeft) || 0);
+  const marginR = styles.map(c => parseFloat(c.marginRight) || 0);
+  const originL = Math.min(...rects0.map((r, i) => r.left - marginL[i]));
+  const originR = Math.max(...rects0.map((r, i) => r.right + marginR[i]));
+  const baseL = rects0.map(r => r.left - originL);
+  const baseR = rects0.map(r => originR - r.right);
+
+  // Step 2 — a column for every spine, taken in list order, each side on
+  // its own. PUSH_PAST is the clearance a scooted bubble keeps from a spine.
+  const PUSH_PAST = 6;
+  const ELBOW_GAP = 5;          // between elbows stacked on one bubble, and between conflict spines
+  // Does a spine at distance d make bubble i (its edge at edge[i]) keep clear
+  // of it? A bubble the spine sends an elbow into always does (PUSH_PAST of
+  // room for that elbow); any other bubble only if the spine would cut into it.
+  const mustClear = (i, d, members, edge) =>
+    members.has(allBubbles[i]) || d > edge[i] - SPINE_W;
+  // Edge of bubble i once it is clear of the placed spines alongside it (its
+  // own, if it is a session with one, comes out of it instead).
+  const clearOf = (i, placed, edge) => {
+    let d = edge[i];
+    for (const a of placed) {
+      if (a.anchor === allBubbles[i] || i < a.first || i > a.last) continue;
+      if (mustClear(i, a.d, a.members, edge) && a.d + PUSH_PAST > d) d = a.d + PUSH_PAST;
+    }
+    return d;
+  };
+
+  // Left side: a session's spine sits just inside its own bubble's coloured
+  // strip, so the bubble is first scooted clear of every spine running past
+  // it and the spine follows.
+  const edgeL = baseL.slice();
+  const placedL = [];
+  for (const g of sessionGroups) {
+    const i = at.get(g.anchor);
+    edgeL[i] = clearOf(i, placedL, baseL);
+    g.d = edgeL[i] + SPINE_INSET;
+    placedL.push(g);
+  }
+
+  // Right side: a conflict's spine has no bubble to come out of, so it is
+  // free to go wherever no spine still running there is in the way. Its
+  // columns are ELBOW_GAP apart — side by side, spines are spaced as their
+  // elbows are where they stack on one bubble — and are counted inwards
+  // from the outermost, which lies PUSH_PAST outside the unscooted bubbles,
+  // in the list's side padding. A spine there moves nothing; each column
+  // further in takes ELBOW_GAP off the bubbles alongside. (Where the
+  // padding is too narrow for that column, they start further in.)
+  const column = (k) => k * ELBOW_GAP - PUSH_PAST;
+  const outermost = Math.max(0,
+    Math.ceil((originR + PUSH_PAST - (svgW - 3)) / ELBOW_GAP - 0.01));
+  const placedR = [];
+  for (const g of conflictGroups) {
+    // The spines in the way: those still running where this one starts. One
+    // that ENDS at this group's first bubble is not — its elbow there sits
+    // above this group's (see the stacking order below) — so conflicts that
+    // follow on from one another share a column.
+    const running = placedR.filter(a => a.last > g.first);
+    const open = (d) => !running.some(a => Math.abs(a.d - d) < ELBOW_GAP - 0.5);
+    // How much scooting a spine at d would cause among the bubbles alongside.
+    const scooting = (d) => {
+      let sum = 0;
+      for (let i = g.first; i <= g.last; i++) {
+        const now = clearOf(i, placedR, baseR);
+        if (mustClear(i, d, g.members, baseR) && d + PUSH_PAST > now) sum += d + PUSH_PAST - now;
+      }
+      return sum;
+    };
+    // Columns to try, best first: the innermost one that still leaves the
+    // nearest of its bubbles room for an elbow, then those further out, then
+    // those further in. The first that causes the least scooting wins.
+    let near = Infinity;
+    for (const b of g.kids) near = Math.min(near, clearOf(at.get(b), placedR, baseR));
+    const hug = Math.max(outermost, Math.floor(near / ELBOW_GAP + 0.01));
+    const tries = [];
+    for (let k = hug; k >= outermost; k--) tries.push(column(k));
+    for (let k = 1; k <= running.length + 2; k++) tries.push(column(hug + k));
+    let least = Infinity;
+    g.d = tries[tries.length - 1];
+    for (const d of tries) {
+      if (!open(d)) continue;
+      const sc = scooting(d);
+      if (sc < least - 0.01) { least = sc; g.d = d; }
+    }
+    placedR.push(g);
+  }
+
+  // Step 3 — scoot. Session bubbles with a spine of their own were settled
+  // above; every other bubble now clears the spines alongside it, on each
+  // side.
+  const anchors = new Set(sessionGroups.map(g => g.anchor));
+  allBubbles.forEach((b, i) => {
+    if (!anchors.has(b)) edgeL[i] = clearOf(i, placedL, baseL);
+    const byL = Math.round(edgeL[i] - baseL[i]);
+    const byR = Math.round(clearOf(i, placedR, baseR) - baseR[i]);
+    if (byL > 0) b.style.marginLeft  = `${Math.round(marginL[i] + byL)}px`;
+    if (byR > 0) b.style.marginRight = `${Math.round(marginR[i] + byR)}px`;
+    if (byL > 0 || byR > 0) b.dataset.scoot = "1";
+  });
+
+  // Step 4 — measure the settled positions, and give every elbow its
+  // height on its bubble. A session's spine is re-read from where its
+  // bubble actually landed; a talk has one session, so its elbow is on its
+  // middle. A conflict's spine is where it was placed, in from the right.
+  const rects = allBubbles.map(rectIn);
+  const midY = (r) => (r.top + r.bottom) / 2;
+  for (const g of sessionGroups) {
+    g.x = rects[at.get(g.anchor)].left + SPINE_INSET;
+    g.ys = new Map(g.kids.map(b => [at.get(b), midY(rects[at.get(b)])]));
+  }
+  for (const g of conflictGroups) {
+    g.x = originR - g.d;
+    g.ys = new Map();           // bubble index → height of this group's elbow
+  }
+  const joins = allBubbles.map(() => []);   // per bubble: conflicts with an elbow into it
+  for (const g of conflictGroups) for (const b of g.kids) joins[at.get(b)].push(g);
+  const ELBOW_R = 3;            // rounding where a conflict's spine turns into its end elbows
+  joins.forEach((list, i) => {
+    if (list.length === 0) return;
+    // Conflicts ending here, then passing, then starting here. Of two
+    // arriving from above the nearer one goes on top, of two leaving below
+    // the farther one, so their elbows don't cross a spine.
+    const rank = (g) => i === g.last ? 0 : (i === g.first ? 2 : 1);
+    list.sort((p, q) => (rank(p) - rank(q)) || (rank(p) === 0 ? q.d - p.d : p.d - q.d));
+    const r = rects[i];
+    // Keep the stack on the straight part of the bubble's right edge.
+    const gap = list.length > 1
+      ? Math.max(2, Math.min(ELBOW_GAP, (r.bottom - r.top - 16) / (list.length - 1))) : 0;
+    list.forEach((g, n) => g.ys.set(i, midY(r) + (n - (list.length - 1) / 2) * gap));
+  });
+
+  // Step 5 — build the overlays, one pinned to each side of the list. Each
+  // is as tall as the container's full scrollable height (scrollHeight, a
+  // layout value independent of scroll, in the same space as
+  // offsetWithin()) and `width` wide, with a viewBox that maps its
+  // coordinates 1:1: x runs from 0 at the list's left edge in the one
+  // pinned left, and from 0 at the list's right edge backwards (so every x
+  // in it is negative) in the one pinned right.
   const svgH = content.scrollHeight;
-  const svg = document.createElementNS(SVG_NS, "svg");
-  svg.id = "me-connectors";
-  // Force out-of-flow positioning inline, not just via the stylesheet.
-  // This SVG is inserted as content.firstChild; if it is in normal flow
-  // for even a single layout pass (e.g. before the #me-connectors CSS
-  // rule is matched, or due to the default inline display of <svg>), it
-  // opens a line box at the top of the container and pushes all following
-  // content down by ~10px. We measured the label/spine positions BEFORE
-  // inserting the SVG, so that shift would leave every spine and fade-chip
-  // ~10px above its target. Setting position/display inline guarantees the
-  // element is out of flow the instant it exists.
-  svg.style.position = "absolute";
-  svg.style.top = "0";
-  svg.style.left = "0";
-  svg.style.display = "block";
-  svg.setAttribute("width",  svgW);
-  svg.setAttribute("height", svgH);
-  svg.setAttribute("viewBox", `0 0 ${svgW} ${svgH}`);
-  // Pin the rendered box to the viewBox size so coordinates map 1:1 and
-  // can't be rescaled by any inherited CSS width/height.
-  svg.style.width  = svgW + "px";
-  svg.style.height = svgH + "px";
+  const newOverlay = (id, width, pinRight) => {
+    const s = document.createElementNS(SVG_NS, "svg");
+    s.id = id;
+    // Force out-of-flow positioning inline, not just via the stylesheet.
+    // The overlays are inserted at the start of the container; if one is in
+    // normal flow for even a single layout pass (e.g. before its CSS rule
+    // is matched, or due to the default inline display of <svg>), it opens
+    // a line box at the top of the container and pushes all following
+    // content down by ~10px. We measured the label/spine positions BEFORE
+    // inserting it, so that shift would leave every spine and fade-chip
+    // ~10px above its target. Setting position/display inline guarantees
+    // the element is out of flow the instant it exists.
+    s.style.position = "absolute";
+    s.style.top = "0";
+    if (pinRight) s.style.right = "0"; else s.style.left = "0";
+    s.style.display = "block";
+    s.setAttribute("width",  width);
+    s.setAttribute("height", svgH);
+    s.setAttribute("viewBox", `${pinRight ? -width : 0} 0 ${width} ${svgH}`);
+    // Pin the rendered box to the viewBox size so coordinates map 1:1 and
+    // can't be rescaled by any inherited CSS width/height.
+    s.style.width  = width + "px";
+    s.style.height = svgH + "px";
+    return s;
+  };
+  // The left one spans the list (clientWidth, which excludes a scrollbar):
+  // it also carries the fade chips over the labels. The right one is only
+  // as wide as the conflict connectors reach in from the right edge.
+  const svg = newOverlay("me-connectors", svgW, false);
+  const fromRight = (x) => x - svgW;
+  let reach = 0;
+  for (const g of conflictGroups) {
+    for (const i of g.ys.keys()) reach = Math.max(reach, svgW - (rects[i].right - 2));
+  }
+  const conflictSvg = conflictGroups.length
+    ? newOverlay("me-conflict-connectors", Math.ceil(reach) + 2, true) : null;
 
-  for (const g of groups) {
+  for (const g of [...sessionGroups, ...conflictGroups]) {
     const path = document.createElementNS(SVG_NS, "path");
+    const xS = g.anchor ? g.x : fromRight(g.x);
+
+    // The spine. A session's starts at the session bubble's VERTICAL
+    // MIDDLE: the bubble's opaque fill paints on top of the SVG, so the
+    // segment inside the bubble is hidden and the line appears to emerge
+    // from the bubble (which keeps its rounded corners). A conflict's runs
+    // from its first elbow to its last.
+    //
+    // An elbow goes into each kid, ending 2 px inside its edge — the
+    // coloured strip on the left, the plain edge on the right (the bubble
+    // paints on top, so that end is hidden — the line appears to butt
+    // cleanly against the bubble with no gap).
     const parts = [];
-    const xS = g.xSpine;
-
-    // Vertical spine: session-bottom → last-child midpoint.
-    parts.push(`M ${xS} ${g.yStart} L ${xS} ${g.yEnd}`);
-
-    // For each child, a horizontal elbow at the child's midline,
-    // terminating 2 px into the colored strip (the bubble paints on
-    // top, so the last 2 px are visually hidden — the line appears to
-    // butt cleanly against the strip with no gap).
-    for (const k of g.kids) {
-      const xC = k.left + 2;
-      parts.push(`M ${xS} ${k.midY} L ${xC} ${k.midY}`);
+    if (g.anchor) {
+      const ys = [...g.ys.values(), midY(rects[at.get(g.anchor)])];
+      parts.push(`M ${xS} ${Math.min(...ys)} L ${xS} ${Math.max(...ys)}`);
+      for (const [i, y] of g.ys) parts.push(`M ${xS} ${y} L ${rects[i].left + 2} ${y}`);
+    } else {
+      // The spine and its two end elbows are one stroke with rounded
+      // turns, so that where one conflict ends at a bubble and the next
+      // starts at it, in the same column, they read as two brackets.
+      const ends = [...g.ys].sort((p, q) => p[1] - q[1]);
+      const [iTop, yTop] = ends[0], [iBot, yBot] = ends[ends.length - 1];
+      const r = Math.min(ELBOW_R, (yBot - yTop) / 2);
+      const into = (i) => fromRight(rects[i].right - 2);
+      parts.push(`M ${into(iTop)} ${yTop} L ${xS - r} ${yTop}`
+        + ` Q ${xS} ${yTop} ${xS} ${yTop + r} L ${xS} ${yBot - r}`
+        + ` Q ${xS} ${yBot} ${xS - r} ${yBot} L ${into(iBot)} ${yBot}`);
+      for (const [i, y] of ends.slice(1, -1)) {
+        parts.push(`M ${xS} ${y} L ${into(i)} ${y}`);
+      }
     }
 
     path.setAttribute("d", parts.join(" "));
     path.setAttribute("fill", "none");
-    path.setAttribute("stroke", g.color);
+    if (g.anchor) {
+      path.setAttribute("stroke", getComputedStyle(g.anchor).borderLeftColor || "currentColor");
+    } else {
+      path.setAttribute("class", "conflict-tree");
+      path.setAttribute("data-conflict-ids", g.kids.map(b => b.dataset.bubbleId).join(" "));
+      path.style.stroke = "var(--conflict-line)";
+    }
     path.setAttribute("stroke-width", String(SPINE_W));
     path.setAttribute("stroke-linecap", "round");
     path.setAttribute("stroke-linejoin", "round");
-    svg.appendChild(path);
+    (g.anchor ? svg : conflictSvg).appendChild(path);
   }
 
   // Fade chips: paint a blurred, page-colored rect over each label the
@@ -8453,9 +8711,13 @@ function drawMeConnectorTree(content) {
     addFadeChip(svg, box, pageBg);
   }
 
-  // Insert at the very start of #content so it paints behind everything
+  // Insert at the very start of #content so they paint behind everything
   // else inside this stacking context. (#content is position:relative.)
+  // The conflict overlay goes in front of the other in the document — and
+  // so beneath its fade chips — which also leaves #me-connectors right
+  // before the first date header, as the stylesheet expects.
   content.insertBefore(svg, content.firstChild);
+  if (conflictSvg) content.insertBefore(conflictSvg, svg);
 }
 
 /* ─────────────────────────────────────────────────────────────────
@@ -8917,10 +9179,131 @@ function exportState() {
     // import never yanks the receiver to a different tab/scroll. Old codes may
     // still include those fields; importState simply ignores them.
   };
-  const json = JSON.stringify(payload);
-  // UTF-8-safe base64
-  const b64 = btoa(unescape(encodeURIComponent(json)));
-  return "CONF1:" + b64;
+  return "CONF2:" + packSyncPayload(payload);
+}
+
+/* ---- the sync code's packed form ("CONF2:") --------------------------
+   A code is the payload above, packed tightly and base64-encoded. Almost all
+   of a payload is the schedule log (one {op, ts} per item ever added or
+   removed), so that part is written as bytes rather than as JSON text:
+
+     2 bytes   check value over everything that follows
+     varint    number of log entries, then for each, oldest first:
+       5 bytes   the item's id ("S"/"T" + 8 letters, as one number)
+       varint    (ms since the previous entry) * 3 + op (0 add, 1 del, 2 skip)
+     the rest  UTF-8 JSON of everything else, holding only what differs from
+               the defaults — and any log entry that does not fit the above
+
+   `schedule` is not written: it is the log's "add" entries. Nothing is
+   rounded or dropped, so unpacking gives back the same payload.
+   importState still reads the older "CONF1:" codes (base64 of plain JSON). */
+const SYNC_OPS = ["add", "del", "skip"];
+const SYNC_ID_RE = /^[ST][a-z]{8}$/;
+
+function syncCheck(bytes, from) {
+  let h = 7;
+  for (let i = from; i < bytes.length; i++) h = (h * 31 + bytes[i]) % 65521;
+  return h;
+}
+
+function packSyncPayload(p) {
+  const out = [0, 0];
+  const varint = n => {
+    while (n >= 128) { out.push((n % 128) + 128); n = Math.floor(n / 128); }
+    out.push(n);
+  };
+  const rows = [], odd = {};
+  const log = (p.scheduleLog && typeof p.scheduleLog === "object") ? p.scheduleLog : {};
+  for (const id of Object.keys(log)) {
+    const e = log[id];
+    const op = e ? SYNC_OPS.indexOf(e.op) : -1;
+    if (op >= 0 && SYNC_ID_RE.test(id) && Number.isSafeInteger(e.ts)
+        && e.ts >= 0 && e.ts < 2e15 && Object.keys(e).length === 2) {
+      rows.push([e.ts, id, op]);
+    } else if (e && typeof e === "object") {
+      odd[id] = e;
+    }
+  }
+  rows.sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1));
+  varint(rows.length);
+  let prev = 0;
+  for (const [ts, id, op] of rows) {
+    let n = 0;
+    for (let i = 1; i < 9; i++) n = n * 26 + (id.charCodeAt(i) - 97);
+    n = n * 2 + (id[0] === "T" ? 1 : 0);
+    for (let i = 4; i >= 0; i--) out.push(Math.floor(n / Math.pow(256, i)) % 256);
+    varint((ts - prev) * 3 + op);
+    prev = ts;
+  }
+  const filled = o => o && typeof o === "object" && Object.keys(o).length > 0;
+  const rest = {};
+  if (filled(odd)) rest.l = odd;
+  if (p.showPast) rest.p = p.showPast;
+  if (filled(p.hiddenTypes)) rest.h = p.hiddenTypes;
+  if (filled(p.selectedDates)) rest.d = p.selectedDates;
+  if (filled(p.selectedTimes)) rest.t = p.selectedTimes;
+  if (filled(p.notes)) rest.n = p.notes;
+  if (filled(p.sessionDelays)) rest.s = p.sessionDelays;
+  if (typeof p.meWidth === "number" && isFinite(p.meWidth)) rest.w = p.meWidth;
+  if (filled(rest)) {
+    for (const b of new TextEncoder().encode(JSON.stringify(rest))) out.push(b);
+  }
+  const check = syncCheck(out, 2);
+  out[0] = check >> 8;
+  out[1] = check & 255;
+  let bin = "";
+  for (const b of out) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/=+$/, "");
+}
+
+function unpackSyncPayload(text) {
+  // Whatever a chat app or an email wrapped into the code is not part of it.
+  const b64 = text.replace(/[^A-Za-z0-9+/]/g, "");
+  let bin;
+  try { bin = atob(b64 + "===".slice((b64.length + 3) % 4)); }
+  catch (_) { throw new Error("The sync code is damaged."); }
+  const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+  if (bytes.length < 3 || syncCheck(bytes, 2) !== bytes[0] * 256 + bytes[1]) {
+    throw new Error("The sync code is damaged or incomplete.");
+  }
+  let at = 2;
+  const varint = () => {
+    let n = 0, m = 1, b;
+    do { b = bytes[at++]; n += (b & 127) * m; m *= 128; } while (b & 128);
+    return n;
+  };
+  const count = varint();
+  const log = {};
+  let ts = 0;
+  for (let k = 0; k < count; k++) {
+    let n = 0;
+    for (let i = 0; i < 5; i++) n = n * 256 + bytes[at++];
+    const kind = (n % 2) ? "T" : "S";
+    n = Math.floor(n / 2);
+    let letters = "";
+    for (let i = 0; i < 8; i++) {
+      letters = String.fromCharCode(97 + (n % 26)) + letters;
+      n = Math.floor(n / 26);
+    }
+    const v = varint();
+    ts += Math.floor(v / 3);
+    log[kind + letters] = { op: SYNC_OPS[v % 3], ts };
+  }
+  const rest = (at < bytes.length)
+    ? JSON.parse(new TextDecoder().decode(bytes.subarray(at))) : {};
+  Object.assign(log, rest.l || {});
+  return {
+    v: 1,
+    schedule: Object.keys(log).filter(id => log[id] && log[id].op === "add"),
+    scheduleLog: log,
+    showPast: rest.p || false,
+    hiddenTypes: rest.h || [],
+    selectedDates: rest.d || [],
+    selectedTimes: rest.t || {},
+    notes: rest.n || {},
+    sessionDelays: rest.s || {},
+    meWidth: (typeof rest.w === "number") ? rest.w : null,
+  };
 }
 
 function importState(code) {
@@ -8944,9 +9327,15 @@ function importState(code) {
       break;
     }
   }
-  if (!code.startsWith("CONF1:")) throw new Error("Not a valid sync code.");
-  const json = decodeURIComponent(escape(atob(code.slice(6))));
-  const data = JSON.parse(json);
+  let data;
+  if (code.startsWith("CONF2:")) {
+    data = unpackSyncPayload(code.slice(6));
+  } else if (code.startsWith("CONF1:")) {
+    // The earlier form: base64 of the payload's JSON.
+    data = JSON.parse(decodeURIComponent(escape(atob(code.slice(6)))));
+  } else {
+    throw new Error("Not a valid sync code.");
+  }
   if (data.v !== 1) throw new Error("Unsupported version.");
 
   // SCHEDULE: per-id last-write-wins merge using the audit logs from
@@ -8955,7 +9344,7 @@ function importState(code) {
   // zero-timestamp synthesized entries below, where it doesn't matter
   // because both sides agree the item is "added"). The current
   // `schedule` array is then rebuilt from the merged log — entries
-  // with op "add" are in, "del" are out.
+  // with op "add" are in, "del" and "skip" are out.
   //
   // For sync codes from before the log existed (`data.scheduleLog`
   // missing) we synthesize a log from `data.schedule`. These are
@@ -8994,8 +9383,10 @@ function importState(code) {
       winner = a || b;
     }
     // Defensive: if the entry is malformed, drop the id from the log
-    // entirely so it doesn't poison future merges.
-    if (!winner || (winner.op !== "add" && winner.op !== "del")) continue;
+    // entirely so it doesn't poison future merges. ("skip" — a talk taken
+    // out of its scheduled session, see isSkipped — merges like any other
+    // entry: it is simply the latest thing done to that talk.)
+    if (!winner || !["add", "del", "skip"].includes(winner.op)) continue;
     // Strip the `legacy` marker before persisting — it was a transient
     // hint for THIS merge only. The merged entry should look like any
     // other entry going forward.
@@ -9669,6 +10060,15 @@ function flashToast(msg) {
    `scope`   — the element to search for headers within.
    `bodyCls` — body class toggled when there are any headers (controls
                whether the bar is shown + reserves layout space). */
+// The bracket beside "Conflict(s)": the shape the conflict connectors draw
+// down the right of the schedule. The stroke fills its box top to bottom
+// (1.5 wide, centred 0.75 in from the edges), so the box's height is the
+// bracket's. Its spine is at x = 8.25 of 10 (ICON_SPINE), which
+// updateScrollIndicatorIn lines up with the connectors.
+const CONFLICT_FLAG_ICON =
+  '<svg viewBox="0 0 10 12" aria-hidden="true"><path d="M1.5 0.75H7.25Q8.25 0.75 8.25 1.75V10.25Q8.25 11.25 7.25 11.25H1.5"'
+  + ' fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_SPINE = 8.25 / 10;
 function updateScrollIndicatorIn(ind, scope, bodyCls) {
   if (!ind || !scope) return;
   const dates = scope.querySelectorAll(".date-header");
@@ -9686,6 +10086,11 @@ function updateScrollIndicatorIn(ind, scope, bodyCls) {
   if (!curDate && dates.length) curDate = dates[0].textContent;
   if (!curTime && times.length) curTime = times[0].textContent;
 
+  // On the Me schedule, every overlap is drawn as a conflict connector (a
+  // .conflict-tree path; see drawMeConnectorTree). While any is drawn the
+  // bar says so at its right: "Conflict" for one, "Conflicts" for more.
+  const conflicts = scope.querySelectorAll("#me-conflict-connectors .conflict-tree").length;
+
   // Build the label, then guard against wrapping at high zoom: the bar is a
   // fixed-height single-line strip, so if "Tue · May 19 · 1:00 PM" wraps we
   // progressively shorten — first drop the weekday from the date ("May 19"),
@@ -9695,6 +10100,10 @@ function updateScrollIndicatorIn(ind, scope, bodyCls) {
     if (dateText) p.push(`<span class="date">${esc(dateText)}</span>`);
     if (curTime)  p.push(`<span class="time">${esc(curTime)}</span>`);
     let h = p.join('<span class="sep">·</span>');
+    if (conflicts) {
+      h += '<span class="conflict-flag">' + (conflicts > 1 ? "Conflicts" : "Conflict")
+        + CONFLICT_FLAG_ICON + '</span>';
+    }
     return h;
   };
   const wraps = () => ind.scrollHeight > ind.clientHeight + 1;
@@ -9707,6 +10116,20 @@ function updateScrollIndicatorIn(ind, scope, bodyCls) {
       : curDate;
     ind.innerHTML = buildHtml(shorter);
     if (wraps()) ind.innerHTML = buildHtml("");   // last resort: time only
+  }
+
+  // Put the bracket's spine where the conflict connectors run: in the list's
+  // right padding, 6 px out from the bubbles (drawMeConnectorTree's outer
+  // column), or 2 px inside them when the padding is too narrow for that.
+  // The bar and the list share a left edge; the list's clientWidth leaves
+  // out its scrollbar, as the connectors do.
+  const icon = ind.querySelector(".conflict-flag svg");
+  if (icon) {
+    const padR = parseFloat(getComputedStyle(scope).paddingRight) || 0;
+    const spineX = scope.clientWidth - padR + (padR >= 9 ? 6 : -2);
+    const br = ind.getBoundingClientRect(), ir = icon.getBoundingClientRect();
+    const now = ir.left - br.left + ir.width * ICON_SPINE;
+    icon.style.marginRight = `${Math.round(now - spineX)}px`;
   }
 }
 
@@ -10387,7 +10810,6 @@ function render() {
     place();
     requestAnimationFrame(() => {
       place();
-      updateScrollIndicator();
       // Draw the Me-tab session→talk connector tree once the layout
       // has settled. This is a no-op on every other tab/view.
       drawMeConnectors();
@@ -10395,6 +10817,9 @@ function render() {
       drawSessionDetailConnectors();
       // Inline-expansion elbows on the Sessions list (no-op elsewhere).
       drawSessionListConnectors();
+      // After the connectors: the bar's "Conflict" reads the marks
+      // drawMeConnectors just set.
+      updateScrollIndicator();
     });
   });
 }
@@ -10991,7 +11416,7 @@ function focusSearch() {
    Delegated here (one listener) so it covers every button instance without
    touching the three creation sites. */
 document.addEventListener("pointerdown", (e) => {
-  const btn = e.target.closest(".schedule-btn, .dh-add");
+  const btn = e.target.closest(".schedule-btn, .dh-add, .add-all-btn");
   if (!btn) return;
   try { btn.setPointerCapture(e.pointerId); } catch (_) {}
 }, true);
@@ -11659,7 +12084,7 @@ document.addEventListener("keydown", (e) => {
         withDeferredRefresh(() => {
           for (const id of ids) {
             // A talk of a scheduled session is already on the schedule (→ is
-            // a no-op); ← on it splits the session, like its − button.
+            // a no-op); ← on it takes it out of the session, like its − button.
             const already = isOnSchedule(id);
             if (add && !already) toggleScheduled(id);
             else if (!add && already) toggleOnSchedule(id);
@@ -12325,22 +12750,25 @@ def _build_papers_blobs(data: dict) -> str:
 
 
 # =============================================================================
-# Display-code synthesis + surrogate-id assignment (build time)
+# Display-code synthesis + id assignment (build time)
 #
 # The app shows a human-facing "conference code" for each session/talk (e.g.
 # "AM1C", "AM1C.3") but uses an opaque internal `id` purely as a key. The
-# processor emits, per item:
-#   * id   — a unique key (its own surrogate; historically, sometimes the code)
+# processor emits only the first, per item:
 #   * code — the REAL conference-assigned code, or "" when the conference
-#            assigns none (so one is SYNTHESIZED here), or ABSENT entirely for
-#            conferences whose processor predates this split (legacy: fall back
-#            to displaying the id, and never synthesize).
-# This pass resolves each item's DISPLAY code into `code` (synthesizing where
-# asked), then reassigns clean surrogate ids (S001…/T001…) and rewrites the
-# talk_ids/session_id cross-references — so the persistence/lookup key is fully
-# decoupled from the (possibly synthesized, drift-prone) display code. The synth
-# heuristic is the one that used to live in the cleo processor; centralizing it
-# here means every conference shares one implementation.
+#            assigns none (so one is SYNTHESIZED here).
+# It emits no ids at all: a talk is simply listed under its session. This pass
+# resolves each item's DISPLAY code into `code` (synthesizing where asked), then
+# assigns the ids the app keys on and writes the talk_ids/session_id links in
+# them — so the persistence/lookup key is fully decoupled from the (possibly
+# synthesized, drift-prone) display code. The synth heuristic is the one that
+# used to live in the cleo processor; centralizing it here means every
+# conference shares one implementation.
+#
+# The app's ids are what a saved schedule, a note and a sync code refer to, so
+# they have to survive a program update. item_ids.py sees to that: it remembers
+# each conference's ids from one build to the next (in IDS_FILE) and hands every
+# id on to the item it now belongs to, however that item has changed.
 # =============================================================================
 _CODE_SLUG_STOPWORDS = {"the", "of", "and", "a", "an", "in", "on", "for",
                         "to", "with", "at"}
@@ -12404,18 +12832,20 @@ def _slugify_for_code(title: str) -> str:
 
 def _resolve_display_codes_and_ids(data: dict) -> None:
     """Resolve every session/talk's display `code` (synthesizing where the
-    conference assigns none), then reassign opaque surrogate ids and rewrite
-    the cross-references. Mutates `data` in place. See section header above."""
+    conference assigns none), then give each item the id the app keys on and
+    write the links between them (`session_id`, `talk_ids`). Mutates `data` in
+    place. See section header above."""
     sessions = data.get("sessions") or []
     talks = data.get("talks") or []
+    # Position, in `sessions`, of each talk's session (see _flatten_program).
+    session_place = [s.pop("_mark") for s in sessions]
+    at = {mark: i for i, mark in enumerate(session_place)}
+    parent = [at[t.pop("_session")] for t in talks]
 
     def _disp_and_flag(item):
-        # (display, needs_synth). "code" absent => legacy conference: show the
-        # id and never synthesize. "code" == "" => synthesize. Else: real code.
-        if "code" in item:
-            c = (item.get("code") or "").strip()
-            return c, (c == "")
-        return (item.get("id") or "").strip(), False
+        # (display, needs_synth): the program's own code, or "" => synthesize.
+        c = (item.get("code") or "").strip()
+        return c, (c == "")
 
     n_synth_sessions = 0
     n_synth_talks = 0
@@ -12428,8 +12858,9 @@ def _resolve_display_codes_and_ids(data: dict) -> None:
     # never collide with — and visually masquerade as — a real one.
     used = {s["_disp"] for s in sessions if not s["_needs"] and s["_disp"]}
     other = 0
+    # In start-time order; sessions starting together keep their program order.
     for s in sorted((x for x in sessions if x["_needs"]),
-                    key=lambda x: (x.get("start_ts") or "", x.get("id") or "")):
+                    key=lambda x: x.get("start_ts") or ""):
         slug = _slugify_for_code(s.get("title") or "")
         if slug:
             code = slug
@@ -12449,7 +12880,6 @@ def _resolve_display_codes_and_ids(data: dict) -> None:
         n_synth_sessions += 1
 
     # ---- 2. Talks: resolve, then synthesize code-less ones as "<sess>.<n>" -
-    sess_disp = {s.get("id"): s["_disp"] for s in sessions}
     for t in talks:
         t["_disp"], t["_needs"] = _disp_and_flag(t)
     # Group by session and number by chronological position WITHIN the session
@@ -12458,14 +12888,19 @@ def _resolve_display_codes_and_ids(data: dict) -> None:
     # ("Coffee Break"/"Break") are sometimes listed as talks — they don't consume
     # a number slot, so the real talks around them stay correctly numbered; a
     # break that still needs a code gets a small title acronym instead.
-    by_sess: dict = {}
-    for t in talks:
-        by_sess.setdefault(t.get("session_id"), []).append(t)
-    for sid, group in by_sess.items():
-        group.sort(key=lambda t: (t.get("start_ts") or "", t.get("id") or ""))
-        base = sess_disp.get(sid) or sid or "?"
+    # Each session's talks (as positions in `talks`), in the order the program
+    # lists them — which need not be by start time: an untimed item can sit
+    # anywhere in a session.
+    place = [t.pop("_place") for t in talks]
+    members: list = [[] for _ in sessions]
+    for i in sorted(range(len(talks)), key=place.__getitem__):
+        members[parent[i]].append(i)
+    for s, group in zip(sessions, members):
+        base = s["_disp"] or "?"
         n = 0
-        for t in group:
+        # Talks starting together keep their program order.
+        for t in sorted((talks[i] for i in group),
+                        key=lambda t: t.get("start_ts") or ""):
             if _is_break_title(t.get("title")):
                 if t["_needs"]:
                     t["_disp"] = _slugify_for_code(t.get("title") or "") or "BREAK"
@@ -12476,32 +12911,25 @@ def _resolve_display_codes_and_ids(data: dict) -> None:
                 t["_disp"] = f"{base}.{n}"
                 n_synth_talks += 1
 
-    # ---- 3. Reassign opaque surrogate ids; rewrite cross-references --------
-    # Chronological order so S001/T001 are the earliest — purely cosmetic for an
-    # opaque key, but deterministic across rebuilds.
-    smap = {}
-    for i, s in enumerate(sorted(
-            sessions, key=lambda x: (x.get("start_ts") or "", x.get("id") or "")), 1):
-        smap[s.get("id")] = f"S{i:03d}"
-    tmap = {}
-    for i, t in enumerate(sorted(
-            talks, key=lambda x: (x.get("start_ts") or "", x.get("id") or "")), 1):
-        tmap[t.get("id")] = f"T{i:03d}"
-    for s in sessions:
-        s["id"] = smap.get(s.get("id"), s.get("id"))
-        s["talk_ids"] = [tmap[x] for x in (s.get("talk_ids") or []) if x in tmap]
-        s["code"] = s.pop("_disp", s.get("code", ""))
-        s.pop("_needs", None)
-    for t in talks:
-        t["id"] = tmap.get(t.get("id"), t.get("id"))
-        if t.get("session_id") in smap:
-            t["session_id"] = smap[t["session_id"]]
-        t["code"] = t.pop("_disp", t.get("code", ""))
-        t.pop("_needs", None)
+    # ---- 3. Assign the app's ids; write the links between items ------------
+    session_ids, talk_ids, id_notes = item_ids.assign(
+        sessions, talks, parent, session_place, place, IDS_FILE)
+
+    for s, new_id, group in zip(sessions, session_ids, members):
+        s["id"] = new_id
+        s["talk_ids"] = [talk_ids[i] for i in group]
+        s["code"] = s.pop("_disp")
+        s.pop("_needs")
+    for t, new_id, p in zip(talks, talk_ids, parent):
+        t["id"] = new_id
+        t["session_id"] = session_ids[p]
+        t["code"] = t.pop("_disp")
+        t.pop("_needs")
 
     print(f"[codes] synthesized {n_synth_sessions} session + {n_synth_talks} "
-          f"talk code(s); reassigned {len(smap)} session + {len(tmap)} "
-          f"surrogate ids.")
+          f"talk code(s).")
+    for note in id_notes:
+        print(f"[ids]   {note}")
 
 
 def main() -> None:
@@ -12513,7 +12941,7 @@ def main() -> None:
     data = enrich_affiliations(_DATA)
 
     # Resolve each item's human-facing `code` (synthesizing where the conference
-    # assigns none) and reassign opaque surrogate ids. The app DISPLAYS `code`
+    # assigns none) and assign each item its opaque id. The app DISPLAYS `code`
     # and KEYS off `id`; this pass is what decouples the two. See the function.
     _resolve_display_codes_and_ids(data)
 

@@ -1225,9 +1225,9 @@ _ID_PREFIX_NUM = re.compile(r"^\s*(\d{3,})\.\s+(.*)$", re.S)
 _ID_PREFIX_CODE = re.compile(r"^\s*([A-Z][A-Z0-9]*\.\d+)\.\s+(.*)$", re.S)
 
 
-def _strip_talk_id_prefix(title: str) -> tuple[str, str]:
+def _strip_talk_number_prefix(title: str) -> tuple[str, str]:
     """Detect a glued Final-ID prefix on a scraped talk title.
-    Returns (recovered_id, clean_title)."""
+    Returns (recovered_number, clean_title)."""
     if not title:
         return "", title
     m = _ID_PREFIX_CODE.match(title)
@@ -1419,13 +1419,13 @@ def classify_talk_color(talk_title: str, session_title: str,
 def read_scraped_csv(rows: list[dict]
                      ) -> tuple[dict[str, dict], dict[str, dict],
                                 dict[tuple[str, str], dict]]:
-    """Return (talks_by_id, sessions_by_code, talks_by_title).
+    """Return (talks_by_number, sessions_by_code, talks_by_title).
 
-    talks_by_id[final_id] = {"authors": [...], "speaker": str, "status": str}
+    talks_by_number[number] = {"authors": [...], "speaker": str, "status": str}
     sessions_by_code[code] = {"presider_names": str,
                               "presider_affiliations": str}
     talks_by_title[(session_title_key, talk_title_key)] = same shape as
-        talks_by_id (fallback for rows with no Final ID, e.g. plenaries).
+        talks_by_number (fallback for rows with no Final ID, e.g. plenaries).
     """
     talks: dict[str, dict] = {}
     sessions: dict[str, dict] = {}
@@ -1450,7 +1450,7 @@ def read_scraped_csv(rows: list[dict]
                     "presider_affiliations": affs,
                 }
         elif row_type == "talk":
-            tid = (r.get("talk_number") or "").strip()
+            number = (r.get("talk_number") or "").strip()
             raw_auth = (r.get("talk_authors") or "").strip()
             speaker = (r.get("talk_speaker") or "").strip()
             status = (r.get("talk_status") or "").strip()
@@ -1459,13 +1459,14 @@ def read_scraped_csv(rows: list[dict]
                        for a in raw_auth.split(";") if a.strip()]
             rec = {"authors": authors, "speaker": speaker, "status": status}
             ttitle_raw = (r.get("talk_title") or "").strip()
-            recovered_id, ttitle_clean = _strip_talk_id_prefix(ttitle_raw)
-            if recovered_id:
+            recovered_number, ttitle_clean = _strip_talk_number_prefix(
+                ttitle_raw)
+            if recovered_number:
                 prefix_hits += 1
-                if not tid:
-                    tid = recovered_id
-            if tid:
-                talks[tid] = rec
+                if not number:
+                    number = recovered_number
+            if number:
+                talks[number] = rec
             stitle = (r.get("session_title") or "").strip()
             if stitle and ttitle_clean:
                 talks_by_title[(_title_key(stitle),
@@ -1473,7 +1474,7 @@ def read_scraped_csv(rows: list[dict]
     if prefix_hits:
         print(f"[scrape] recovered Final-ID prefix from {prefix_hits} "
               "scraped talk title(s)")
-    print(f"[scrape] indexed {len(talks)} talks (by id) + "
+    print(f"[scrape] indexed {len(talks)} talks (by number) + "
           f"{len(talks_by_title)} (by title) + {len(sessions)} sessions")
     return talks, sessions, talks_by_title
 
@@ -1566,7 +1567,7 @@ def _author_aliases(structured_authors: list[dict], *loose: str) -> list[str]:
 #   (1) it produces clean, FINAL records (everything resolved except the
 #       affiliation SHORTENING, which the builder still does);
 #   (2) authors and institutions are emitted in a SOURCE-AGNOSTIC structured
-#       shape (see the emission helpers above and the talks.append below), so
+#       shape (see the emission helpers above and the talk dict below), so
 #       the builder can run the affiliation map without knowing the source.
 # Author upgrading, speaker upgrading, presider scraping, synthesized codes,
 # and presider backfilling all happen here now.
@@ -1580,8 +1581,7 @@ def build_conference_data(conference_name: str,
     scraped_talks, scraped_sessions, scraped_by_title = read_scraped_csv(
         scraped_rows)
 
-    sessions: dict[str, dict] = {}
-    talks: list[dict] = []
+    sessions: list[dict] = []
 
     n_pdf_matched = 0
     n_authors_upgraded = 0
@@ -1592,36 +1592,29 @@ def build_conference_data(conference_name: str,
     n_synth_talks = 0
     n_bold_invited_reclassified = 0
 
-    # Sessions whose program row carries no abbreviation still need a unique,
-    # stable KEY so their talks can reference them. We mint a throwaway internal
-    # id here (deduped by the session's title+date+start, so the multiple rows of
-    # one session collapse to one key) and flag the session as having no real
-    # code via `synthesized_session`. The human-facing DISPLAY code for these is
-    # synthesized later by the builder (_resolve_display_codes_and_ids), which is
-    # where the acronym/PLEN/EVENT heuristic now lives — it is no longer this
-    # processor's job to invent a presentable code.
-    _temp_session_keys: dict[tuple[str, str, str], str] = {}
-    _temp_session_seq = [0]
-
-    def _temp_session_id(row: dict) -> str:
-        key = ((row.get("Session or Event Title") or "").strip(),
-               (row.get("Session or Event Date") or "").strip(),
-               (row.get("Session or Event Start Time") or "").strip())
-        if key not in _temp_session_keys:
-            _temp_session_seq[0] += 1
-            _temp_session_keys[key] = f"_SYN{_temp_session_seq[0]}"
-        return _temp_session_keys[key]
+    # Every row of the program names its session, so a session already met is
+    # found again by its abbreviation (`by_code`). Sessions whose program row
+    # carries no abbreviation are found by their title+date+start instead
+    # (`by_slot`, so the multiple rows of one session collapse to one) and are
+    # emitted with an empty `code`. The human-facing DISPLAY code for these is
+    # synthesized later by the builder, which is where the acronym/PLEN/EVENT
+    # heuristic now lives — it is no longer this processor's job to invent a
+    # presentable code.
+    by_code: dict[str, dict] = {}
+    by_slot: dict[tuple[str, str, str], dict] = {}
 
     for r in official_rows:
-        sa = (r.get("Session or Event Abbreviation") or "").strip()
-        if not sa:
-            sa = _temp_session_id(r)
-            synthesized_session = True
+        code = (r.get("Session or Event Abbreviation") or "").strip()
+        if code:
+            session = by_code.get(code)
         else:
-            synthesized_session = False
+            slot = ((r.get("Session or Event Title") or "").strip(),
+                    (r.get("Session or Event Date") or "").strip(),
+                    (r.get("Session or Event Start Time") or "").strip())
+            session = by_slot.get(slot)
 
-        if sa not in sessions:
-            scr_sess = scraped_sessions.get(sa)
+        if session is None:
+            scr_sess = scraped_sessions.get(code)
             if scr_sess and (scr_sess["presider_names"]
                              or scr_sess["presider_affiliations"]):
                 presider = scr_sess["presider_names"]
@@ -1634,12 +1627,10 @@ def build_conference_data(conference_name: str,
                     n_presider_csv += 1
 
             stype = (r.get("Session or Event Type") or "").strip()
-            sessions[sa] = {
-                "id":              sa,
-                # Internal key; `code` carries the human-facing conference code
-                # (empty when synthesized upstream, so the builder re-synthesizes
-                # a display code — see _resolve_display_codes_and_ids).
-                "code":            "" if synthesized_session else sa,
+            session = {
+                # The human-facing conference code (empty when the program gives
+                # none, so the builder synthesizes a display code).
+                "code":            code,
                 "title":           (r.get("Session or Event Title") or "").strip(),
                 "type":            stype,
                 # Sub-conference (e.g. "FS 2: Quantum Information ..."):
@@ -1658,29 +1649,34 @@ def build_conference_data(conference_name: str,
                 "color":           classify_session_color(
                                        stype,
                                        (r.get("Session or Event Title") or "")),
-                "talk_ids":        [],
+                "talks":           [],
             }
-            if synthesized_session:
+            sessions.append(session)
+            if code:
+                by_code[code] = session
+            else:
+                by_slot[slot] = session
                 n_synth_sessions += 1
 
-        fid = (r.get("Abstract Final ID") or "").strip()
+        number = (r.get("Abstract Final ID") or "").strip()
         placeholder_title = (r.get("Abstract or Placeholder Title") or "").strip()
         stat_synth_talk = False
-        if not fid:
+        if not number:
             if not placeholder_title:
                 continue
-            n_in_sess = len(sessions[sa]["talk_ids"])
-            fid = f"{sa}.{n_in_sess + 1}"
+            # A row with no number of its own is numbered by its place in its
+            # session, "<session code>.<n>"; a session with no code puts
+            # "_SYN<k>" there, k being its rank among such sessions.
+            stem = code or f"_SYN{list(by_slot).index(slot) + 1}"
+            number = f"{stem}.{len(session['talks']) + 1}"
             stat_synth_talk = True
-
-        sessions[sa]["talk_ids"].append(fid)
 
         authors_csv = (r.get("Abstract Authors") or "").strip()
         insts_csv = (r.get("Institutions All") or "").strip()
         presenter = (r.get("Abstract Presenter Name") or "").rstrip("*").strip()
 
         # --- PDF enrichment ---
-        pdf_entry = pdf_entries.get(fid)
+        pdf_entry = pdf_entries.get(number)
         pdf_pairs: list[tuple[str, str]] = []
         pdf_authors_ordered = ""
         affil_map = ""
@@ -1688,8 +1684,8 @@ def build_conference_data(conference_name: str,
         abstract_pdf = ""
         speakers_pdf = ""
         # Per-talk stat flags. These are tallied into the running counters only
-        # once the talk SURVIVES the drop filter below (see talks.append),
-        # otherwise dropped talks would inflate the numerators above len(talks).
+        # once the talk SURVIVES the drop filter below (see the talk dict),
+        # otherwise dropped talks would inflate the numerators above n_talks.
         stat_pdf_matched = False
         stat_authors_upgraded = False
         stat_speaker_upgraded = False
@@ -1703,9 +1699,9 @@ def build_conference_data(conference_name: str,
             speakers_pdf = "; ".join(pdf_entry["speakers"])
 
         # --- Scrape enrichment: full names ---
-        scr_talk = scraped_talks.get(fid)
+        scr_talk = scraped_talks.get(number)
         if not scr_talk:
-            sess_title_key = _title_key(sessions[sa]["title"])
+            sess_title_key = _title_key(session["title"])
             talk_title_key = _title_key(placeholder_title)
             scr_talk = scraped_by_title.get((sess_title_key, talk_title_key))
         full_authors: list[str] = []
@@ -1720,7 +1716,7 @@ def build_conference_data(conference_name: str,
         # ("Talk Title - Speaker Name") with no Final ID and no presenter/author
         # fields, so nothing matched the PDF/scrape. Recover the speaker from the
         # trailing " - Name" so the name is not left dangling in the talk title.
-        if ("plenary" in (sessions[sa]["type"] or "").lower()
+        if ("plenary" in (session["type"] or "").lower()
                 and stat_synth_talk and " - " in placeholder_title
                 and not presenter and not authors_csv
                 and not full_authors and not full_speaker):
@@ -1793,8 +1789,8 @@ def build_conference_data(conference_name: str,
                     speaker_pos = i
                     break
 
-        sess_title = sessions[sa]["title"]
-        sess_type = sessions[sa]["type"]
+        sess_title = session["title"]
+        sess_type = session["type"]
 
         # Institutions: prefer the PDF's numbered list; otherwise synthesize a
         # list from the CSV's Institutions All. We emit RAW institution bodies
@@ -1846,10 +1842,10 @@ def build_conference_data(conference_name: str,
 
         # --- Talk timestamps (needed for the duration-based filter below) ---
         talk_start_ts = parse_dt(
-            sessions[sa]["date"],
+            session["date"],
             r.get("Abstract or Placeholder Start Time", ""))
         talk_end_ts = parse_dt(
-            sessions[sa]["date"],
+            session["date"],
             r.get("Abstract or Placeholder End Time", ""))
 
         # --- Reclassify short bold-derived "Invited" talks --------------------
@@ -1900,7 +1896,7 @@ def build_conference_data(conference_name: str,
             status_tags = "; ".join(deduped)
 
         # This talk survived the drop filter — tally its stat flags now so the
-        # numerators stay consistent with the final len(talks) denominator.
+        # numerators stay consistent with the final n_talks denominator.
         if stat_pdf_matched:
             n_pdf_matched += 1
         if stat_authors_upgraded:
@@ -1910,12 +1906,10 @@ def build_conference_data(conference_name: str,
         if stat_synth_talk:
             n_synth_talks += 1
 
-        talks.append({
-            "id":            fid,
-            "code":          "" if stat_synth_talk else fid,
-            "session_id":    sa,
+        session["talks"].append({
+            "code":          "" if stat_synth_talk else number,
             "title":         placeholder_title,
-            "number":        fid,
+            "number":        number,
             "start_ts":      talk_start_ts,
             "end_ts":        talk_end_ts,
             "presenter":     presenter,
@@ -1944,15 +1938,16 @@ def build_conference_data(conference_name: str,
             "color":         classify_talk_color(
                                 placeholder_title,
                                 sess_title, sess_type, status_tags),
-            "location":      sessions[sa]["location"],
+            "location":      session["location"],
         })
 
-    print(f"[build] {len(sessions)} sessions, {len(talks)} talks")
-    print(f"[build]   PDF matched: {n_pdf_matched}/{len(talks)} talks")
+    n_talks = sum(len(s["talks"]) for s in sessions)
+    print(f"[build] {len(sessions)} sessions, {n_talks} talks")
+    print(f"[build]   PDF matched: {n_pdf_matched}/{n_talks} talks")
     print(f"[build]   author lists upgraded to full names: "
-          f"{n_authors_upgraded}/{len(talks)}")
+          f"{n_authors_upgraded}/{n_talks}")
     print(f"[build]   speakers upgraded to full names: "
-          f"{n_speaker_upgraded}/{len(talks)}")
+          f"{n_speaker_upgraded}/{n_talks}")
     print(f"[build]   presider from scrape: {n_presider_scraped}; "
           f"from CSV fallback: {n_presider_csv}")
     print(f"[build]   synthesized codes: {n_synth_sessions} session(s), "
@@ -2009,9 +2004,8 @@ def build_conference_data(conference_name: str,
 
     return {
         "conference_name": conference_name or "",
-        "sessions": sorted(sessions.values(),
+        "sessions": sorted(sessions,
                            key=lambda s: (s["start_ts"] or "")),
-        "talks":    sorted(talks, key=lambda t: (t["start_ts"] or "")),
         "session_types": SESSION_TYPE_REGISTRY,
         "talk_types":    TALK_TYPE_REGISTRY,
         "affiliation_sources": sorted(affiliation_pool),
@@ -2214,7 +2208,7 @@ def supplement_from_abstract_book(program: list[dict]) -> None:
             continue
 
         for r in rows:
-            talk_id   = (r.get("Abstract Final ID") or "").strip()
+            number    = (r.get("Abstract Final ID") or "").strip()
             title     = (r.get("Abstract or Placeholder Title") or "").strip()
             presenter = (r.get("Abstract Presenter Name") or "").strip()
             authors   = (r.get("Abstract Authors") or "").strip()
@@ -2244,7 +2238,7 @@ def supplement_from_abstract_book(program: list[dict]) -> None:
             title_marked = title
             if status and status.lower() == "withdrawn":
                 title_marked = f"(WITHDRAWN) {title}"
-            talk_html = (f"{talk_id}. {title_marked}"
+            talk_html = (f"{number}. {title_marked}"
                          f"<br><i>{authors_html}</i>"
                          f"<br><table>VPR</table>")
             time_text = (f"{t_start} - {t_end}").strip(" -")
@@ -2253,7 +2247,6 @@ def supplement_from_abstract_book(program: list[dict]) -> None:
                 "timeText": time_text,
                 "html":     talk_html,
                 "text":     "",
-                "vprId":    "",   # no planner VPR id; came from the book
             })
             talks_added += 1
         sessions_filled += 1
@@ -2285,13 +2278,6 @@ def supplement_from_abstract_book(program: list[dict]) -> None:
 #     text nodes come back escaped as '&lt;' / '&amp;' like the browser — and,
 #     crucially for this conference, the <b>…</b> bold markup that flags Invited
 #     talks is preserved so parse_talk_content's _title_is_bolded still fires.
-#
-# One structural note: an HTML parser (like the browser, and like lxml/libxml2)
-# may HOIST the per-talk "View Presentation" <table> out of the content <p>
-# (a <p> can't legally contain a block <table>). So the talk's VPR id is read
-# from the enclosing CONTENT CELL rather than from the content <p> itself. This
-# id isn't used in the final JSON anyway; it's carried only for parity with the
-# original scraped rows.
 #
 # No network and no browser are involved — only lxml + the saved files.
 # =============================================================================
@@ -2374,8 +2360,8 @@ def _has_class(node, cls: str) -> bool:
 def collect_program_from_html(html_path: Path) -> list[dict]:
     """Re-parse the saved, fully-expanded planner DOM into the same flat list
     of session dicts the live scrape produced:
-        [ { dayName, sessionId, headerHTML, headerText, vsdId,
-            talks: [ { timeText, html, text, vprId } ] } ]
+        [ { dayName, headerHTML, headerText,
+            talks: [ { timeText, html, text } ] } ]
 
     Pure lxml — no browser, no network."""
     if not html_path.exists():
@@ -2400,8 +2386,6 @@ def collect_program_from_html(html_path: Path) -> list[dict]:
                      day_div.xpath('.//div[starts-with(@id,"SESSION:")]')
                      if _has_class(s, "text")]
         for s_div in sess_divs:
-            session_id = s_div.get("id").replace("SESSION:", "")
-
             header_html, header_text = "", ""
             for p in s_div.xpath('.//p[contains(concat(" ",'
                                  'normalize-space(@class)," "),'
@@ -2415,9 +2399,6 @@ def collect_program_from_html(html_path: Path) -> list[dict]:
                 header_html = inner_html(p)
                 header_text = inner_text(p).strip()
                 break
-
-            vsd = s_div.xpath('.//*[starts-with(@id,"VSD:")]')
-            vsd_id = vsd[0].get("id") if vsd else ""
 
             talks: list[dict] = []
             exp_tds = [t for t in s_div.xpath('.//td[contains(concat(" ",'
@@ -2435,21 +2416,13 @@ def collect_program_from_html(html_path: Path) -> list[dict]:
                     if not content_ps:
                         continue
                     content_p = content_ps[0]
-                    # VPR id: search the whole content CELL, not just the <p>,
-                    # because the parser hoists the "View Presentation" <table>
-                    # (which holds the VPR <div>) out of the <p>.
-                    vpr = cells[2].xpath('.//*[starts-with(@id,"VPR:")]')
-                    vpr_id = vpr[0].get("id") if vpr else ""
                     talks.append({
                         "timeText": time_text,
                         "html":     inner_html(content_p),
                         "text":     inner_text(content_p),
-                        "vprId":    vpr_id,
                     })
-            sessions.append({"sessionId": session_id,
-                             "headerHTML": header_html,
+            sessions.append({"headerHTML": header_html,
                              "headerText": header_text,
-                             "vsdId": vsd_id,
                              "talks": talks})
 
         n_ses = len(sessions)
@@ -2601,7 +2574,7 @@ def attach_short_course_instructors(program: list[dict],
 
 # =============================================================================
 # Program -> scraped rows, IN MEMORY (the intermediate CSV is skipped).
-# Identical column set + per-row construction to the old write_program_csv.
+# Per-row construction follows the old write_program_csv.
 # =============================================================================
 def program_to_scraped_rows(program: list[dict]) -> list[dict]:
     empty_talk_fields = {
@@ -2612,14 +2585,12 @@ def program_to_scraped_rows(program: list[dict]) -> list[dict]:
         "talk_speaker":    "",
         "talk_authors":    "",
         "talk_n_authors":  "",
-        "vpr_id":          "",
     }
 
     rows: list[dict] = []
     for s in program:
         day        = s["dayName"]
-        session_id = s["sessionId"]
-        hdr        = parse_session_header(s["headerText"])
+        hdr       = parse_session_header(s["headerText"])
         presiders  = parse_presiders(hdr["presiders_raw"])
 
         presider_names = "; ".join(p["name"] for p in presiders)
@@ -2634,7 +2605,6 @@ def program_to_scraped_rows(program: list[dict]) -> list[dict]:
 
         common = {
             "day":                            day,
-            "session_id":                     session_id,
             "session_code":                   hdr["code"],
             "session_title":                  hdr["title"],
             "session_time":                   hdr["time"],
@@ -2662,8 +2632,7 @@ def program_to_scraped_rows(program: list[dict]) -> list[dict]:
                          "talk_status":     "; ".join(status_tags),
                          "talk_speaker":    tk["speaker"],
                          "talk_authors":    "; ".join(tk["authors"]),
-                         "talk_n_authors":  str(len(tk["authors"])),
-                         "vpr_id":          t["vprId"]})
+                         "talk_n_authors":  str(len(tk["authors"]))})
 
     log(f"  [rows] built {len(rows)} scraped row(s) in memory "
         "(intermediate CSV skipped)")
@@ -2677,7 +2646,7 @@ def _collapse_session_tags(sessions):
     """Collapse each session's legacy ``type``/``topic`` into an ordered list of
     labelled ``tags`` ({"key", "value"} pairs), shown in the app as
     "Key: Value · Key: Value". Redundant topics are dropped: empty,
-    identical to the session id, or merely restating the format."""
+    identical to the session code, or merely restating the format."""
     for s in sessions:
         fmt = (s.pop("type", None) or "").strip()
         topic = (s.pop("topic", None) or "").strip()
@@ -2687,7 +2656,7 @@ def _collapse_session_tags(sessions):
         tl, fl = topic.casefold(), fmt.casefold()
         redundant = (
             not topic
-            or tl == str(s.get("id", "")).casefold()
+            or tl == str(s.get("code", "")).casefold()
             or (bool(fl) and (tl == fl or tl.startswith(fl)))
         )
         if not redundant:
@@ -2809,9 +2778,10 @@ def write_data_json(scraped_rows: list[dict]) -> None:
     with open(OUTPUT_JSON, "w", encoding="utf-8") as f:
         json.dump(data, f, ensure_ascii=False)
     size_kb = OUTPUT_JSON.stat().st_size / 1024
+    n_talks = sum(len(s["talks"]) for s in data.get("sessions", []))
     log(f"[json] Wrote {OUTPUT_JSON} ({size_kb:,.1f} KB) — "
         f"{len(data.get('sessions', []))} sessions, "
-        f"{len(data.get('talks', []))} talks (clean, final)")
+        f"{n_talks} talks (clean, final)")
 
 
 if __name__ == "__main__":

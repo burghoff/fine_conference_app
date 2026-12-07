@@ -467,7 +467,6 @@ def _headerish(line: str) -> bool:
 class Parser:
     def __init__(self) -> None:
         self.sessions: dict[str, dict] = {}     # key -> session dict
-        self.by_id: dict[str, dict] = {}        # session id -> session dict
         self.session_order: list[str] = []
         self.talks: dict[str, dict] = {}        # paper number -> talk dict
         self.aff_sources: set[str] = set()
@@ -537,6 +536,7 @@ class Parser:
             t["first_author"] = names_only[0]
             t["last_author"] = names_only[-1]
 
+        sess = t["_session"]
         for k in list(t):
             if k.startswith("_"):
                 del t[k]
@@ -544,10 +544,9 @@ class Parser:
         num = t["number"]
         if num not in self.talks:
             self.talks[num] = t
-            sess = self.by_id.get(t["session_id"])
-            if sess is not None and num not in sess["_talk_nums"]:
+            if num not in sess["_talk_nums"]:
                 sess["_talk_nums"].add(num)
-                sess["talk_ids"].append(t["id"])
+                sess["talks"].append(t)
         self.cur_talk = None
         self.title_buf = []
         self.author_buf = []
@@ -606,9 +605,7 @@ class Parser:
         key = f"{self.conf_num}|{disp_raw}|{start_ts}|{location.lower()}"
         self.cur_session_date = (month, day)
         if key not in self.sessions:
-            sid = f"S{len(self.session_order) + 1}"
             sess = {
-                "id": sid,
                 "title": disp_raw,        # display casing applied in run()
                 "color": "blue",          # finalized later by _type_session
                 "start_ts": start_ts,
@@ -619,15 +616,15 @@ class Parser:
                 # actually be shorter.
                 **({"short_location": _short_location(location)}
                    if location and _short_location(location) != location else {}),
-                "talk_ids": [],
+                "talks": [],
                 "tags": self._session_tags(is_poster),
                 "_talk_nums": set(),
+                "_merged_away": False,
                 "_is_poster": is_poster,
                 "_disp_raw": disp_raw,
                 "_raw_title": title.upper(),
             }
             self.sessions[key] = sess
-            self.by_id[sid] = sess
             self.session_order.append(key)
         self.cur_session_key = key
 
@@ -752,8 +749,7 @@ class Parser:
             sess = self.sessions[self.cur_session_key]
             month, day = self.cur_session_date
             self.cur_talk = {
-                "id": f"T-{num}",
-                "session_id": sess["id"],
+                "_session": sess,
                 "number": num,
                 "title": "",
                 "color": "sky",
@@ -843,7 +839,7 @@ class Parser:
     # -- type finalization ----------------------------------------------------
     def _type_session(self, sess: dict) -> None:
         t = sess["_raw_title"]
-        has_talks = bool(sess["talk_ids"])
+        has_talks = bool(sess["talks"])
         fmt = "Oral"
         if sess["_is_poster"]:
             sess["color"] = "teal"
@@ -860,18 +856,16 @@ class Parser:
         sess["tags"].insert(0, {"key": "Format", "value": fmt})
 
 
-def _union_session_talks(talks: dict, keep: dict, sess: dict) -> None:
-    """Move sess's talks into keep (de-duplicated by paper number) and redirect
-    those talks' session_id to keep. Shared by the cross-sub-conference reprint
-    merge and the co-located poster merge."""
-    for tid in sess["talk_ids"]:
-        num = tid[len("T-"):]
+def _union_session_talks(keep: dict, sess: dict) -> None:
+    """Move sess's talks into keep (de-duplicated by paper number) and mark sess
+    as merged away. Shared by the cross-sub-conference reprint merge and the
+    co-located poster merge."""
+    for t in sess["talks"]:
+        num = t["number"]
         if num not in keep["_talk_nums"]:
             keep["_talk_nums"].add(num)
-            keep["talk_ids"].append(tid)
-        t = talks.get(num)
-        if t is not None:
-            t["session_id"] = keep["id"]
+            keep["talks"].append(t)
+    sess["_merged_away"] = True
 
 
 def _combine_poster_tags(group: list[dict]) -> None:
@@ -921,17 +915,13 @@ def run(pdf_path: Path) -> dict:
     p._finalize_chair()
     p._flush_meta()
 
-    talks = list(p.talks.values())
-
     # Merge cross-sub-conference reprinted sessions. A special session (an evening
     # plenary, hot-topics, joint, or "focus" session) is printed in EACH
     # participating sub-conference's pages; because talks are de-duplicated globally
     # by paper number, each reprint holds a DIFFERENT subset of the talks (and
     # some reprints hold none). Collapse every group of sessions sharing the same
-    # (normalized title, start, room) into one, unioning their talks and
-    # redirecting those talks' session_id. POSTER sessions are handled by their
-    # own merge below.
-    merged_away: set[str] = set()
+    # (normalized title, start, room) into one, unioning their talks. POSTER
+    # sessions are handled by their own merge below.
     primary: dict[tuple, dict] = {}
     for key in p.session_order:
         sess = p.sessions[key]
@@ -942,8 +932,7 @@ def run(pdf_path: Path) -> dict:
         if keep is None:
             primary[sig] = sess
             continue
-        _union_session_talks(p.talks, keep, sess)
-        merged_away.add(sess["id"])
+        _union_session_talks(keep, sess)
 
     # Poster sessions get a parallel merge. Every sub-conference's poster session
     # is scheduled into the SAME room at the SAME time — physically one big
@@ -969,18 +958,15 @@ def run(pdf_path: Path) -> dict:
         group = poster_groups[sig]
         keep = group[0]
         for sess in group[1:]:
-            _union_session_talks(p.talks, keep, sess)
-            merged_away.add(sess["id"])
+            _union_session_talks(keep, sess)
         _combine_poster_tags(group)
 
     sessions = []
     for key in p.session_order:
         sess = p.sessions[key]
-        if sess["id"] in merged_away:
+        if sess["_merged_away"]:
             continue
-        sess["talk_ids"].sort(key=lambda tid: p.talks[tid.replace("T-", "", 1)]
-                              ["start_ts"] if tid.replace("T-", "", 1) in p.talks
-                              else "")
+        sess["talks"].sort(key=lambda t: t["start_ts"])
         raw = sess["_disp_raw"]
         sess["title"] = raw
         p._type_session(sess)
@@ -1001,19 +987,18 @@ def run(pdf_path: Path) -> dict:
     aff_sources = sorted(s for s in p.aff_sources if _meaningful(s))
     # Conference-code split: this conference assigns no human-facing session
     # codes, so leave each session `code` empty — the builder synthesizes a
-    # friendly display code (_resolve_display_codes_and_ids). Talks carry any
+    # friendly display code. Talks carry any
     # real per-talk code through from `number` (empty -> builder synthesizes
     # "<sessioncode>.<n>").
     for _s in sessions:
         _s["code"] = ""
-    for _t in talks:
-        _t["code"] = (_t.get("number") or "").strip()
+        for _t in _s["talks"]:
+            _t["code"] = (_t.get("number") or "").strip()
     out = {
         "conference_name": CONFERENCE_NAME,
         "session_types": _with_rgb(SESSION_TYPES),
         "talk_types": _with_rgb(TALK_TYPES),
         "sessions": sessions,
-        "talks": talks,
         "affiliation_sources": aff_sources,
     }
     if CURATOR and (CURATOR.get("name") or "").strip():
@@ -1035,11 +1020,13 @@ def main() -> None:
     _bootstrap_pdfplumber()
     data = run(INPUT_PDF)
 
-    OUTPUT_JSON.write_text(json.dumps(data, ensure_ascii=False, indent=2),
-                           encoding="utf-8")
-    ntalk_auth = sum(1 for t in data["talks"] if t.get("authors"))
+    OUTPUT_JSON.write_text(
+        json.dumps(data, ensure_ascii=False, indent=2),
+        encoding="utf-8")
+    talks = [t for s in data["sessions"] for t in s["talks"]]
+    ntalk_auth = sum(1 for t in talks if t.get("authors"))
     print(f"[ok] sessions: {len(data['sessions'])}")
-    print(f"[ok] talks   : {len(data['talks'])} "
+    print(f"[ok] talks   : {len(talks)} "
           f"({ntalk_auth} with parsed authors)")
     print(f"[ok] affiliation sources: {len(data['affiliation_sources'])}")
     print(f"[ok] wrote {OUTPUT_JSON}")

@@ -12,6 +12,10 @@ Then freeze its golden snapshot:
     pytest -k <slug> --update-golden
 This creates tests/fixtures/<slug>.affiliation_sources.json (here) and
 tests/golden/<slug>.expected.txt (on the first --update-golden run).
+
+A conference kept under conferences/private/ gets its fixture in
+tests/fixtures/private/ and its golden in tests/golden/private/, both of which
+are gitignored.
 """
 
 from __future__ import annotations
@@ -47,8 +51,11 @@ def main() -> None:
     trimmed = sorted({s.strip() for s in src if s and s.strip()})
 
     slug = args.slug or slug_from_filename(args.data_json)
-    FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
-    out = FIXTURES_DIR / f"{slug}.affiliation_sources.json"
+    # conferences/private/<slug>/conference_data_<slug>.json -> a private fixture
+    private = args.data_json.resolve().parent.parent.name == "private"
+    fixtures_dir = FIXTURES_DIR / "private" if private else FIXTURES_DIR
+    fixtures_dir.mkdir(parents=True, exist_ok=True)
+    out = fixtures_dir / f"{slug}.affiliation_sources.json"
     out.write_text(json.dumps(trimmed, ensure_ascii=False, indent=1) + "\n",
                    encoding="utf-8")
     print(f"wrote {out}  ({len(trimmed)} strings)")

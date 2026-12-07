@@ -15,11 +15,9 @@ __pycache__/
 !conferences/test2026/test2026_app.html
 !scripts/tests/fixtures/*.affiliation_sources.json
 
-halovs2026
-halovs2026.*
-visit20261103
-spiepw2027
-spiepw2027.*
+# Conferences kept out of the repository (conferences/private/<slug>/), and
+# their test fixtures and goldens (scripts/tests/{fixtures,golden}/private/)
+private/
 
 
 # Per-conference downloader venvs (machine-specific)

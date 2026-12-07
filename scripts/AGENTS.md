@@ -106,6 +106,12 @@ identifiers.
    `iqclsw2026`, `ecio2026`. The slug names the directory and is reused in
    every file name inside it.
 
+   A conference the user wants kept out of the repository goes in
+   `conferences/private/<slug>/` instead of `conferences/<slug>/`. That
+   directory is gitignored; everything else is the same, and `make_app.py`
+   finds the conference by its slug either way. Ask if it is not clear which
+   the user wants.
+
 2. **Ask the user where the program data lives.** Don't guess. Two paths:
 
    - **URL(s) the fetcher can download from.** Ask for the exact URL(s) of the
@@ -146,7 +152,7 @@ identifiers.
    fetcher script name, if any), and `manual:` (instructions for obtaining the
    file by hand) keys. `manual:` is what the user sees when a file is missing
    — make it specific (URL, page, click path). See any existing conference's
-   manifest, and `_parse_requirements()` in `scripts/make_app.py` for the
+   manifest, and `_parse_requirements()` in `make_app.py` for the
    canonical parser.
 
 4. **Write `process_program_<slug>.py`.** Read the files in `data/`, parse
@@ -158,6 +164,12 @@ identifiers.
    - Does no network access — the fetcher is the only place that touches the
      network.
    - Hardcodes no titles, abstracts, names, or other program content.
+   - Writes each talk inside its session's `talks` list, in program order.
+     There is no top-level `talks`.
+   - Emits a `code` on every session and talk — never omits the field. Use the
+     program's own code when it gives one, and `""` when it gives none (the
+     builder labels the item). Do not invent a code unless the curator asks
+     for one; if you think one would help, ask.
    - Assigns every session and talk a type from the standard taxonomy in
      [Standard session and talk types](#standard-session-and-talk-types) below.
      Do not invent new type names or colors — map the conference's real
@@ -166,7 +178,7 @@ identifiers.
 5. **Verify with `make_app.py`.** From the repo root:
 
    ```bash
-   python scripts/make_app.py <slug>
+   python make_app.py <slug>
    ```
 
    This runs the full pipeline (fetch -> verify -> process -> build) and
@@ -389,6 +401,30 @@ If automating login is too involved or fragile, fall back to the manual path:
 instruct the user in `data_requirements_<slug>.txt` to log in themselves and
 drop the downloaded files in `data/`.
 
+## Recommend archiving the program pages
+
+Conference websites do not last. Program pages are overwritten as the program
+changes, and many sites are taken down or reused for the next edition within a
+year or two. The copy in `data/` is local and untracked, so once the site
+changes, nobody else can rebuild the app and the user cannot re-fetch what they
+had.
+
+When a conference's sources are public web pages, **recommend to the user that
+they save each one to the Internet Archive's Wayback Machine**
+(`https://web.archive.org/save`), and say which URLs: every page and file the
+fetcher downloads. Suggest doing it again after a significant program update,
+and once more after the conference ends, when the program is final.
+
+- This is a recommendation to the user, not a step to run. Submitting a URL
+  publishes a public copy, so do it yourself only if the user asks.
+- It only works for pages anyone can open. Pages behind a login, or that the
+  site blocks from archiving, cannot be saved this way; say so rather than
+  trying to work around it.
+- An archived snapshot can later stand in for a page that has gone. To fetch
+  the original bytes of a snapshot (a PDF, say) rather than the archive's
+  wrapped page, add `id_` after the timestamp in the snapshot URL:
+  `https://web.archive.org/web/<timestamp>id_/<original URL>`.
+
 ## References
 
 Read these before writing code:
@@ -399,7 +435,7 @@ Read these before writing code:
 - **`docs/CONFERENCE_JSON.md`** — The exact `conference_data.json` schema:
   every field, every constraint, what is required and what is optional. The
   processor's output MUST match this.
-- **`scripts/make_app.py`** — The orchestration contract. The module docstring
+- **`make_app.py`** (repo root) — The orchestration contract. The module docstring
   lays out the directory layout, the file-naming conventions, the step-by-step
   flow, and the cache rules. Skim it before you write a fetcher or processor
   so you understand what `make_app.py` will expect to find.
@@ -419,7 +455,7 @@ Other examples, in rough order of complexity:
 
 ## Checklist before declaring "done"
 
-- [ ] `python scripts/make_app.py <slug>` runs end-to-end without errors.
+- [ ] `python make_app.py <slug>` runs end-to-end without errors.
 - [ ] `<slug>_app.html` opens in a browser and renders the program correctly,
       including session/talk lists, search, and detail pages.
 - [ ] No paper titles, abstracts, author names, or session-specific content
@@ -430,6 +466,9 @@ Other examples, in rough order of complexity:
       can obtain the files themselves.
 - [ ] If using Playwright with login, the storage state persists between runs
       so re-runs do not require re-login.
+- [ ] If the sources are public web pages, the user has been told which URLs to
+      save to the Wayback Machine (see "Recommend archiving the program
+      pages").
 - [ ] The slug-named JSON (`conference_data_<slug>.json`) and built app
       (`<slug>_app.html`) end up in `conferences/<slug>/`, not committed
       anywhere else.

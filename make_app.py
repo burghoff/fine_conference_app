@@ -23,10 +23,11 @@
 
 """make_app.py — build one conference's app.
 
-This script lives in `scripts/` (next to the shared build_conference_app.py /
-build_affiliation_map.py) and operates on a conference SUBDIRECTORY (or several)
-named on the command line. Conference subdirectories live in
-`<repo>/conferences/`, separate from the shared pipeline in `scripts/`:
+This script lives at the root of the repository and operates on a conference
+SUBDIRECTORY (or several) named on the command line. Conference subdirectories
+live in `conferences/`; the shared pipeline this script drives
+(build_conference_app.py, build_affiliation_map.py, item_ids.py) is in
+`scripts/`:
 
     python make_app.py cleo2026
     python make_app.py cleo2025
@@ -36,7 +37,8 @@ named on the command line. Conference subdirectories live in
 When more than one subdirectory is given, the full build runs once per
 subdirectory in the order listed. The special argument 'all' (case-insensitive,
 and used on its own) expands to every valid conference subdirectory found
-directly under `conferences/`, in sorted order — a subdirectory counts as a
+directly under `conferences/` or `conferences/private/`, in sorted order — a
+subdirectory counts as a
 conference when it contains both a fetch*.py downloader and a process*.py
 processor. A failure in one conference is reported but does not stop the
 others; the run ends with a summary and a non-zero exit code if any conference
@@ -53,7 +55,11 @@ Each conference subdirectory is expected to contain:
   - a data/ subdirectory where the downloader saves, and the processor reads,
     those input files.
 
-What a run does, for the chosen subdirectory <sub> (under `conferences/`):
+A conference kept out of version control goes in `conferences/private/<sub>/`
+(that directory is gitignored). It is laid out, named on the command line and
+built exactly like the others.
+
+What a run does, for the chosen subdirectory <sub>:
 
   1. Decide whether to download (see FORCE_DOWNLOAD below). If downloading, run
      <sub>/fetch_*  (its own run_in_subprocess() re-spawns a clean process for
@@ -63,7 +69,8 @@ What a run does, for the chosen subdirectory <sub> (under `conferences/`):
   3. Decide whether to process (see FORCE_PROCESS below). Processing is skipped
      when the contents of <sub>/data/ are unchanged since the last run (verified
      against a hash stored in <sub>/data/) and a <sub>/conference_data_<sub>.json
-     already exists; otherwise run <sub>/process_* to produce the conference's
+     already exists in the shape the builder reads (talks nested under their
+     sessions); otherwise run <sub>/process_* to produce the conference's
      JSON from the files in <sub>/data/ (pure local processing; no browser). The
      processor writes a plainly-named <sub>/conference_data.json, which this
      script then renames to the per-conference <sub>/conference_data_<sub>.json
@@ -75,7 +82,11 @@ What a run does, for the chosen subdirectory <sub> (under `conferences/`):
      relative to its OWN location, so the JSON must live beside it under that
      generic name).
   5. Run build_conference_app.py in scripts/ (it writes conference_app.html
-     there).
+     there). The builder keeps the ids it gives sessions and talks in
+     <sub>/ids_<sub>.json, so that the next build hands each item the same id
+     even if its title, time or place has changed (see item_ids.py). That file
+     holds program content and is not version-controlled; deleting it starts
+     the conference's ids afresh.
   6. Move that conference_app.html into <sub>/, renamed to <sub>_app.html
      (e.g. cleo2026_app.html), and clean up the staged JSON copy in scripts/.
      (The builder no longer drops an affiliation_map.txt — it holds the map in
@@ -84,10 +95,11 @@ What a run does, for the chosen subdirectory <sub> (under `conferences/`):
 Assumed layout:
 
     <repo-root>/
+    |-- make_app.py                           <- this script
     |-- scripts/
-    |   |-- make_app.py                       <- this script
     |   |-- build_affiliation_map.py
     |   |-- build_conference_app.py
+    |   |-- item_ids.py
     |   `-- tests/
     `-- conferences/
         |-- cleo2025/
@@ -95,13 +107,17 @@ Assumed layout:
         |   |-- process_program_cleo2025.py
         |   |-- data_requirements_cleo2025.txt
         |   |-- conference_data_cleo2025.json   <- stored, per-conference JSON
+        |   |-- ids_cleo2025.json               <- the app's ids, kept between builds
         |   `-- data/
-        `-- cleo2026/
-            |-- fetch_program_cleo2026.py
-            |-- process_program_cleo2026.py
-            |-- data_requirements_cleo2026.txt
-            |-- conference_data_cleo2026.json   <- stored, per-conference JSON
-            `-- data/
+        |-- cleo2026/
+        |   |-- fetch_program_cleo2026.py
+        |   |-- process_program_cleo2026.py
+        |   |-- data_requirements_cleo2026.txt
+        |   |-- conference_data_cleo2026.json   <- stored, per-conference JSON
+        |   |-- ids_cleo2026.json               <- the app's ids, kept between builds
+        |   `-- data/
+        `-- private/                            <- gitignored
+            `-- <sub>/                          <- same layout as the others
 
 FORCE_DOWNLOAD:
   - False (default): consult <sub>/data_requirements_<sub>.txt. If every required
@@ -151,23 +167,29 @@ import sys
 import importlib.util
 from pathlib import Path
 
-# ROOT is where this script lives (next to the shared builder) — the
-# `scripts/` directory at the repo root. The staged JSON, the freshly built
-# HTML, and the affiliation map are all dropped here transiently before being
-# moved into the conference's subdirectory.
-ROOT = Path(__file__).resolve().parent
+# This script sits at the root of the repository.
+REPO_DIR = Path(__file__).resolve().parent
 
-# CONFERENCES_DIR is the sibling directory that holds every conference
-# subdirectory, e.g. <repo>/conferences/cleo2026/. Discovery iterates it, and
-# command-line subdirectory names are resolved relative to it.
-CONFERENCES_DIR = ROOT.parent / "conferences"
+# SCRIPTS_DIR holds the shared builder. The staged JSON and the freshly built
+# HTML are dropped there transiently (the builder reads and writes beside
+# itself) before the HTML is moved into the conference's subdirectory.
+SCRIPTS_DIR = REPO_DIR / "scripts"
 
-BUILDER = ROOT / "build_conference_app.py"
+# CONFERENCES_DIR holds every conference subdirectory, e.g.
+# <repo>/conferences/cleo2026/. Discovery iterates it, and command-line
+# subdirectory names are resolved relative to it.
+CONFERENCES_DIR = REPO_DIR / "conferences"
+# Conferences kept out of version control live one level down, in
+# CONFERENCES_DIR/PRIVATE_DIRNAME/<sub>/ (that directory is gitignored). They
+# are laid out, named on the command line and built exactly like the others.
+PRIVATE_DIRNAME = "private"
+
+BUILDER = SCRIPTS_DIR / "build_conference_app.py"
 # The builder always reads a plainly-named conference_data.json from beside
-# itself in ROOT. Each conference, however, STORES its JSON in its own
+# itself in SCRIPTS_DIR. Each conference, however, STORES its JSON in its own
 # subdirectory under a name that carries the conference, e.g.
 # conference_data_cleo2025.json (see _conference_json_name()). Step 4 copies the
-# stored, named file into ROOT under DATA_JSON_NAME so the builder finds it.
+# stored, named file into SCRIPTS_DIR under DATA_JSON_NAME so the builder finds it.
 DATA_JSON_NAME = "conference_data.json"
 BUILT_HTML_NAME = "conference_app.html"
 # Environment variable the shared builder watches for "embed per-talk
@@ -177,9 +199,12 @@ BUILT_HTML_NAME = "conference_app.html"
 # builder's argv stays unchanged and existing imports keep working.
 PAPERS_MODE_ENV = "FCA_PAPERS_MODE"
 PAPERS_DATA_DIR_ENV = "FCA_PAPERS_DATA_DIR"
+# Environment variable naming the file the builder remembers this conference's
+# ids in, from one build to the next (see item_ids.py): <sub>/ids_<sub>.json.
+IDS_FILE_ENV = "FCA_IDS_FILE"
 PAPERS_HTML_SUFFIX = "_papers"
 # Historically build_affiliation_map.py dropped this map file next to itself in
-# ROOT and we moved it into the conference's data/ directory. The builder is now
+# SCRIPTS_DIR and we moved it into the conference's data/ directory. The builder is now
 # pure (it returns the map in memory and writes nothing), so it is no longer
 # produced. The name is retained ONLY so the data/ hash below keeps ignoring any
 # legacy copy that may still be sitting in an older conference's data/ directory.
@@ -204,11 +229,24 @@ def _conference_json_name(subdir_name: str) -> str:
     """Per-conference stored-JSON filename, e.g. 'conference_data_cleo2026.json'.
 
     This is the name each conference's data is kept under INSIDE its own
-    subdirectory. The builder still wants a plain DATA_JSON_NAME in ROOT, so
-    step 4 copies this named file into ROOT under that generic name."""
+    subdirectory. The builder still wants a plain DATA_JSON_NAME in SCRIPTS_DIR, so
+    step 4 copies this named file into SCRIPTS_DIR under that generic name."""
     stem, dot, ext = DATA_JSON_NAME.rpartition(".")
     # DATA_JSON_NAME is "conference_data.json" -> "conference_data_<sub>.json".
     return f"{stem}_{subdir_name}{dot}{ext}"
+
+
+def _predates_nested_talks(conference_json: Path) -> bool:
+    """True iff the stored JSON still has the earlier shape — one top-level
+    list of talks beside the sessions — which the builder no longer reads. An
+    unreadable file counts too: either way the processor has to run again."""
+    import json
+
+    try:
+        data = json.loads(conference_json.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return True
+    return not isinstance(data, dict) or "talks" in data
 
 
 def _die(msg: str, code: int = 1) -> "None":
@@ -304,19 +342,41 @@ def _is_valid_conference(subdir: Path) -> bool:
 
 def _discover_conferences() -> list[str]:
     """Return the names of all valid conference subdirectories under
-    CONFERENCES_DIR, sorted.
+    CONFERENCES_DIR and under its private directory, sorted.
 
     A subdirectory qualifies when _is_valid_conference() is true (it has both a
     fetch*.py and a process*.py). Hidden directories (names starting with '.')
     are skipped. This backs the 'all' command-line argument."""
-    if not CONFERENCES_DIR.is_dir():
-        return []
-    names = sorted(
-        p.name for p in CONFERENCES_DIR.iterdir()
-        if p.is_dir() and not p.name.startswith(".")
-        and _is_valid_conference(p)
-    )
-    return names
+    names = set()
+    for parent in (CONFERENCES_DIR, CONFERENCES_DIR / PRIVATE_DIRNAME):
+        if not parent.is_dir():
+            continue
+        names.update(
+            p.name for p in parent.iterdir()
+            if p.is_dir() and not p.name.startswith(".")
+            and _is_valid_conference(p)
+        )
+    return sorted(names)
+
+
+def _conference_dir(name: str) -> Path:
+    """The directory of the conference called `name`: CONFERENCES_DIR/<name>,
+    or CONFERENCES_DIR/private/<name> for one kept out of version control."""
+    found = [d for d in ((CONFERENCES_DIR / name).resolve(),
+                         (CONFERENCES_DIR / PRIVATE_DIRNAME / name).resolve())
+             if d.is_dir()]
+    if not found:
+        _die(f"conference subdirectory not found: {name!r} is neither in "
+             f"{CONFERENCES_DIR} nor in its {PRIVATE_DIRNAME}/ directory.")
+    if len(found) > 1:
+        _die(f"two conferences are called {name!r}: {found[0]} and {found[1]}. "
+             "Rename or remove one.")
+    # Keep the resolved subdir inside CONFERENCES_DIR (so 'cleo2026' works but
+    # '../x' or an absolute path can't wander off).
+    if CONFERENCES_DIR not in found[0].parents:
+        _die(f"{name!r} does not resolve to a subdirectory of "
+             f"{CONFERENCES_DIR}.")
+    return found[0]
 
 
 # -----------------------------------------------------------------------------
@@ -507,13 +567,14 @@ def _papers_present(conference_json: Path, data_dir: Path) -> bool:
         data = json.loads(conference_json.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return False
-    for t in data.get("talks") or []:
-        ref = t.get("paper")
-        if not isinstance(ref, dict):
-            continue
-        name = ref.get("file")
-        if name and (data_dir / name).is_file():
-            return True
+    for s in data.get("sessions") or []:
+        for t in s.get("talks") or []:
+            ref = t.get("paper")
+            if not isinstance(ref, dict):
+                continue
+            name = ref.get("file")
+            if name and (data_dir / name).is_file():
+                return True
     return False
 
 
@@ -565,7 +626,7 @@ def _run_builder(mod_name: str, env_overrides: dict | None = None) -> None:
     """Run the shared builder once. Imports it fresh under `mod_name` so
     a repeat call with different env vars re-executes the builder
     top-to-bottom and re-reads the staged JSON. The builder's main()
-    writes BUILT_HTML_NAME alongside itself in ROOT."""
+    writes BUILT_HTML_NAME alongside itself in SCRIPTS_DIR."""
     saved_argv = sys.argv
     saved_env: dict[str, str | None] = {}
     if env_overrides:
@@ -602,14 +663,7 @@ def _build_one(subdir_name: str, force_download: bool, force_process: bool) -> "
     global FORCE_PROCESS
     FORCE_PROCESS = force_process
 
-    subdir = (CONFERENCES_DIR / subdir_name).resolve()
-    if not subdir.is_dir():
-        _die(f"conference subdirectory not found: {subdir}")
-    # Keep the resolved subdir inside CONFERENCES_DIR (so 'cleo2026' works but
-    # '../x' or an absolute path can't wander off).
-    if CONFERENCES_DIR not in subdir.parents:
-        _die(f"{subdir_name!r} does not resolve to a subdirectory of "
-             f"{CONFERENCES_DIR}.")
+    subdir = _conference_dir(subdir_name)
 
     data_dir = subdir / DATA_DIRNAME
     req_name = _requirements_name(subdir.name)
@@ -622,15 +676,15 @@ def _build_one(subdir_name: str, force_download: bool, force_process: bool) -> "
     # The stored, per-conference JSON kept in the subdirectory, e.g.
     # cleo2025/conference_data_cleo2025.json. This is the durable artifact we
     # look for to decide whether processing can be skipped, and the file we
-    # stage into ROOT for the builder.
+    # stage into SCRIPTS_DIR for the builder.
     conference_json_name = _conference_json_name(subdir.name)
     conference_json = subdir / conference_json_name
     # The processor itself may still emit a plainly-named conference_data.json in
     # the subdirectory (it doesn't know about the per-conference name). After it
     # runs we normalize that output to `conference_json` above.
     processor_plain_json = subdir / DATA_JSON_NAME
-    root_json = ROOT / DATA_JSON_NAME
-    root_html = ROOT / BUILT_HTML_NAME
+    staged_json = SCRIPTS_DIR / DATA_JSON_NAME
+    built_html = SCRIPTS_DIR / BUILT_HTML_NAME
     final_html = subdir / final_html_name
 
     # Requirements manifest is what tells us which files must exist in data/.
@@ -725,6 +779,10 @@ def _build_one(subdir_name: str, force_download: bool, force_process: bool) -> "
         do_process = True
         print("[make] data/ has changed since the last run — processing.",
               flush=True)
+    elif _predates_nested_talks(conference_json):
+        do_process = True
+        print(f"[make] {conference_json_name} predates talks being nested "
+              "under their sessions — processing.", flush=True)
     else:
         do_process = False
         print(f"[make] data/ unchanged and {conference_json_name} present — "
@@ -754,18 +812,18 @@ def _build_one(subdir_name: str, force_download: bool, force_process: bool) -> "
     _write_stored_hash(data_dir, current_hash)
 
     # --------------------------------------------- 4. stage JSON + build
-    # The builder reads a plainly-named conference_data.json from ROOT, so copy
-    # the stored, per-conference conference_data_<sub>.json up to ROOT under that
-    # generic name (backing up any pre-existing root copy first).
-    print(f"[make] === Step 4/5: staging {conference_json_name} into root as "
+    # The builder reads a plainly-named conference_data.json from SCRIPTS_DIR, so copy
+    # the stored, per-conference conference_data_<sub>.json up to SCRIPTS_DIR under that
+    # generic name (backing up any copy already there first).
+    print(f"[make] === Step 4/5: staging {conference_json_name} into scripts/ as "
           f"{DATA_JSON_NAME} and building with {BUILDER.name} ===", flush=True)
     backup_json = None
-    if root_json.exists():
-        backup_json = ROOT / (DATA_JSON_NAME + ".make_bak")
-        print(f"[make] a {DATA_JSON_NAME} already exists in root; "
+    if staged_json.exists():
+        backup_json = SCRIPTS_DIR / (DATA_JSON_NAME + ".make_bak")
+        print(f"[make] a {DATA_JSON_NAME} already exists in scripts/; "
               f"backing it up to {backup_json.name}", flush=True)
-        shutil.move(str(root_json), str(backup_json))
-    shutil.copy2(str(conference_json), str(root_json))
+        shutil.move(str(staged_json), str(backup_json))
+    shutil.copy2(str(conference_json), str(staged_json))
 
     # The papers-embedded variant: <slug>_app_papers.html — `_papers`
     # appended before the extension. Built in addition to the normal
@@ -778,17 +836,18 @@ def _build_one(subdir_name: str, force_download: bool, force_process: bool) -> "
 
     try:
         # The builder reads conference_data.json at IMPORT time, so the JSON
-        # must already be staged in root before we import it — which it is now.
-        _run_builder("make_builder")
-        if not root_html.exists():
-            _die(f"builder finished but {root_html} was not produced.")
+        # must already be staged in scripts/ before we import it — which it is now.
+        ids_env = {IDS_FILE_ENV: str(subdir / f"ids_{subdir.name}.json")}
+        _run_builder("make_builder", env_overrides=ids_env)
+        if not built_html.exists():
+            _die(f"builder finished but {built_html} was not produced.")
 
         # --------------------------------- 5. move results into subdirectory
         print(f"[make] === Step 5/{n_steps}: moving result to "
               f"{final_html.name} in {subdir.name}/ ===", flush=True)
         if final_html.exists():
             final_html.unlink()
-        shutil.move(str(root_html), str(final_html))
+        shutil.move(str(built_html), str(final_html))
         # (The builder keeps the affiliation map in memory and writes no
         # affiliation_map.txt, so there is nothing else to move here.)
 
@@ -802,19 +861,20 @@ def _build_one(subdir_name: str, force_download: bool, force_process: bool) -> "
                 env_overrides={
                     PAPERS_MODE_ENV: "1",
                     PAPERS_DATA_DIR_ENV: str(data_dir),
+                    **ids_env,
                 })
-            if not root_html.exists():
-                _die(f"papers builder finished but {root_html} "
+            if not built_html.exists():
+                _die(f"papers builder finished but {built_html} "
                      "was not produced.")
             if final_html_papers.exists():
                 final_html_papers.unlink()
-            shutil.move(str(root_html), str(final_html_papers))
+            shutil.move(str(built_html), str(final_html_papers))
     finally:
         # Always clean up the staged JSON copy and restore any backup.
-        if root_json.exists():
-            root_json.unlink()
+        if staged_json.exists():
+            staged_json.unlink()
         if backup_json and backup_json.exists():
-            shutil.move(str(backup_json), str(root_json))
+            shutil.move(str(backup_json), str(staged_json))
 
     print(f"[make] DONE -> {final_html}", flush=True)
     if do_papers_build:
@@ -828,7 +888,7 @@ def main() -> "None":
 
     if not BUILDER.exists():
         _die(f"builder not found: {BUILDER} "
-             "(expected build_conference_app.py in the root directory)")
+             "(expected build_conference_app.py in scripts/)")
 
     if len(subdir_names) == 1:
         _build_one(subdir_names[0], force_download, force_process)

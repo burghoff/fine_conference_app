@@ -36,6 +36,10 @@ TESTS_DIR = Path(__file__).resolve().parent
 REPO_DIR = TESTS_DIR.parent
 GOLDEN_DIR = TESTS_DIR / "golden"
 FIXTURES_DIR = TESTS_DIR / "fixtures"
+# Fixtures and goldens of conferences kept out of version control sit in a
+# gitignored `private/` directory inside each of the two, and are found and
+# tested like the rest.
+PRIVATE_DIRNAME = "private"
 
 
 def pytest_addoption(parser):
@@ -90,18 +94,32 @@ def builder():
 def discover_fixtures() -> list[str]:
     """Every conference we have a fixture for == every conference we must not
     regress. Returns the conference 'slug' (filename stem) for each fixture."""
-    if not FIXTURES_DIR.exists():
-        return []
     return sorted(p.stem.replace(".affiliation_sources", "")
-                  for p in FIXTURES_DIR.glob("*.affiliation_sources.json"))
+                  for parent in (FIXTURES_DIR, FIXTURES_DIR / PRIVATE_DIRNAME)
+                  for p in parent.glob("*.affiliation_sources.json"))
+
+
+def fixture_path(slug: str) -> Path:
+    """Where a conference's fixture is: fixtures/, or fixtures/private/."""
+    name = f"{slug}.affiliation_sources.json"
+    private = FIXTURES_DIR / PRIVATE_DIRNAME / name
+    return private if private.exists() else FIXTURES_DIR / name
+
+
+def golden_path(slug: str) -> Path:
+    """Where a conference's golden snapshot belongs: beside the others, or in
+    golden/private/ when its fixture is a private one."""
+    parent = GOLDEN_DIR
+    if fixture_path(slug).parent.name == PRIVATE_DIRNAME:
+        parent = GOLDEN_DIR / PRIVATE_DIRNAME
+    return parent / f"{slug}.expected.txt"
 
 
 def load_affiliation_sources(slug: str) -> list:
     """Load the trimmed affiliation_sources list for one conference. build()
     accepts either the whole JSON or just this list, so the fixture only needs
     to carry this list — not the multi-MB full conference_data.json."""
-    path = FIXTURES_DIR / f"{slug}.affiliation_sources.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(fixture_path(slug).read_text(encoding="utf-8"))
 
 
 # The deterministic, diff-friendly text rendering used by the golden snapshots

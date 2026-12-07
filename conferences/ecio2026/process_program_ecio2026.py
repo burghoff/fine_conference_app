@@ -851,7 +851,7 @@ def _discover_tech_sessions(
                 continue
             track = f"{day_letter}{ord_idx}{letter}"
             out.append({
-                "id": track, "day": day_key,
+                "day": day_key,
                 "start": _slot_minutes_to_hhmm(start_min),
                 "end": _slot_minutes_to_hhmm(end_min),
                 "type": "Technical Session", "color": "blue",
@@ -1001,7 +1001,7 @@ def _discover_skeleton(
             if rooms_seen:
                 container_room = max(rooms_seen, key=lambda r: rooms_seen[r])
             sessions.append({
-                "id": "STUD", "day": day_key,
+                "kind": "student", "day": day_key,
                 "start": _slot_minutes_to_hhmm(container_start),
                 "end": _slot_minutes_to_hhmm(container_end),
                 "title": "Sunday Student Event", "type": "Student Event",
@@ -1012,7 +1012,7 @@ def _discover_skeleton(
 
         # ---- Weekday: merge tech and special sessions, then chronologically
         # sort. Within a tied start time, tech tracks sort by column letter
-        # (A, B, C), and special events sort by id for stability. Opening
+        # (A, B, C), and special events keep their page order. Opening
         # ceremony (08:00) lands before M1A (08:30) etc.
         day_letter = track_day_letters.get(day_key, "?")
         tech_sessions = _discover_tech_sessions(
@@ -1023,9 +1023,9 @@ def _discover_skeleton(
         day_sessions.sort(key=lambda s: (
             _hhmm_to_minutes(s["start"]),
             # Tech sessions before specials at the same start time, then
-            # by id for stable ordering.
+            # by track label (the sort is stable, so specials stay put).
             0 if s.get("track") else 1,
-            s["id"],
+            s.get("track", ""),
         ))
         sessions.extend(day_sessions)
 
@@ -1164,7 +1164,7 @@ def _discover_special_sessions(
 
     # Per-row poster-blitz/coffee-poster de-dupe (one row can carry several
     # columns of the same coffee-poster cell text bleeding across columns).
-    seen_pos_keys: set[str] = set()
+    seen_pos_keys: set[tuple] = set()
 
     for r in rows_in_band:
         # Skip break / registration rows up-front.
@@ -1191,7 +1191,7 @@ def _discover_special_sessions(
                 speaker = (fields.get("speaker") or "").strip()
                 room = (fields.get("room") or plenary_room).strip()
                 out.append({
-                    "id": f"PLEN{n_val}",
+                    "kind": kind,
                     "day": day_key,
                     "start": _slot_minutes_to_hhmm(sm),
                     "end": _slot_minutes_to_hhmm(em),
@@ -1213,7 +1213,7 @@ def _discover_special_sessions(
                 sm, em = window
                 n_val = int(fields.get("n") or 1)
                 out.append({
-                    "id": f"IND{n_val}",
+                    "kind": kind, "number": n_val,
                     "day": day_key,
                     "start": _slot_minutes_to_hhmm(sm),
                     "end": _slot_minutes_to_hhmm(em),
@@ -1232,7 +1232,7 @@ def _discover_special_sessions(
                 sm, em = window
                 n_val = int(fields.get("n") or 1)
                 out.append({
-                    "id": f"WS{n_val}",
+                    "kind": kind, "number": n_val,
                     "day": day_key,
                     "start": _slot_minutes_to_hhmm(sm),
                     "end": _slot_minutes_to_hhmm(em),
@@ -1246,20 +1246,14 @@ def _discover_special_sessions(
             elif kind == "poster_blitz":
                 n = fields.get("n") or "?"
                 sub = fields.get("sub") or "?"
-                # Convert sub-digit to a column letter (1→A, 2→B, 3→C) so
-                # the id reads as a track-style code (PB1A, PB1B, …) rather
-                # than a slug. The PDF prints both blitzes side-by-side on
-                # a single row: they run in PARALLEL in different rooms,
-                # so both share the same time span — the full extent of
-                # every slot label on the row.
-                try:
-                    sub_letter = chr(ord("A") + int(sub) - 1)
-                except (ValueError, TypeError):
-                    sub_letter = str(sub)
-                blitz_id = f"PB{n}{sub_letter}"
-                if blitz_id in seen_pos_keys:
+                # The PDF prints both blitzes side-by-side on a single row:
+                # they run in PARALLEL in different rooms, so both share
+                # the same time span — the full extent of every slot label
+                # on the row.
+                blitz_key = (kind, str(n), str(sub))
+                if blitz_key in seen_pos_keys:
                     continue
-                seen_pos_keys.add(blitz_id)
+                seen_pos_keys.add(blitz_key)
                 row_slots = _row_left_time_slots(words, r["top"])
                 if row_slots:
                     sm = min(lbl[0] for lbl in row_slots)
@@ -1268,7 +1262,7 @@ def _discover_special_sessions(
                     sm, em = s_min, e_min
                 title_text, _ = _split_title_room(text)
                 out.append({
-                    "id": blitz_id, "day": day_key,
+                    "kind": kind, "day": day_key,
                     "start": _slot_minutes_to_hhmm(sm),
                     "end": _slot_minutes_to_hhmm(em),
                     "title": title_text or text.strip(),
@@ -1277,17 +1271,17 @@ def _discover_special_sessions(
                 })
             elif kind == "poster_session":
                 n = fields.get("n") or "?"
-                pos_id_key = f"POS{n}"
-                if pos_id_key in seen_pos_keys:
+                pos_key = (kind, str(n))
+                if pos_key in seen_pos_keys:
                     continue
-                seen_pos_keys.add(pos_id_key)
+                seen_pos_keys.add(pos_key)
                 title_text, room = _split_title_room(text)
                 # The PDF prints "Coffee+Poster" (no space); the rendered
                 # session list reads better with the conventional spacing.
                 title_text = title_text.replace("Coffee+Poster",
                                                 "Coffee + Poster")
                 out.append({
-                    "id": pos_id_key, "day": day_key,
+                    "kind": kind, "day": day_key,
                     "start": _slot_minutes_to_hhmm(s_min),
                     "end": _slot_minutes_to_hhmm(e_min),
                     "title": title_text,
@@ -1299,7 +1293,7 @@ def _discover_special_sessions(
                 if room == "Plenary Auditorium" and plenary_room:
                     room = plenary_room
                 out.append({
-                    "id": "OPEN", "day": day_key,
+                    "kind": kind, "day": day_key,
                     "start": _slot_minutes_to_hhmm(s_min),
                     "end": _slot_minutes_to_hhmm(e_min),
                     "title": title_text, "type": "Ceremony",
@@ -1308,7 +1302,7 @@ def _discover_special_sessions(
             elif kind == "closing":
                 title_text, room = _split_title_room(text)
                 out.append({
-                    "id": "CLSE", "day": day_key,
+                    "kind": kind, "day": day_key,
                     "start": _slot_minutes_to_hhmm(s_min),
                     "end": _slot_minutes_to_hhmm(e_min),
                     "title": title_text, "type": "Ceremony",
@@ -1319,7 +1313,7 @@ def _discover_special_sessions(
                 # (e.g. 1850-2030); the slot already covers its duration.
                 title_text, room = _split_title_room(text)
                 out.append({
-                    "id": "WLCM", "day": day_key,
+                    "kind": kind, "day": day_key,
                     "start": _slot_minutes_to_hhmm(s_min),
                     "end": _slot_minutes_to_hhmm(e_min),
                     "title": title_text, "type": "Social Event",
@@ -1332,7 +1326,7 @@ def _discover_special_sessions(
                 else:
                     title_text, room = _split_title_room(text)
                 out.append({
-                    "id": "GALA", "day": day_key,
+                    "kind": kind, "day": day_key,
                     "start": _slot_minutes_to_hhmm(s_min),
                     "end": _slot_minutes_to_hhmm(e_min),
                     "title": title_text, "type": "Social Event",
@@ -1341,7 +1335,7 @@ def _discover_special_sessions(
             elif kind == "city_tour":
                 title_text, room = _split_title_room(text)
                 out.append({
-                    "id": "TOUR", "day": day_key,
+                    "kind": kind, "day": day_key,
                     "start": _slot_minutes_to_hhmm(s_min),
                     "end": _slot_minutes_to_hhmm(e_min),
                     "title": title_text, "type": "Social Event",
@@ -1353,15 +1347,17 @@ def _discover_special_sessions(
                 # leaves a 75-minute placeholder otherwise.
                 title_text, room = _split_title_room(text)
                 out.append({
-                    "id": "LABS", "day": day_key,
+                    "kind": kind, "day": day_key,
                     "start": _slot_minutes_to_hhmm(s_min),
                     "end": _slot_minutes_to_hhmm(s_min + 75),
                     "title": title_text, "type": "Other",
                     "color": "rose", "room": room,
                 })
 
-    # Chronological order for non-tech events inside the day.
-    out.sort(key=lambda s: (_hhmm_to_minutes(s["start"]), s["id"]))
+    # Chronological order for non-tech events inside the day. The sort is
+    # stable, so events sharing a start time keep their page order (row,
+    # then column).
+    out.sort(key=lambda s: _hhmm_to_minutes(s["start"]))
     return out
 
 
@@ -1628,10 +1624,6 @@ def _clean_speaker(raw: str) -> str:
     # Collapse internal multi-space runs.
     s = re.sub(r"\s+", " ", s)
     return s
-
-
-def _talk_id(session_id: str, n: int) -> str:
-    return f"{session_id}-T{n:02d}"
 
 
 def _build_minute_slots(start: str, end: str) -> list[tuple[str, str]]:
@@ -2320,8 +2312,8 @@ def _load_invited_index(path: Path) -> InvitedIndex:
 # in detail the detailed-schedule PDF doesn't render. Each parser is tolerant of small
 # CMS-hosted-page markup drift (extra spans, attribute reordering, &-entities)
 # and returns a small typed struct. _load_web_enrichment() ties them together
-# into a single `enrichment` dict that main() consults by session_id and
-# speaker name. Every individual file is optional: when missing we just log a
+# into a single `enrichment` dict that main() consults by session kind/number
+# and speaker name. Every individual file is optional: when missing we just log a
 # note and leave the corresponding enrichment empty.
 # =============================================================================
 
@@ -2765,20 +2757,17 @@ def _parse_lab_tours_html(html_text: str) -> list[dict]:
 
 # Web-enrichment loader -------------------------------------------------------
 
-# Mapping of (workshop position) → SKELETON session_id. The codes here must
-# match the ones _discover_special_sessions mints (track-style: WS<N>).
-_WORKSHOP_POS_TO_SID = {1: "WS1", 2: "WS2"}
+# Workshops and industry sessions are matched to their SKELETON session by the
+# number the program prints on both sides: the page's `position` and the
+# `number` _discover_special_sessions reads off the PDF header.
 
-# Mapping of (industry-session position) → SKELETON session_id (IND<N>).
-_INDUSTRY_POS_TO_SID = {1: "IND1", 2: "IND2", 3: "IND3"}
-
-# Mapping of social-event heading prefix → SKELETON session_id. We match on a
-# lowercased prefix because the heading lines also carry a date and time we
-# don't want to re-parse.
-_SOCIAL_HEADING_TO_SID = {
-    "welcome reception": "WLCM",
-    "zurich city tour":  "TOUR",
-    "gala dinner":       "GALA",
+# Mapping of social-event heading prefix → the `kind` the row classifier gives
+# the matching SKELETON session. We match on a lowercased prefix because the
+# heading lines also carry a date and time we don't want to re-parse.
+_SOCIAL_HEADING_TO_KIND = {
+    "welcome reception": "welcome",
+    "zurich city tour":  "city_tour",
+    "gala dinner":       "gala",
 }
 
 
@@ -2995,9 +2984,9 @@ def _load_agenda() -> dict:
 #
 # where the author blob lists authors as "Name, Affiliation[, address…]"
 # joined by " / ". We parse those into structured records and key them by
-# session code (for the oral tech tracks, whose JSON session id equals the
+# session code (for the oral tech tracks, whose PDF track label equals the
 # schedule's code) and by normalized session title (for the poster sessions,
-# whose JSON id and schedule code differ). Selectors describe FORMAT, not content.
+# which the PDF grid does not label). Selectors describe FORMAT, not content.
 # =============================================================================
 _EVENT_CODE_RE = re.compile(r"^([A-Za-z0-9]+)\.(\d+)$")
 
@@ -3246,9 +3235,7 @@ def _load_web_enrichment() -> dict:
             INPUT_WORKSHOPS_HTML.read_text(encoding="utf-8"))
         log(f"[info] workshops HTML     : {len(recs)} workshop(s) parsed.")
         for r in recs:
-            sid = _WORKSHOP_POS_TO_SID.get(r["position"])
-            if sid:
-                enrich["workshops"][sid] = r
+            enrich["workshops"][r["position"]] = r
     else:
         log(f"[warn] workshops HTML not found; workshop sessions will use "
             f"PDF-harvested titles + panellists only.")
@@ -3270,9 +3257,7 @@ def _load_web_enrichment() -> dict:
         log(f"[info] industry HTML      : {len(recs)} session(s), "
             f"{sum(len(r['talks']) for r in recs)} talk(s) parsed.")
         for r in recs:
-            sid = _INDUSTRY_POS_TO_SID.get(r["position"])
-            if sid:
-                enrich["industry"][sid] = r
+            enrich["industry"][r["position"]] = r
     else:
         log(f"[warn] industry-talks HTML not found; industry sessions will "
             f"use the noisier PDF-harvested talk cells.")
@@ -3283,9 +3268,9 @@ def _load_web_enrichment() -> dict:
         log(f"[info] social-events HTML : {len(recs)} event(s) parsed.")
         for r in recs:
             lower = r["heading"].lower()
-            for prefix, sid in _SOCIAL_HEADING_TO_SID.items():
+            for prefix, kind in _SOCIAL_HEADING_TO_KIND.items():
                 if lower.startswith(prefix):
-                    enrich["social"][sid] = r["description"]
+                    enrich["social"][kind] = r["description"]
                     break
     else:
         log(f"[warn] social-events HTML not found; social-event sessions "
@@ -3320,7 +3305,7 @@ def _collapse_session_tags(sessions):
     """Collapse each session's legacy ``type``/``topic`` into an ordered list of
     labelled ``tags`` ({"key", "value"} pairs), shown in the app as
     "Key: Value · Key: Value". Redundant topics are dropped: empty,
-    identical to the session id, or merely restating the format."""
+    identical to the session code, or merely restating the format."""
     for s in sessions:
         fmt = (s.pop("type", None) or "").strip()
         topic = (s.pop("topic", None) or "").strip()
@@ -3330,7 +3315,7 @@ def _collapse_session_tags(sessions):
         tl, fl = topic.casefold(), fmt.casefold()
         redundant = (
             not topic
-            or tl == str(s.get("id", "")).casefold()
+            or tl == str(s.get("code", "")).casefold()
             or (bool(fl) and (tl == fl or tl.startswith(fl)))
         )
         if not redundant:
@@ -3373,7 +3358,8 @@ def main() -> None:
 
     # Per-session presiders parsed from the conference-planner DOM. Keyed by
     # session code (M1B, T2A, …) — the same code the PDF skeleton emits as a
-    # session id — so attaching them below is a direct dict lookup. Optional.
+    # session's track label — so attaching them below is a direct dict lookup.
+    # Optional.
     planner_presiders = _load_planner_presiders(INPUT_PLANNER_HTML)
 
     import pdfplumber
@@ -3405,8 +3391,10 @@ def main() -> None:
     log(f"[info]   discovered {len(skeleton)} sessions from the PDF.")
 
     # ---- Build sessions + talks --------------------------------------------
+    # Each session owns its talks (`talks`, in program order).
     sessions_out: list[dict] = []
-    talks_out: list[dict] = []
+    # The sessions the grid labels, by that track label (M1B, T2A, …).
+    session_by_track: dict[str, dict] = {}
     affiliations_pool: set[str] = set()
     # Telemetry: how many talks had their affiliation filled from the cached
     # invited-speakers page (vs already-present from the PDF harvest).
@@ -3415,6 +3403,8 @@ def main() -> None:
 
     for sess in skeleton:
         day_key = sess["day"]
+        # The grid's own label for this session ("" when it prints none).
+        track = sess.get("track", "")
         day_iso = day_isos[day_key]
         start_iso = f"{day_iso}T{sess['start']}:00"
         end_iso = f"{day_iso}T{sess['end']}:00"
@@ -3447,32 +3437,35 @@ def main() -> None:
                 title = _topic_header_title(rows, y_range, sess["column"])
         if not title:
             title = sess.get("track", "") or "(untitled session)"
-            log(f"[warn] no title resolved for {sess['id']}; "
-                f"falling back to {title!r}")
+            log(f"[warn] no title resolved for the {day_key} {sess['start']} "
+                f"{sess['type']} session; falling back to {title!r}")
 
         topic_parts = []
         if sess.get("track"):
             topic_parts.append(sess["track"])
         topic = " · ".join(topic_parts) if topic_parts else ""
 
+        # `code` carries only a code the program itself prints: the grid's
+        # track label. Every other session keeps "" and the builder makes
+        # the label.
         s_obj: dict = {
-            "id": sess["id"],
+            "code": track if TRACK_LABEL_RE.match(track) else "",
             "title": title,
             "color": sess["color"],
             "type": sess["type"],
             "start_ts": start_iso,
             "end_ts": end_iso,
-            "talk_ids": [],
+            "talks": [],
         }
         if room:
             s_obj["location"] = room
         if topic:
             s_obj["topic"] = topic
-        # Attach the planner-sourced presider(s), if any, keyed by session id
+        # Attach the planner-sourced presider(s), if any, keyed by track label
         # (== the planner's session code). The builder shortens presider_aff
         # and backfills any missing affiliation from papers the presider
         # authored, so we emit the RAW affiliation string here.
-        pres = planner_presiders.get(sess["id"])
+        pres = planner_presiders.get(track) if track else None
         if pres and pres.get("presider"):
             s_obj["presider"] = pres["presider"]
             if pres.get("presider_aff"):
@@ -3489,6 +3482,8 @@ def main() -> None:
                     if _paff:
                         affiliations_pool.add(_paff)
         sessions_out.append(s_obj)
+        if track:
+            session_by_track[track] = s_obj
 
         # ---- Collect this session's talks
         # Each entry is a dict with these keys (any may be empty/None):
@@ -3526,7 +3521,8 @@ def main() -> None:
             # Non-grid harvest (industry talks + workshops). Walks the entire
             # band as a block, parsing "Title. Speaker, Affiliation" cells.
             if not day_band:
-                log(f"[warn] no day band for {day_key}; skipping {sess['id']}")
+                log(f"[warn] no day band for {day_key}; skipping the talks "
+                    f"of its {sess['start']} {sess['type']} session")
                 continue
             s_min = _hhmm_to_minutes(sess["start"])
             e_min = _hhmm_to_minutes(sess["end"])
@@ -3564,7 +3560,8 @@ def main() -> None:
         elif "column" in sess:
             # Tech-grid harvest (title left, right-aligned speaker chip).
             if not day_band:
-                log(f"[warn] no day band for {day_key}; skipping {sess['id']}")
+                log(f"[warn] no day band for {day_key}; skipping the talks "
+                    f"of its {sess['start']} {sess['type']} session")
                 continue
             s_min = _hhmm_to_minutes(sess["start"])
             e_min = _hhmm_to_minutes(sess["end"])
@@ -3592,8 +3589,10 @@ def main() -> None:
         # or *replaces* them entirely (e.g. swapping in the website's clean
         # industry-talk list for the noisy PDF cell harvest). The session
         # object itself can also gain a `description` (social events) or
-        # `chair` note in its topic (workshops) here.
-        sid = sess["id"]
+        # `chair` note in its topic (workshops) here. The dedicated pages
+        # are matched on the skeleton's `kind` (and, where the program
+        # numbers its sessions, the printed `number`).
+        sess_kind = sess.get("kind")
 
         # Plenary: augment the hand-listed lecture with the website's title,
         # affiliation, abstract, and bio.
@@ -3619,8 +3618,8 @@ def main() -> None:
         # Workshops: swap PDF-harvested panellists for the website's clean
         # (Name, Affiliation, Talk Title) triples; surface the website's
         # topic title; surface the workshop chair in the topic line.
-        if sid in enrich["workshops"]:
-            w = enrich["workshops"][sid]
+        if sess_kind == "workshop" and sess["number"] in enrich["workshops"]:
+            w = enrich["workshops"][sess["number"]]
             if w.get("title"):
                 s_obj["title"] = w["title"]
             if w.get("chair"):
@@ -3650,7 +3649,7 @@ def main() -> None:
         # (The detailed-schedule PDF crams all of Sunday into a few-pixel band
         # whose cells bleed across columns, so its sub-event rows are
         # unreliable; we don't depend on them when the page is present.)
-        if sid == "STUD" and enrich["student"]:
+        if sess_kind == "student" and enrich["student"]:
             student = enrich["student"]
             # Index any PDF-skeleton talks by sub-event kind so a section the
             # page omits still falls back to the skeleton entry.
@@ -3726,8 +3725,8 @@ def main() -> None:
         # parse, so when the industry-talks page is available we *replace*
         # the PDF harvest with its clean (Company, Talk Title, Speaker)
         # triples.
-        if sid in enrich["industry"]:
-            ind = enrich["industry"][sid]
+        if sess_kind == "industry" and sess["number"] in enrich["industry"]:
+            ind = enrich["industry"][sess["number"]]
             if ind.get("label"):
                 s_obj["title"] = f"Industry Talks · {ind['label']}"
             new_talks: list[dict] = []
@@ -3756,12 +3755,12 @@ def main() -> None:
         # builder renders as a "Details" section and indexes for search). No
         # talks are synthesized — social events have no presenters in any
         # meaningful sense; the description belongs on the session itself.
-        if sid in enrich["social"]:
-            s_obj["details"] = enrich["social"][sid]
+        if sess_kind in enrich["social"]:
+            s_obj["details"] = enrich["social"][sess_kind]
 
         # Lab tours: synthesize one talk per visit option, with the visit
         # name as title and the description as abstract.
-        if sid == "LABS" and enrich["lab_tours"]:
+        if sess_kind == "lab_tours" and enrich["lab_tours"]:
             talks_for_session = [{
                 "title": v["heading"],
                 "speaker": "", "aff": "",
@@ -3775,10 +3774,10 @@ def main() -> None:
         # author list (with affiliations) and the abstract for every talk —
         # neither of which the detailed-schedule PDF renders. Two uses, both
         # keyed off the session, so the dedicated-page enrichments above
-        # (plenary, industry, workshop, student, social, labs — none of whose
-        # ids equal a schedule session code or a "Poster Blitz" title) are left
+        # (plenary, industry, workshop, student, social, labs — none of which
+        # carries a track label or a "Poster Blitz" title) are left
         # untouched:
-        #   * Oral tech sessions (JSON session id == schedule session code, all
+        #   * Oral tech sessions (track label == schedule session code, all
         #     of type Technical): enrich each PDF-harvested talk with its full
         #     schedule author list + abstract + canonical title, matched by title
         #     within the session.
@@ -3786,7 +3785,7 @@ def main() -> None:
         #     these come through empty): populate them from the schedule poster
         #     list for the matching session title.
         event_schedule = enrich.get("event_schedule") or {}
-        osess = event_schedule.get("by_code", {}).get(sid)
+        osess = event_schedule.get("by_code", {}).get(track)
         if osess and talks_for_session:
             matches = _match_event_talks(
                 talks_for_session, osess["presentations"])
@@ -3801,13 +3800,15 @@ def main() -> None:
                 if op["authors"]:
                     tk["authors_full"] = op["authors"]
                 # Adopt the canonical schedule talk code (e.g. "M1A.1") as this
-                # talk's id/number, replacing the synthetic positional one.
+                # talk's code/number.
                 if op["code"]:
                     tk["code"] = op["code"]
         elif sess.get("type") == "Poster Blitz" and not talks_for_session:
             posters = event_schedule.get("by_title", {}).get(
                 _norm_title(s_obj["title"]))
             if posters:
+                # The schedule page prints a code for this session; adopt it.
+                s_obj["code"] = posters.get("code") or ""
                 for op in posters["presentations"]:
                     talks_for_session.append({
                         "title": op["title"],
@@ -3821,7 +3822,7 @@ def main() -> None:
                     })
 
         # ---- Emit talks for this session
-        for i, tk in enumerate(talks_for_session, 1):
+        for tk in talks_for_session:
             t_title = tk["title"]
             speaker = tk["speaker"]
             aff = tk["aff"]
@@ -3831,12 +3832,11 @@ def main() -> None:
             t_end_min = tk["end_min"]
             t_abstract = tk.get("abstract", "")
             extra_authors_in = tk.get("extra_authors", []) or []
-            # Prefer the canonical schedule talk code (e.g. "M1A.1") as the id —
-            # it's the number the program actually prints and the app surfaces it
-            # in the talk's title bar. Fall back to the synthetic positional id
-            # for talks with no schedule match (plenaries, ceremonies, socials, …).
+            # The canonical schedule talk code (e.g. "M1A.1") — the number the
+            # program actually prints, which the app surfaces in the talk's
+            # title bar. Talks with no schedule match (plenaries, ceremonies,
+            # socials, …) have none.
             talk_code = tk.get("code")
-            tid = talk_code or _talk_id(sess["id"], i)
             if color_override:
                 color = color_override
             else:
@@ -3880,7 +3880,7 @@ def main() -> None:
                         author_inputs.append((nm, af))
 
             if author_inputs:
-                inst_map: dict[str, int] = {}  # affiliation -> 1-based id
+                inst_map: dict[str, int] = {}  # affiliation -> 1-based number
                 for nm, af in author_inputs:
                     a: dict = {"name": nm}
                     if af:
@@ -3923,9 +3923,10 @@ def main() -> None:
             else:
                 placeholder = "(untitled)"
 
+            # `code` is the schedule's own talk code or "" — never one made
+            # up here.
             talk_obj: dict = {
-                "id": tid,
-                "session_id": sess["id"],
+                "code": talk_code or "",
                 "title": t_title or placeholder,
                 "color": color,
                 "start_ts": t_start_iso,
@@ -3977,8 +3978,7 @@ def main() -> None:
                 talk_obj["institutions"] = institutions
             if t_abstract:
                 talk_obj["abstract"] = t_abstract
-            talks_out.append(talk_obj)
-            s_obj["talk_ids"].append(tid)
+            s_obj["talks"].append(talk_obj)
 
 
     # ---- Agenda-of-Sessions overlay ----------------------------------------
@@ -4004,15 +4004,23 @@ def main() -> None:
                                        ev["location"])
 
         filled_loc = 0
+        # First by session code: the grid's track label is the agenda's code.
+        for label, s in session_by_track.items():
+            if s.get("location"):
+                continue
+            loc = rooms_by_code.get(label)
+            if loc:
+                s["location"] = loc
+                filled_loc += 1
+        # Then by generic event-kind within the same day.
         for s in sessions_out:
             if s.get("location"):
                 continue
-            loc = rooms_by_code.get(s["id"])
-            if not loc:
-                day_iso = s["start_ts"][:10]
-                k = _agenda_kind(s.get("title", ""))
-                if k:
-                    loc = loc_by_kind.get((day_iso, k[0]))
+            loc = None
+            day_iso = s["start_ts"][:10]
+            k = _agenda_kind(s.get("title", ""))
+            if k:
+                loc = loc_by_kind.get((day_iso, k[0]))
             if loc:
                 s["location"] = loc
                 filled_loc += 1
@@ -4031,14 +4039,13 @@ def main() -> None:
                 continue
             existing_keys.add(key)
             row = {
-                "id": f"{ev['kind'].upper()}-{ev['day_iso']}-"
-                      f"{ev['start'].replace(':', '')}",
+                "code": "",
                 "title": ev["name"],
                 "color": "rose",
                 "type": ev["type_label"] or "Event",
                 "start_ts": f"{ev['day_iso']}T{ev['start']}:00",
                 "end_ts": f"{ev['day_iso']}T{ev['end']}:00",
-                "talk_ids": [],
+                "talks": [],
             }
             if ev["location"]:
                 row["location"] = ev["location"]
@@ -4051,7 +4058,6 @@ def main() -> None:
     data = {
         "conference_name": CONFERENCE_NAME,
         "sessions": sessions_out,
-        "talks": talks_out,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,
     }
@@ -4070,10 +4076,12 @@ def main() -> None:
         data["affiliation_sources"] = sorted(affiliations_pool)
 
     _collapse_session_tags(data["sessions"])
-    OUTPUT_JSON.write_text(json.dumps(data, indent=2, ensure_ascii=False),
-                           encoding="utf-8")
+    OUTPUT_JSON.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False),
+        encoding="utf-8")
     log(f"[ok] wrote {OUTPUT_JSON.name}: "
-        f"{len(sessions_out)} sessions, {len(talks_out)} talks.")
+        f"{len(sessions_out)} sessions, "
+        f"{sum(len(s['talks']) for s in sessions_out)} talks.")
     if invited_filled_count:
         log(f"[ok]   filled affiliations on {invited_filled_count} talk(s) "
             f"from cached invited-speakers page:")

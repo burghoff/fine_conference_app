@@ -36,8 +36,9 @@ get a working app. The keys below are the contract.
 {
   "conference_name": "CLEO 2026",
   "curator": { ... },
-  "sessions": [ ... ],
-  "talks": [ ... ],
+  "sessions": [
+    { ..., "talks": [ ... ] }
+  ],
   "session_types": [ ... ],
   "talk_types": [ ... ],
   "affiliation_sources": [ ... ]
@@ -48,8 +49,7 @@ get a working app. The keys below are the contract.
 |-----|----------|---------|
 | `conference_name` | Recommended | Page `<title>`, the "My Notes" export header, and the Sessions/Talks page headings (rendered as `"<name> Sessions"` / `"<name> Talks"`). Falls back to `"Conference"` if missing or empty. |
 | `curator` | Optional | Curator credit shown at the bottom of the About section. Omit (or leave the name empty) to show only the app-author line. |
-| `sessions` | **Yes** | The list of sessions. |
-| `talks` | **Yes** | The list of talks. |
+| `sessions` | **Yes** | The list of sessions, in program order. Each session carries its own talks (see [`sessions[]`](#sessions)); there is no separate list of talks. |
 | `session_types` | Optional | Type registry and colors for the Sessions tab. Built-in defaults used if absent. |
 | `talk_types` | Optional | Type registry and colors for the Talks tab. Built-in defaults used if absent. |
 | `affiliation_sources` | Optional | One flat, de-duplicated list of raw affiliation strings the affiliation shortener learns from. |
@@ -78,12 +78,12 @@ supplies RGB for them.
 
 ## `sessions[]`
 
-A session is the structurally larger unit (it owns talks). Fields:
+A session is the structurally larger unit: it owns its talks, which are listed
+inside it. Fields:
 
 | Field | Required | Notes |
 |-------|----------|-------|
-| `id` | **Yes** | Unique **internal key** — talks reference it via `session_id`; sessions list their children via `talk_ids`. Treated as opaque: the builder reassigns clean surrogate ids (`S001`…) at build time, so this need only be unique, not human-facing. Do **not** put the conference code here — use `code`. |
-| `code` | Optional | The **human-facing conference code** shown to users (e.g. `"AM1C"`). Set it when the program assigns one; set it to `""` when it doesn't and you want the builder to **synthesize** a friendly code from the title (acronym, e.g. `"Quantum Information"` → `"QUIN"`). If the field is **absent** entirely, the builder falls back to displaying `id` and never synthesizes. |
+| `code` | **Yes** | The **human-facing conference code** shown to users (e.g. `"AM1C"`). **Always emit the field.** Use the program's own code when it gives one; otherwise emit `""` and the builder **synthesizes** a label from the title (acronym, e.g. `"Quantum Information"` → `"QUIN"`). Do not make one up in the processor unless the curator asks for it. See [Codes](#codes). |
 | `title` | **Yes** | Display title. A single trailing period is stripped automatically (an ellipsis `...` is kept). |
 | `color` | **Yes** | Type/color token (see above). Drives accent and Types-panel filtering. |
 | `tags` | Optional | Ordered list of labelled facts about the session — `{ "key", "value" }` pairs (see **Tags** below). Rendered in the detail header (as `Key: Value · …`) and searchable. |
@@ -94,7 +94,7 @@ A session is the structurally larger unit (it owns talks). Fields:
 | `presider` | Optional | Presider name(s). Multiple separated by `;` or ` and `. |
 | `presider_aff` | Optional | **RAW** presider affiliation string(s), `;`-separated and positionally aligned to `presider` names. The builder shortens these and may backfill missing ones from papers the presider authored. |
 | `details` | Optional | Free-text **session description** or other helpful information about the session — e.g. a workshop/short-course abstract, an award's purpose, a social event's blurb, or logistics ("posters are A0 portrait; pins provided"). The app renders it as a dedicated **"Details"** section below the session (the way a talk's abstract is shown) and includes it in search. Prefer putting substantive prose here rather than cramming it into `tags`. Many sessions legitimately have none; supply it whenever the program offers a description worth surfacing. |
-| `talk_ids` | Recommended | Ordered list of child talk `id`s. Drives the talk list inside a session detail. |
+| `talks` | **Yes** | The session's talks, in program order — a list of talk objects (see [`talks[]`](#talks)), `[]` for a session with none. This is the order of the talk list inside a session detail. A talk the program lists in two sessions is written under each. |
 
 The builder **adds** `presider_aff_short` and `presider_affs_short` (you do not
 supply these). Sessions have no `withdrawn` flag.
@@ -130,7 +130,7 @@ with nothing extra to show.
 
 ```json
 {
-  "id": "S-12",
+  "code": "SM1A",
   "title": "Quantum Cascade Lasers and Frequency Combs I",
   "color": "violet",
   "tags": [
@@ -142,7 +142,10 @@ with nothing extra to show.
   "location": "Room 201",
   "presider": "Alex Rivera",
   "presider_aff": "Institute for Quantum Electronics, Example University, Springfield, Country",
-  "talk_ids": ["T-101", "T-102", "T-103"]
+  "talks": [
+    { "code": "SM1A.1", "title": "Example talk title", ... },
+    { "code": "SM1A.2", "title": "Another example talk title", ... }
+  ]
 }
 ```
 
@@ -150,14 +153,13 @@ with nothing extra to show.
 
 ## `talks[]`
 
-A talk belongs to a session (the presence of `session_id` is literally how the
-app distinguishes a talk from a session). Fields:
+A talk belongs to the session whose `talks` list it sits in; that placement is
+the only link between the two. Every talk needs a session — a lone plenary or
+keynote goes in a session of its own. Fields:
 
 | Field | Required | Notes |
 |-------|----------|-------|
-| `id` | **Yes** | Unique **internal key** (opaque; the builder reassigns surrogate ids `T001`… at build time). Put the conference paper code in `code`, not here. |
-| `code` | Optional | The **human-facing paper code** shown to users (e.g. `"AM1C.3"`, `"13292-1"`). Set it when the program assigns one; `""` to have the builder synthesize `"<session code>.<position>"`; **absent** to fall back to displaying `id`. |
-| `session_id` | **Yes** | The parent session's `id`. Its presence marks this item as a talk. |
+| `code` | **Yes** | The **human-facing paper code** shown to users (e.g. `"AM1C.3"`, `"13292-1"`). Same rule as a session's `code`: always emit it — the program's own code, or `""` to have the builder synthesize `"<session code>.<position>"`; a processor-made code only when the curator asks for it. |
 | `title` | **Yes** | Display title; trailing period stripped (ellipsis kept). |
 | `color` | **Yes** | Type/color token. |
 | `start_ts` / `end_ts` | Recommended | ISO times (same role as sessions; `end_ts` also drives "past"). |
@@ -222,8 +224,7 @@ Numbered institution list:
 
 ```json
 {
-  "id": "T-101",
-  "session_id": "S-12",
+  "code": "SM1A.1",
   "title": "Example talk title",
   "color": "indigo",
   "number": "SM1A.1",
@@ -404,12 +405,34 @@ not** put them in your JSON or they will be overwritten:
 - Sessions: `presider_aff_short`, `presider_affs_short` (plus backfilled
   `presider_aff` where it was missing and could be inferred).
 
+## Codes
+
+`code` is the label a user sees on a session or talk. Every session and every
+talk **must carry the field**. What goes in it:
+
+- **The program's own code**, copied as the program writes it, whenever the
+  program gives the item one.
+- **`""`** when it gives none. This is the default, not a gap to fill: the
+  builder then makes the label — a title acronym for a session,
+  `<session code>.<position>` for a talk.
+- **A code the processor assigns — only when the curator asks for it.** A
+  curator may decide that labels of their own read better than the builder's
+  (for example numbering otherwise identical plenaries, or naming a poster by
+  its session and board number). That is the curator's call; do not invent
+  codes on your own initiative, and if you think one would help, ask. When
+  asked, keep them short, unique within the conference, and in the style of
+  the program's real codes.
+
+Do not leave the field out; emit `""` instead.
+
 ## Quick checklist
 
 - [ ] `conference_data.json` sits next to `build_conference_app.py`.
-- [ ] Every session has a unique `id`; every talk has a unique `id` and a
-      `session_id` pointing at a real session.
-- [ ] `talk_ids` on each session lists its children in order.
+- [ ] Every talk is listed in the `talks` of the session it belongs to, in
+      order; every session has a `talks` list, `[]` if it has none.
+- [ ] There is no top-level `talks` list.
+- [ ] Every session and talk has a `code` field, never omitted: the program's
+      code, or `""`. A processor-made code only where the curator asked for it.
 - [ ] Timestamps are ISO 8601 with a valid `YYYY-MM-DD` prefix.
 - [ ] Every item has a `color` token, and your type registries label the tokens
       you actually use.

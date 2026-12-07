@@ -41,7 +41,8 @@ Input  (data/detailed_program.txt, written by fetch_program_iqclsw2026.py):
 
 Output (conference_data.json, beside this script):
     The schema documented in build_conference_app.py:
-      conference_name, sessions[], talks[], session_types[], talk_types[],
+      conference_name, sessions[] (each with its own talks[]),
+      session_types[], talk_types[],
       affiliation_sources[] (one flat, de-duplicated list of raw affiliation
       strings).
 
@@ -1342,27 +1343,40 @@ def _parse_book_program(pdf_path, year: int = YEAR) -> list[dict]:
 
 
 def _restructure_sessions_from_book(
-    book_days: list[dict], old_sessions: list[dict], talks: list[dict],
-) -> tuple[list[dict], list[dict]]:
+    book_days: list[dict], old_sessions: list[dict],
+) -> list[dict]:
     """Replace the website-derived session list with one built from the book
     program. Existing talks are PRESERVED (their author/affiliation/abstract
-    data is the richest source); each talk's session_id and start/end_ts
-    are reassigned to the book session it falls under, matched by title.
+    data is the richest source); each talk is moved under the book session
+    it falls under, matched by title, and takes that session's start/end_ts.
 
-    Returns (new_sessions, talks) — talks is the same list (mutated) so
-    callers can keep their existing reference."""
+    Returns the new session list. A talk no book session claims stays behind
+    in `old_sessions` (whose talk lists are mutated) and so drops out."""
     # Build talk lookup keyed by normalized title. We DON'T collapse on
     # (date, title) — multiple Coffee Break talks share that key, and a
     # dict would only keep the last one; instead the lookup returns the
     # full candidate list and the matcher picks by date + start-time
     # proximity below.
+    talks = [t for s in old_sessions for t in s["talks"]]
     talks_by_title: dict[str, list[dict]] = {}
     for t in talks:
         nt = _norm_title_for_match(t["title"])
         talks_by_title.setdefault(nt, []).append(t)
-    used_talk_ids: set[str] = set()
     matched_count = 0
     unmatched: list[tuple[str, str]] = []
+    sessions: list[dict] = []
+
+    def _unclaimed(talk: dict) -> bool:
+        """True while `talk` still sits where the website put it — no book
+        session has taken it yet."""
+        return any(talk is t for s in old_sessions for t in s["talks"])
+
+    def _move_talk(talk: dict, into: list[dict]) -> None:
+        """Put `talk` under the book session being built. A talk sits under
+        one session only: the latest session to claim it wins."""
+        for held in [s["talks"] for s in old_sessions + sessions] + [into]:
+            held[:] = [t for t in held if t is not talk]
+        into.append(talk)
 
     def _match_talk(date: str, title: str,
                     start_hint: str = "") -> dict | None:
@@ -1400,33 +1414,24 @@ def _restructure_sessions_from_book(
         hint_min = _hint_minutes(start_hint) if start_hint else -1
         same_date = [c for c in cands
                      if c.get("start_ts", "")[:10] == date
-                     and c["id"] not in used_talk_ids]
+                     and _unclaimed(c)]
         if same_date:
             if hint_min >= 0:
                 same_date.sort(
                     key=lambda c: abs(_ts_minutes(c.get("start_ts", ""))
                                       - hint_min))
             chosen = same_date[0]
-            used_talk_ids.add(chosen["id"])
             matched_count += 1
             return chosen
         # Fall back to any unused candidate.
         for c in cands:
-            if c["id"] not in used_talk_ids:
-                used_talk_ids.add(c["id"])
+            if _unclaimed(c):
                 matched_count += 1
                 return c
         return cands[0]
 
     import datetime as _dt
-    sessions: list[dict] = []
-    sess_seq = 0
     weekday_name = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
-
-    def _next_id() -> str:
-        nonlocal sess_seq
-        sess_seq += 1
-        return f"S{sess_seq:03d}"
 
     for day in book_days:
         date_iso = day["date"]
@@ -1438,9 +1443,9 @@ def _restructure_sessions_from_book(
         for item in day["items"]:
             kind = item["kind"]
             if kind == "session":
-                tids: list[str] = []
-                # Map each book talk to an existing talk record; update its
-                # session_id and ts.
+                session_talks: list[dict] = []
+                # Map each book talk to an existing talk record; move it
+                # under this session and update its ts.
                 for (start, end, title, speaker, aff) in item["talks"]:
                     sess_start_iso = f"{date_iso}T{start}:00"
                     sess_end_iso = f"{date_iso}T{end}:00"
@@ -1451,16 +1456,12 @@ def _restructure_sessions_from_book(
                         continue
                     talk["start_ts"] = sess_start_iso
                     talk["end_ts"] = sess_end_iso
-                    tids.append(talk["id"])
-                if not tids:
+                    _move_talk(talk, session_talks)
+                if not session_talks:
                     continue
                 # Session start/end = first/last talk's ts.
-                first_talk = next(t for t in talks if t["id"] == tids[0])
-                last_talk = next(t for t in talks if t["id"] == tids[-1])
-                sess_id = _next_id()
-                for tid in tids:
-                    talk = next(t for t in talks if t["id"] == tid)
-                    talk["session_id"] = sess_id
+                first_talk = session_talks[0]
+                last_talk = session_talks[-1]
                 # The session COLOR is a SESSION-type token picked by PHASE,
                 # NOT the dominant talk color: talk-type tokens (indigo
                 # "Invited", sky "Contributed") must not leak up to the session
@@ -1471,7 +1472,6 @@ def _restructure_sessions_from_book(
                 is_school = "School" in item["name"]
                 color = "fuchsia" if is_school else "blue"
                 sessions.append({
-                    "id": sess_id,
                     "title": item["name"],
                     "type": "School" if is_school else "Workshop",
                     "topic": "",
@@ -1483,17 +1483,15 @@ def _restructure_sessions_from_book(
                     "start_ts": first_talk["start_ts"],
                     "end_ts": last_talk["end_ts"],
                     "color": color,
-                    "talk_ids": tids,
+                    "talks": session_talks,
                 })
             elif kind == "event":
                 # Standalone Event-type session — always EMPTY (no talks).
                 # Lunch / Dinner / Reception / Opening / Closing / Poster
                 # Prize / etc. are time slots without technical content.
-                sess_id = _next_id()
                 start_iso = f"{date_iso}T{item['start']}:00"
                 end_iso = f"{date_iso}T{item['end']}:00"
                 sessions.append({
-                    "id": sess_id,
                     "title": item["name"],
                     "type": "General",
                     "topic": "",
@@ -1507,16 +1505,14 @@ def _restructure_sessions_from_book(
                     "start_ts": start_iso,
                     "end_ts": end_iso,
                     "color": "rose",
-                    "talk_ids": [],
+                    "talks": [],
                 })
             elif kind == "break":
                 # A coffee break that wasn't inside any session (rare in the
                 # IQCLSW grid) — emit as a standalone Event with the time.
-                sess_id = _next_id()
                 start_iso = f"{date_iso}T{item['start']}:00"
                 end_iso = f"{date_iso}T{item['end']}:00"
                 sessions.append({
-                    "id": sess_id,
                     "title": item["name"],
                     "type": "General",
                     "topic": "",
@@ -1528,11 +1524,11 @@ def _restructure_sessions_from_book(
                     "start_ts": start_iso,
                     "end_ts": end_iso,
                     "color": "rose",
-                    "talk_ids": [],
+                    "talks": [],
                 })
             elif kind == "posters":
-                # The original poster sessions (POSTERS1 / POSTERS2) already
-                # carry the catalog of P0xx talks. We update their times to
+                # The original poster sessions already carry the catalog of
+                # poster talks. We update their times to
                 # match the book and keep them in the new session list.
                 poster_sess = None
                 for s in old_sessions:
@@ -1548,12 +1544,9 @@ def _restructure_sessions_from_book(
                     poster_sess["end_ts"] = end_iso
                     poster_sess["date"] = date_label
                     # Sync poster talks' ts to the new session window too.
-                    for tid in poster_sess.get("talk_ids", []):
-                        for t in talks:
-                            if t["id"] == tid:
-                                t["start_ts"] = start_iso
-                                t["end_ts"] = end_iso
-                                break
+                    for t in poster_sess["talks"]:
+                        t["start_ts"] = start_iso
+                        t["end_ts"] = end_iso
                     sessions.append(poster_sess)
 
     if unmatched:
@@ -1561,18 +1554,25 @@ def _restructure_sessions_from_book(
               "could not be matched to a website talk:", flush=True)
         for ts, ti in unmatched[:10]:
             print(f"          - {ts}  {ti[:60]}", flush=True)
-    # Drop website talks that no book session claimed. These are typically
+    # Drop website talks that no book session claimed (they are still sitting
+    # in the old website sessions, which are discarded). These are typically
     # the program's "Opening remarks" / "Closing remarks" entries, which
     # the book treats as empty Event sessions with no talk inside, and any
     # other content the website surfaced that the book program excludes.
-    kept_talks = [t for t in talks if t["id"] in used_talk_ids
-                  or t.get("session_id", "").startswith("POSTERS")]
-    n_dropped = len(talks) - len(kept_talks)
+    n_dropped = sum(len(s["talks"]) for s in old_sessions
+                    if s.get("type") != "Posters")
     if n_dropped:
         print(f"[process] book program     : dropped {n_dropped} website "
               "talk(s) the book program doesn't surface as talks.",
               flush=True)
-    return sessions, kept_talks
+    # The poster catalog is never dropped: a poster session the book grid
+    # gave no slot to would take its posters with it, so refuse instead.
+    n_stranded = sum(len(s["talks"]) for s in old_sessions
+                     if s.get("type") == "Posters"
+                     and not any(s is kept for kept in sessions))
+    if n_stranded:
+        raise SystemExit(f"[fatal] {n_stranded} talk(s) belong to no session.")
+    return sessions
 
 
 # -----------------------------------------------------------------------------
@@ -2351,8 +2351,6 @@ def build_conference_data() -> dict:
     abstracts = _load_abstracts()
 
     sessions: list[dict] = []
-    talks: list[dict] = []
-    _talk_by_id: dict[str, dict] = {}   # tid -> talk dict, for late session_id fill
 
     # Affiliation source pools the builder/affiliation-map learn from.
     aff_full_lines: set[str] = set()
@@ -2433,8 +2431,6 @@ def build_conference_data() -> dict:
             half = "PM"
         return _slot_names(month, dom, half)
 
-    talk_seq = 0
-    sess_seq = 0
     school_no = 0       # continuous count of School technical sessions
     workshop_no = 0     # continuous count of Workshop technical sessions
     for (month, dom) in day_order:
@@ -2448,22 +2444,18 @@ def build_conference_data() -> dict:
         # poster-slot) is hit. Technical sessions are named by phase and
         # numbered continuously ("School 1" … "Workshop 1" …). Each divider
         # becomes its OWN session titled by what it is ("Lunch", …) with no talks.
-        cur_talk_ids: list[str] = []
+        cur_talks: list[dict] = []
         cur_colors: list[str] = []
         cur_start_ts: str | None = None
         cur_end_ts: str | None = None
 
         def _flush_tech() -> None:
             """Emit the accumulated technical-talk run as one named session."""
-            nonlocal cur_talk_ids, cur_colors, cur_start_ts, cur_end_ts
-            nonlocal sess_seq, school_no, workshop_no
-            if not cur_talk_ids:
+            nonlocal cur_talks, cur_colors, cur_start_ts, cur_end_ts
+            nonlocal school_no, workshop_no
+            if not cur_talks:
                 cur_start_ts = cur_end_ts = None
                 return
-            sess_seq += 1
-            sid = f"S{sess_seq:03d}"
-            for tid in cur_talk_ids:
-                _talk_by_id[tid]["session_id"] = sid
             phase = _phase_of(cur_start_ts)
             if phase == "school":
                 school_no += 1
@@ -2505,7 +2497,6 @@ def build_conference_data() -> dict:
                 title = phase_label
                 topic = ""
             sessions.append({
-                "id": sid,
                 "title": title,
                 "type": phase_word,
                 "topic": topic,
@@ -2517,19 +2508,16 @@ def build_conference_data() -> dict:
                 "start_ts": cur_start_ts,
                 "end_ts": cur_end_ts,
                 "color": color,
-                "talk_ids": list(cur_talk_ids),
+                "talks": cur_talks,
             })
-            cur_talk_ids = []
+            cur_talks = []
             cur_colors = []
             cur_start_ts = cur_end_ts = None
 
         def _emit_divider(label: str, start_ts: str, end_ts: str) -> None:
             """Emit a meal/break/admin block as its own (talk-less) session,
             titled by the block label only (not numbered)."""
-            nonlocal sess_seq
-            sess_seq += 1
             sessions.append({
-                "id": f"S{sess_seq:03d}",
                 "title": label,
                 "type": "General",
                 "topic": "",
@@ -2541,7 +2529,7 @@ def build_conference_data() -> dict:
                 "start_ts": start_ts,
                 "end_ts": end_ts,
                 "color": "rose",
-                "talk_ids": [],
+                "talks": [],
             })
 
         for b in blocks:
@@ -2573,14 +2561,11 @@ def build_conference_data() -> dict:
             # Break the run when the School↔Workshop phase changes between
             # consecutive talks, so the mid-morning Wednesday transition (at
             # 11:30) starts a fresh session even though no meal divides them.
-            if cur_talk_ids and _phase_of(start_ts) != _phase_of(cur_start_ts):
+            if cur_talks and _phase_of(start_ts) != _phase_of(cur_start_ts):
                 _flush_tech()
 
-            talk_seq += 1
             color, _label = _classify_talk(
                 parsed["title"], b["start"], b["end"], _phase_of(start_ts))
-            tid = f"T{talk_seq:03d}"
-            cur_talk_ids.append(tid)
             cur_colors.append(color)
             if cur_start_ts is None or start_ts < cur_start_ts:
                 cur_start_ts = start_ts
@@ -2588,8 +2573,6 @@ def build_conference_data() -> dict:
                 cur_end_ts = end_ts
             _record_affs(parsed["institutions"])
             t = {
-                "id": tid,
-                "session_id": "",   # filled in by _flush_tech
                 "title": parsed["title"],
                 "number": "",
                 "start_ts": start_ts,
@@ -2613,8 +2596,7 @@ def build_conference_data() -> dict:
                 "color": color,
                 "location": "",
             }
-            talks.append(t)
-            _talk_by_id[tid] = t
+            cur_talks.append(t)
 
         _flush_tech()   # end-of-day: flush any trailing technical run
 
@@ -2705,18 +2687,11 @@ def build_conference_data() -> dict:
             if not group:
                 continue
             base_start, base_end = slots[gi] if gi < n_slots else slots[-1]
-            sess_id = f"POSTERS{gi + 1}"
-            tids: list[str] = []
+            poster_talks: list[dict] = []   # this session's posters, in board order
             for _idx, parsed in group:
                 board_no += 1
-                # The id encodes board order so it sorts correctly within its
-                # session (the builder orders same-time talks by id).
-                tid = f"P{board_no:03d}"
-                tids.append(tid)
                 _record_affs(parsed["institutions"])
-                talks.append({
-                    "id": tid,
-                    "session_id": sess_id,
+                poster_talks.append({
                     "title": parsed["title"],
                     "number": f"P{board_no}",
                     "start_ts": base_start,
@@ -2745,7 +2720,6 @@ def build_conference_data() -> dict:
             title = (f"Poster Session {gi + 1}" if len(groups) > 1
                      else "Poster Session")
             sessions.append({
-                "id": sess_id,
                 "title": title,
                 "type": "Posters",
                 "topic": label,
@@ -2760,7 +2734,7 @@ def build_conference_data() -> dict:
                 "start_ts": base_start,
                 "end_ts": base_end,
                 "color": "teal",
-                "talk_ids": tids,
+                "talks": poster_talks,
             })
 
     # If the book of abstracts is available, REPLACE the website-derived
@@ -2770,8 +2744,7 @@ def build_conference_data() -> dict:
     # chair names the website doesn't publish.
     book_days = _parse_book_program(ABSTRACT_BOOK_IN)
     if book_days:
-        sessions, talks = _restructure_sessions_from_book(
-            book_days, sessions, talks)
+        sessions = _restructure_sessions_from_book(book_days, sessions)
         print(f"[process] book program     : restructured into "
               f"{len(sessions)} sessions from the abstract book.",
               flush=True)
@@ -2791,17 +2764,16 @@ def build_conference_data() -> dict:
     # own. The poster `number` ("P1", "P2", …) is fabricated HERE, not a real
     # program code, so we deliberately do NOT promote it to `code`; like every
     # other talk, posters get `code = ""` and the builder synthesizes a display
-    # code ("<sessioncode>.<n>") in _resolve_display_codes_and_ids. Sessions are
+    # code ("<sessioncode>.<n>"). Sessions are
     # likewise left empty for the builder to synthesize.
     for _s in sessions:
         _s["code"] = ""
-    for _t in talks:
-        _t["code"] = ""
+        for _t in _s["talks"]:
+            _t["code"] = ""
 
     data = {
         "conference_name": CONFERENCE_NAME,
         "sessions": sessions,
-        "talks": talks,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,
         "affiliation_sources": sorted(affiliation_pool),
@@ -2813,7 +2785,7 @@ def _collapse_session_tags(sessions):
     """Collapse each session's legacy ``type``/``topic`` into an ordered list of
     labelled ``tags`` ({"key", "value"} pairs), shown in the app as
     "Key: Value · Key: Value". Redundant topics are dropped: empty,
-    identical to the session id, or merely restating the format."""
+    or merely restating the format."""
     for s in sessions:
         fmt = (s.pop("type", None) or "").strip()
         topic = (s.pop("topic", None) or "").strip()
@@ -2823,7 +2795,6 @@ def _collapse_session_tags(sessions):
         tl, fl = topic.casefold(), fmt.casefold()
         redundant = (
             not topic
-            or tl == str(s.get("id", "")).casefold()
             or (bool(fl) and (tl == fl or tl.startswith(fl)))
         )
         if not redundant:
@@ -2851,12 +2822,14 @@ def main() -> None:
     # (`paper: {file, pages}`); the builder slices and embeds it. No-op
     # when the book is missing, pdfplumber isn't installed, or no
     # paper-start pages are detected — talks then emit without `paper`.
-    _attach_paper_pages(data["talks"])
+    talks = [t for s in data["sessions"] for t in s["talks"]]
+    _attach_paper_pages(talks)
     JSON_OUT.write_text(
-        json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    n_t = len(data["talks"])
+        json.dumps(data, ensure_ascii=False, indent=1),
+        encoding="utf-8")
+    n_t = len(talks)
     n_s = len(data["sessions"])
-    n_auth = sum(len(t["authors"]) for t in data["talks"])
+    n_auth = sum(len(t["authors"]) for t in talks)
     print(f"[process] wrote {JSON_OUT.name}: {n_s} sessions, {n_t} talks, "
           f"{n_auth} author entries, "
           f"{len(data['affiliation_sources'])} "

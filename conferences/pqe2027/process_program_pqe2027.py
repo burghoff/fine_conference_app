@@ -575,31 +575,29 @@ class Program:
 
     def __init__(self) -> None:
         self.sessions: list[dict] = []
-        self.talks: list[dict] = []
         self.aff_pool: set[str] = set()
         self.year: int | None = None
         self.n_plenary = 0
-        self.n_talk = 0
-        self.n_sess = 0
         self.poster_session: dict | None = None
+
+    @property
+    def talks(self) -> list[dict]:
+        """Every talk, in program order (each lives in its session)."""
+        return [t for s in self.sessions for t in s["talks"]]
 
     # -- helpers ---------------------------------------------------------
     def new_session(self, title: str, color: str, **kw) -> dict:
-        self.n_sess += 1
-        sess = {"id": f"S-{self.n_sess}", "code": kw.pop("code", ""),
-                "title": title, "color": color, "talk_ids": []}
+        sess = {"code": kw.pop("code", ""),
+                "title": title, "color": color, "talks": []}
         sess.update({k: v for k, v in kw.items() if v})
         self.sessions.append(sess)
         return sess
 
     def add_talk(self, sess: dict, cell: dict, color: str,
                  start: str | None, end: str | None) -> dict:
-        self.n_talk += 1
         name = cell["speaker"] or "TBA"
         aff = cell["aff"]
         talk = {
-            "id": f"T-{self.n_talk}",
-            "session_id": sess["id"],
             "code": "",
             "title": cell["title"] or "TBA",
             "color": color,
@@ -614,12 +612,11 @@ class Program:
         if aff:
             talk["institutions"] = [{"n": 1, "name": aff}]
             self.aff_pool.add(aff)
-        self.talks.append(talk)
-        sess["talk_ids"].append(talk["id"])
+        sess["talks"].append(talk)
         return talk
 
     def finish_session_times(self, sess: dict) -> None:
-        kids = [t for t in self.talks if t["session_id"] == sess["id"]]
+        kids = sess["talks"]
         starts = [t["start_ts"] for t in kids if t.get("start_ts")]
         ends = [t["end_ts"] for t in kids if t.get("end_ts")]
         if starts and not sess.get("start_ts"):
@@ -705,8 +702,8 @@ def parse_schedule_page(page, prog: Program, carry_day: date | None,
                 prog.add_talk(sess, cell, "indigo", start, end)
         for sess in block_sessions.values():
             prog.finish_session_times(sess)
-            if not sess["talk_ids"]:
-                prog.sessions.remove(sess)
+            if not sess["talks"]:
+                prog.sessions[:] = [s for s in prog.sessions if s is not sess]
         block_rows = []
         block_sessions = {}
 
@@ -992,10 +989,9 @@ def main() -> None:
     # Posters inherit the poster session's times if it was dated after them.
     if prog.poster_session:
         ps = prog.poster_session
-        for t in prog.talks:
-            if t["session_id"] == ps["id"]:
-                t["start_ts"] = ps.get("start_ts")
-                t["end_ts"] = ps.get("end_ts")
+        for t in ps["talks"]:
+            t["start_ts"] = ps.get("start_ts")
+            t["end_ts"] = ps.get("end_ts")
 
     # Drop scratch/None fields the schema treats as optional.
     for item in prog.sessions + prog.talks:
@@ -1005,7 +1001,6 @@ def main() -> None:
     data = {
         "conference_name": derive_conference_name(),
         "sessions": prog.sessions,
-        "talks": prog.talks,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,
         # Keep the program's "to be announced" placeholder in its usual
@@ -1022,8 +1017,9 @@ def main() -> None:
     if prog.aff_pool:
         data["affiliation_sources"] = sorted(prog.aff_pool)
 
-    OUTPUT_JSON.write_text(json.dumps(data, indent=2, ensure_ascii=False),
-                           encoding="utf-8")
+    OUTPUT_JSON.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False),
+        encoding="utf-8")
     by_color: dict[str, int] = {}
     for s in prog.sessions:
         by_color[s["color"]] = by_color.get(s["color"], 0) + 1

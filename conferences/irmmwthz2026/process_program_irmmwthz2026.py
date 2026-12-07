@@ -269,37 +269,19 @@ def _read_main(path: Path):
 
 
 # =============================================================================
-# Overview page -> sessions + talks.
+# Overview page -> sessions, each holding its talks.
 # =============================================================================
-def parse_overview(first_day: date, sessions: list, talks: list,
-                   aff_pool: set) -> None:
+def parse_overview(first_day: date, sessions: list, aff_pool: set) -> None:
     root = _read_main(OVERVIEW_HTML)
     tabs = root.xpath('.//div[contains(@class,"elementor-tab-content")]')
     if not tabs:
         log("[fatal] no weekday tabs found in the overview page.")
         sys.exit(1)
 
-    seen_ids: set[str] = set()
-
-    def unique_id(base: str) -> str:
-        sid, i = base, 2
-        while sid in seen_ids:
-            sid = f"{base}-{i}"
-            i += 1
-        seen_ids.add(sid)
-        return sid
-
-    talk_n = 0
-
     def add_talk(sess: dict, title: str, speaker_line: str, color: str,
                  start: str | None, end: str | None, code: str) -> None:
-        nonlocal talk_n
-        talk_n += 1
-        tid = f"T-{talk_n}"
         name, aff = split_speaker(speaker_line)
         talk = {
-            "id": tid,
-            "session_id": sess["id"],
             "code": code,
             "title": clean_text(title),
             "color": color,
@@ -314,8 +296,7 @@ def parse_overview(first_day: date, sessions: list, talks: list,
         if aff:
             talk["institutions"] = [{"n": 1, "name": aff}]
             aff_pool.add(aff)
-        talks.append(talk)
-        sess["talk_ids"].append(tid)
+        sess["talks"].append(talk)
 
     for day_index, tab in enumerate(tabs):
         h2 = tab.xpath(".//h2")
@@ -391,13 +372,12 @@ def parse_overview(first_day: date, sessions: list, talks: list,
                     code = f"{day_num}.PL" if is_plenary else ""
                     title = title_line or hall
                 sess = {
-                    "id": unique_id("S-" + (code or f"{day_num}-{n_box}")),
                     "code": code,
                     "title": clean_text(title),
                     "color": "orange" if is_plenary else "blue",
                     "start_ts": iso(day, slot[0]) if slot else None,
                     "end_ts": iso(day, slot[1]) if slot else None,
-                    "talk_ids": [],
+                    "talks": [],
                 }
                 if not is_plenary and hall:
                     sess["location"] = hall
@@ -446,14 +426,13 @@ def parse_overview(first_day: date, sessions: list, talks: list,
                               - first_day.weekday()) % 7)
                 code = f"{day_num}.P{num}"
                 poster_sess = {
-                    "id": unique_id("S-" + code),
                     "code": code,
                     "title": clean_text(topic or f"Poster Session {num}"),
                     "color": "teal",
                     "start_ts": iso(pday, parse_time24(t0)),
                     "end_ts": iso(pday, parse_time24(t1)),
                     "tags": [{"key": "Format", "value": f"Poster Session {num}"}],
-                    "talk_ids": [],
+                    "talks": [],
                 }
                 sessions.append(poster_sess)
                 continue
@@ -588,14 +567,13 @@ def parse_social(sessions: list) -> None:
             "notes": [x for x in notes if x], "venue": "", "address": "",
         })
 
-    for n, ev in enumerate(events, 1):
+    for ev in events:
         sess = {
-            "id": f"S-social-{n}",
             "code": "",
             "title": clean_text(ev["title"]),
             "color": "rose",
             "start_ts": iso(ev["day"], parse_time12(ev["time"])),
-            "talk_ids": [],
+            "talks": [],
         }
         venue, address = ev["venue"], ev["address"]
         if venue:
@@ -611,7 +589,7 @@ def parse_social(sessions: list) -> None:
     log(f"[social] {len(events)} social events.")
 
 
-def parse_workshop(sessions: list, talks: list, aff_pool: set) -> None:
+def parse_workshop(sessions: list, aff_pool: set) -> None:
     """The workshop page: an <h2> "<Month> <D>" date, an <h5> venue line, then
     one <p> per hour whose <br>-separated lines are: time range, speaker,
     affiliation, title (a break paragraph has just a time range and a label)."""
@@ -639,13 +617,12 @@ def parse_workshop(sessions: list, talks: list, aff_pool: set) -> None:
             break
 
     sess = {
-        "id": "S-workshop",
         "code": "SW",
         "title": clean_text(title),
         "color": "fuchsia",
         "start_ts": None,
         "end_ts": None,
-        "talk_ids": [],
+        "talks": [],
     }
     if venue:
         sess["location"] = venue
@@ -666,12 +643,11 @@ def parse_workshop(sessions: list, talks: list, aff_pool: set) -> None:
         starts.append(start)
         ends.append(end)
         n += 1
-        tid = f"T-ws-{n}"
         body = lines[1:]
         if len(body) >= 3:
             speaker, aff, ttl = body[0], body[1], " ".join(body[2:])
             talk = {
-                "id": tid, "session_id": sess["id"], "code": f"SW.{n}",
+                "code": f"SW.{n}",
                 "title": clean_text(ttl), "color": "fuchsia",
                 "start_ts": start, "end_ts": end,
                 "speaker": speaker, "speaker_pos": 0,
@@ -683,12 +659,11 @@ def parse_workshop(sessions: list, talks: list, aff_pool: set) -> None:
         else:
             # A break/meal row: label only (no speaker, no technical content).
             talk = {
-                "id": tid, "session_id": sess["id"], "code": f"SW.{n}",
+                "code": f"SW.{n}",
                 "title": clean_text(" ".join(body)), "color": "rose",
                 "start_ts": start, "end_ts": end,
             }
-        talks.append(talk)
-        sess["talk_ids"].append(tid)
+        sess["talks"].append(talk)
     if starts:
         sess["start_ts"] = min(starts)
         sess["end_ts"] = max(ends)
@@ -719,11 +694,10 @@ def parse_reception(sessions: list) -> None:
         return
     day = date(YEAR, parse_month(dm.group(1)), int(dm.group(2)))
     sess = {
-        "id": "S-reception",
         "code": "",
         "title": clean_text(title),
         "color": "rose",
-        "talk_ids": [],
+        "talks": [],
     }
     tm = RANGE12_RE.search(fields.get("time", ""))
     if tm:
@@ -769,14 +743,14 @@ def main() -> None:
         sys.exit(1)
 
     sessions: list[dict] = []
-    talks: list[dict] = []
     aff_pool: set[str] = set()
 
     first_day = derive_first_day()
-    parse_overview(first_day, sessions, talks, aff_pool)
-    parse_workshop(sessions, talks, aff_pool)
+    parse_overview(first_day, sessions, aff_pool)
+    parse_workshop(sessions, aff_pool)
     parse_social(sessions)
     parse_reception(sessions)
+    talks = [t for s in sessions for t in s["talks"]]
 
     # Drop scratch/None fields the schema treats as optional.
     for item in sessions + talks:
@@ -786,7 +760,6 @@ def main() -> None:
     data = {
         "conference_name": CONFERENCE_NAME,
         "sessions": sessions,
-        "talks": talks,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,
     }
@@ -800,8 +773,9 @@ def main() -> None:
     if aff_pool:
         data["affiliation_sources"] = sorted(aff_pool)
 
-    OUTPUT_JSON.write_text(json.dumps(data, indent=2, ensure_ascii=False),
-                           encoding="utf-8")
+    OUTPUT_JSON.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False),
+        encoding="utf-8")
     by_color: dict[str, int] = {}
     for s in sessions:
         by_color[s["color"]] = by_color.get(s["color"], 0) + 1

@@ -24,6 +24,8 @@ tests/
   make_fixture.py                 # extract a fixture from a full conference JSON
   fixtures/<slug>.affiliation_sources.json   # trimmed input (KBs, not MBs)
   golden/<slug>.expected.txt      # frozen expected output
+  fixtures/private/, golden/private/   # the same, for conferences kept under
+                                       # conferences/private/ (gitignored)
 ```
 
 Fixtures hold only the `affiliation_sources` list (all that `build()` reads),
@@ -87,3 +89,14 @@ This bypasses the safeguard, so use it only when the changes are already known t
 be correct. Plain `--update-golden` remains the default for anything you haven't
 eyeballed yet, since it keeps the original golden intact until you promote.
 
+
+## Other tests in this directory
+
+`test_item_ids.py` checks `item_ids.py`, which keeps the ids the built app gives
+sessions and talks steady from one build of a conference to the next: a
+placeholder title announced, a typo fixed, a talk moved, items added or removed.
+Its programs are invented, so it needs no fixture or golden file:
+
+```bash
+pytest tests/test_item_ids.py
+```

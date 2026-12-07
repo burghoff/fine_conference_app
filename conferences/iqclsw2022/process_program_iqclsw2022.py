@@ -46,7 +46,8 @@ Inputs (under data/):
 
 Output (conference_data.json, beside this script):
     The schema documented in docs/CONFERENCE_JSON.md (conference_name,
-    sessions[], talks[], session_types[], talk_types[], affiliation_sources[]).
+    sessions[] each with its own talks[], session_types[], talk_types[],
+    affiliation_sources[]).
 
 Design notes for THIS conference:
 
@@ -675,7 +676,6 @@ def build_conference_data() -> dict:
     log(f"[process] posters: {len(poster_entries)} entries in catalog.")
 
     sessions: list[dict] = []
-    talks: list[dict] = []
     aff_pool: set[str] = set()
 
     # ---- walking state ----
@@ -696,19 +696,6 @@ def build_conference_data() -> dict:
     cur_session_phase: str = phase
     cur_session_venue: str = venue
     cur_block: dict | None = None      # the talk currently accumulating title
-
-    sess_seq = 0
-    talk_seq = 0
-
-    def _new_sess_id() -> str:
-        nonlocal sess_seq
-        sess_seq += 1
-        return f"S{sess_seq:03d}"
-
-    def _new_talk_id() -> str:
-        nonlocal talk_seq
-        talk_seq += 1
-        return f"T{talk_seq:03d}"
 
     def _close_block() -> None:
         """Finalise the talk currently accumulating its title (if any) and
@@ -746,11 +733,7 @@ def build_conference_data() -> dict:
         # so the app's secondary chip doesn't redundantly echo the title.
         title = topic or phase_word
         topic_field = "" if not topic else phase_word
-        sid = _new_sess_id()
-        for t in cur_session_talks:
-            t["session_id"] = sid
         sessions.append({
-            "id": sid,
             "title": title,
             "type": phase_word,
             "topic": topic_field,
@@ -763,7 +746,7 @@ def build_conference_data() -> dict:
             "start_ts": cur_session_start,
             "end_ts": cur_session_end,
             "color": color,
-            "talk_ids": [t["id"] for t in cur_session_talks],
+            "talks": cur_session_talks,
         })
         cur_session_talks = []
         cur_session_start = cur_session_end = None
@@ -774,9 +757,7 @@ def build_conference_data() -> dict:
                       date_dom: int, venue_text: str) -> None:
         """Emit a non-scientific block (meal, break, ceremony, transit, …) as
         its own General-coloured session with no talks."""
-        sid = _new_sess_id()
         sessions.append({
-            "id": sid,
             "title": label,
             "type": "General",
             "topic": "",
@@ -788,7 +769,7 @@ def build_conference_data() -> dict:
             "start_ts": start_ts,
             "end_ts": end_ts or start_ts,
             "color": "rose",
-            "talk_ids": [],
+            "talks": [],
         })
 
     def _open_talk(start_ts: str, end_ts: str | None, head: str) -> None:
@@ -836,7 +817,6 @@ def build_conference_data() -> dict:
             if affiliation:
                 aff_pool.add(affiliation)
 
-        tid = _new_talk_id()
         institutions = ([{"n": 1, "name": affiliation, "alt_names": []}]
                         if affiliation else [])
         authors = ([{"name": full_name, "insts": [1] if institutions else []}]
@@ -847,8 +827,6 @@ def build_conference_data() -> dict:
         fallback = f"{label}: {full_name}" if full_name else label
 
         talk = {
-            "id": tid,
-            "session_id": "",   # filled by _flush_session
             "title": "",        # filled by _close_block
             "number": "",
             "start_ts": start_ts,
@@ -871,7 +849,6 @@ def build_conference_data() -> dict:
         if remote:
             talk["status"] = remote
         cur_session_talks.append(talk)
-        talks.append(talk)
         if cur_session_start is None or start_ts < cur_session_start:
             cur_session_start = start_ts
         end_ref = end_ts or start_ts
@@ -978,8 +955,8 @@ def build_conference_data() -> dict:
                 _flush_session()
                 # The PDF's "17:30-19:00 Poster session I/II" lines are the
                 # real schedule anchors for the poster catalog. We don't emit
-                # them as standalone dividers — the synthetic POSTERS1 /
-                # POSTERS2 sessions built from the catalog at the end of the
+                # them as standalone dividers — the two poster sessions
+                # built from the catalog at the end of the
                 # parse already sit at exactly those times, so emitting both
                 # would double-book the slot on the timeline.
                 if div != "Poster Session":
@@ -1051,17 +1028,12 @@ def build_conference_data() -> dict:
             if not group:
                 continue
             d_dom, s_hhmm, e_hhmm = poster_slot_specs[gi]
-            sess_id = f"POSTERS{gi + 1}"
-            tids: list[str] = []
+            posters: list[dict] = []
             for entry in group:
                 authors = _parse_poster_authors(entry["authors_raw"])
                 speaker_name = authors[0]["name"] if authors else ""
                 last_name = authors[-1]["name"] if len(authors) > 1 else ""
-                pid = f"P{entry['n']:03d}"
-                tids.append(pid)
-                talks.append({
-                    "id": pid,
-                    "session_id": sess_id,
+                posters.append({
                     "title": entry["title"],
                     "number": f"P{entry['n']}",
                     "start_ts": _iso(d_dom, s_hhmm),
@@ -1086,7 +1058,6 @@ def build_conference_data() -> dict:
                     "location": "",
                 })
             sessions.append({
-                "id": sess_id,
                 "title": f"Poster Session {gi + 1}",
                 "type": "Posters",
                 "topic": "",
@@ -1100,7 +1071,7 @@ def build_conference_data() -> dict:
                 "start_ts": _iso(d_dom, s_hhmm),
                 "end_ts": _iso(d_dom, e_hhmm),
                 "color": "teal",
-                "talk_ids": tids,
+                "talks": posters,
             })
 
     # ---- finalise: sort sessions in chronological order so the app's day
@@ -1123,17 +1094,16 @@ def build_conference_data() -> dict:
     # own. The poster `number` ("P1", "P2", …) is fabricated HERE, not a real
     # program code, so we deliberately do NOT promote it to `code`; like every
     # other talk, posters get `code = ""` and the builder synthesizes a display
-    # code ("<sessioncode>.<n>") in _resolve_display_codes_and_ids. Sessions are
+    # code ("<sessioncode>.<n>"). Sessions are
     # likewise left empty for the builder to synthesize.
     for _s in sessions:
         _s["code"] = ""
-    for _t in talks:
-        _t["code"] = ""
+        for _t in _s["talks"]:
+            _t["code"] = ""
 
     data = {
         "conference_name": CONFERENCE_NAME,
         "sessions": sessions,
-        "talks": talks,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,
         "affiliation_sources": sorted(affiliation_pool),
@@ -1145,7 +1115,7 @@ def _collapse_session_tags(sessions):
     """Collapse each session's legacy ``type``/``topic`` into an ordered list of
     labelled ``tags`` ({"key", "value"} pairs), shown in the app as
     "Key: Value · Key: Value". Redundant topics are dropped: empty,
-    identical to the session id, or merely restating the format."""
+    or merely restating the format."""
     for s in sessions:
         fmt = (s.pop("type", None) or "").strip()
         topic = (s.pop("topic", None) or "").strip()
@@ -1155,7 +1125,6 @@ def _collapse_session_tags(sessions):
         tl, fl = topic.casefold(), fmt.casefold()
         redundant = (
             not topic
-            or tl == str(s.get("id", "")).casefold()
             or (bool(fl) and (tl == fl or tl.startswith(fl)))
         )
         if not redundant:
@@ -1180,10 +1149,12 @@ def main() -> None:
         _s.pop("topic", None)
         _s.pop("tags", None)
     JSON_OUT.write_text(
-        json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
-    n_t = len(data["talks"])
+        json.dumps(data, ensure_ascii=False, indent=1),
+        encoding="utf-8")
+    talks = [t for s in data["sessions"] for t in s["talks"]]
+    n_t = len(talks)
     n_s = len(data["sessions"])
-    n_auth = sum(len(t["authors"]) for t in data["talks"])
+    n_auth = sum(len(t["authors"]) for t in talks)
     log(f"[process] wrote {JSON_OUT.name}: {n_s} sessions, {n_t} talks, "
         f"{n_auth} author entries, "
         f"{len(data['affiliation_sources'])} affiliation strings.")

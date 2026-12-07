@@ -500,14 +500,12 @@ def page_lines(page, page_no: int) -> tuple[date | None, list[Line]]:
 class Program:
     def __init__(self) -> None:
         self.sessions: list[dict] = []
-        self.talks: list[dict] = []
         self.aff_pool: set[str] = set()
         self.by_code: dict[str, dict] = {}      # at-a-glance code -> session
 
     def new_session(self, kind: str, title: str, code: str, day: date | None,
                     color: str) -> dict:
         s = {
-            "id": f"S{len(self.sessions) + 1:03d}",
             "code": code,
             "title": title,
             "color": color,
@@ -518,16 +516,14 @@ class Program:
             "location": None,
             "presider": None, "presider_aff": None,
             "details": [],                      # paragraphs; joined on output
-            "talk_ids": [],
+            "talks": [],
         }
         self.sessions.append(s)
         return s
 
     def new_talk(self, s: dict, code: str, title: str, color: str) -> dict:
         t = {
-            "id": f"T{len(self.talks) + 1:03d}",
             "code": code,
-            "session_id": s["id"],
             "title": title,
             "color": color,
             "start_ts": None, "end_ts": None,
@@ -535,8 +531,7 @@ class Program:
             "authors": [], "institutions": [],
             "abstract": [],                     # paragraphs; joined on output
         }
-        self.talks.append(t)
-        s["talk_ids"].append(t["id"])
+        s["talks"].append(t)
         return t
 
 
@@ -1165,9 +1160,8 @@ def main() -> None:
             e["details"].append(note)
 
     # Talk end times: the next paper's start, else the session's end.
-    talk_by_id = {t["id"]: t for t in prog.talks}
     for s in prog.sessions:
-        kids = [talk_by_id[i] for i in s["talk_ids"]]
+        kids = s["talks"]
         for k, t in enumerate(kids):
             if t["end_ts"]:
                 continue
@@ -1183,39 +1177,40 @@ def main() -> None:
             s["end_ts"] = last or add_minutes(s["start_ts"], 60)
 
     # Output.
+    talks = [t for s in prog.sessions for t in s["talks"]]
     sessions_out = []
     for s in prog.sessions:
         o = {k: v for k, v in s.items() if k not in ("kind", "day")}
         o["details"] = "\n\n".join(p for p in s["details"] if p)
+        o["talks"] = []
+        for t in s["talks"]:
+            ot = dict(t)
+            ot["abstract"] = "\n\n".join(p for p in t["abstract"] if p)
+            o["talks"].append({k: v for k, v in ot.items()
+                               if v not in (None, "", []) or k == "code"})
         sessions_out.append({k: v for k, v in o.items()
                              if v not in (None, "", [])
-                             or k in ("code", "talk_ids")})
-    talks_out = []
-    for t in prog.talks:
-        o = dict(t)
-        o["abstract"] = "\n\n".join(p for p in t["abstract"] if p)
-        talks_out.append({k: v for k, v in o.items()
-                          if v not in (None, "", []) or k == "code"})
+                             or k in ("code", "talks")})
 
     data = {
         "conference_name": name,
         "sessions": sessions_out,
-        "talks": talks_out,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,
         "affiliation_sources": sorted(prog.aff_pool),
     }
     if CURATOR:
         data["curator"] = CURATOR
-    OUTPUT_JSON.write_text(json.dumps(data, indent=2, ensure_ascii=False),
-                           encoding="utf-8")
+    OUTPUT_JSON.write_text(
+        json.dumps(data, indent=2, ensure_ascii=False),
+        encoding="utf-8")
     kinds: dict[str, int] = {}
     for s in prog.sessions:
         kinds[s["kind"]] = kinds.get(s["kind"], 0) + 1
     log(f"[process] wrote {OUTPUT_JSON.name}: {len(sessions_out)} sessions "
-        f"{kinds}, {len(talks_out)} talks, "
+        f"{kinds}, {len(talks)} talks, "
         f"{len(prog.aff_pool)} affiliation strings")
-    missing = [t["code"] for t in prog.talks if not t.get("authors")]
+    missing = [t["code"] for t in talks if not t.get("authors")]
     if missing:
         log(f"[process] WARNING: {len(missing)} talks without authors: "
             f"{missing[:12]}")

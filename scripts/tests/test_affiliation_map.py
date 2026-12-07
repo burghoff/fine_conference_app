@@ -18,8 +18,8 @@ import io
 import pytest
 
 from conftest import (
-    GOLDEN_DIR,
     discover_fixtures,
+    golden_path as golden_path_for,
     load_affiliation_sources,
 )
 
@@ -53,7 +53,7 @@ def test_golden_map_unchanged(builder, slug, update_golden, promote_golden):
     sources = load_affiliation_sources(slug)
     actual = builder.render_text(_build_quiet(builder, sources))
 
-    golden_path = GOLDEN_DIR / f"{slug}.expected.txt"
+    golden_path = golden_path_for(slug)
 
     if update_golden:
         golden_path.parent.mkdir(parents=True, exist_ok=True)

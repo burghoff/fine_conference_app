@@ -827,11 +827,7 @@ def build_conference_data() -> dict:
     log(f"  reconstructed {len(lines)} content lines.")
 
     sessions: list[dict] = []
-    talks: list[dict] = []
     aff_pool: set[str] = set()
-
-    sess_seq = 0
-    talk_seq = 0
 
     def _record_affs(institutions: list[dict]) -> None:
         for inst in institutions:
@@ -841,13 +837,11 @@ def build_conference_data() -> dict:
 
     def _new_session(title, color, fmt, *, start_ts=None, end_ts=None,
                      details="", topic="") -> dict:
-        nonlocal sess_seq
-        sess_seq += 1
         s = {
-            "id": f"S{sess_seq:03d}", "title": title, "color": color,
+            "title": title, "color": color,
             "format": fmt, "topic": topic, "details": details,
             "location": "", "presider": "", "presider_aff": "",
-            "start_ts": start_ts, "end_ts": end_ts, "talk_ids": [],
+            "start_ts": start_ts, "end_ts": end_ts, "talks": [],
         }
         sessions.append(s)
         return s
@@ -888,7 +882,7 @@ def build_conference_data() -> dict:
 
     def _flush_block() -> None:
         nonlocal block_lines, block_start, block_end, block_is_poster
-        nonlocal block_code, banner_session, last_session, talk_seq
+        nonlocal block_code, banner_session, last_session
         nonlocal skip_next_event, open_for_close
         if not block_lines and not block_code:
             block_lines, block_start, block_end = [], None, None
@@ -918,11 +912,8 @@ def build_conference_data() -> dict:
         if is_poster:
             if poster_session is None:
                 return
-            talk_seq += 1
-            tid = f"T{talk_seq:03d}"
             _record_affs(payload["institutions"])
-            talks.append({
-                "id": tid, "session_id": poster_session["id"],
+            poster_session["talks"].append({
                 "title": payload["title"], "number": code,
                 "start_ts": poster_session["start_ts"],
                 "end_ts": poster_session["end_ts"],
@@ -937,7 +928,6 @@ def build_conference_data() -> dict:
                 "last_author": payload["last_author"],
                 "color": "teal", "location": "",
             })
-            poster_session["talk_ids"].append(tid)
             return
 
         # ---- timed EVENT ----
@@ -966,10 +956,7 @@ def build_conference_data() -> dict:
             # as standalone sessions.
             if banner_session is not None \
                     and banner_session["format"] == "Sunday Workshop":
-                talk_seq += 1
-                tid = f"T{talk_seq:03d}"
-                talks.append({
-                    "id": tid, "session_id": banner_session["id"],
+                banner_session["talks"].append({
                     "title": payload["title"], "number": "",
                     "start_ts": start_ts, "end_ts": end_ts,
                     "speaker": "", "presenter": "", "speaker_pos": None,
@@ -980,7 +967,6 @@ def build_conference_data() -> dict:
                     "first_author": "", "last_author": "",
                     "color": "rose", "location": "",
                 })
-                banner_session["talk_ids"].append(tid)
                 return
 
             ev_title, ev_loc = _split_event_location(payload["title"])
@@ -1008,14 +994,11 @@ def build_conference_data() -> dict:
             last_session = banner_session
             open_for_close = banner_session
         skip_next_event = False
-        talk_seq += 1
-        tid = f"T{talk_seq:03d}"
         start_ts = _iso(cur_dom, cur_month, bs) if (bs and cur_dom) else None
         end_ts = _iso(cur_dom, cur_month, be) if (be and cur_dom) else None
         kind = _banner_kind(banner_session["title"])
         _record_affs(payload["institutions"])
         t = {
-            "id": tid, "session_id": banner_session["id"],
             "title": payload["title"], "number": "",
             "start_ts": start_ts, "end_ts": end_ts,
             "speaker": payload["speaker"], "presenter": payload["presenter"],
@@ -1029,8 +1012,7 @@ def build_conference_data() -> dict:
             "last_author": payload["last_author"],
             "color": kind["talk_color"], "location": "",
         }
-        talks.append(t)
-        banner_session["talk_ids"].append(tid)
+        banner_session["talks"].append(t)
 
     def _weekday(month, dom) -> str:
         import datetime as _dt
@@ -1199,13 +1181,10 @@ def build_conference_data() -> dict:
 
     _flush_block(); _flush_chair(); _flush_banner()
 
-    by_id = {t["id"]: t for t in talks}
-
     # ---- session START times first (earliest child); talk-less event sessions
     #      already carry their own start. ----
     for s in sessions:
-        starts = [by_id[i]["start_ts"] for i in s["talk_ids"]
-                  if i in by_id and by_id[i].get("start_ts")]
+        starts = [t["start_ts"] for t in s["talks"] if t.get("start_ts")]
         if starts:
             s["start_ts"] = min(starts)
 
@@ -1228,7 +1207,7 @@ def build_conference_data() -> dict:
     #      adjournment time (_closing_ts) if recorded, else to whatever begins
     #      next that day, else a 15-minute default. ----
     for s in sessions:
-        kids = [by_id[i] for i in s["talk_ids"] if i in by_id]
+        kids = s["talks"]
         for i, k in enumerate(kids):
             if k.get("end_ts"):
                 continue
@@ -1250,8 +1229,7 @@ def build_conference_data() -> dict:
     for s in sessions:
         if s["format"] == "Poster Session":
             continue
-        ends = [by_id[i]["end_ts"] for i in s["talk_ids"]
-                if i in by_id and by_id[i].get("end_ts")]
+        ends = [t["end_ts"] for t in s["talks"] if t.get("end_ts")]
         if s.get("_closing_ts"):
             s["end_ts"] = s["_closing_ts"]
         elif ends:
@@ -1302,22 +1280,21 @@ def build_conference_data() -> dict:
 
     # Drop sessions that ended up empty and undated (e.g. a skipped pointer).
     sessions = [s for s in sessions
-                if s["talk_ids"] or s["start_ts"] or s["format"] == "Event"]
+                if s["talks"] or s["start_ts"] or s["format"] == "Event"]
 
     # Conference-code split: this conference assigns no human-facing session
     # codes, so leave each session `code` empty — the builder synthesizes a
-    # friendly display code (_resolve_display_codes_and_ids). Talks carry any
+    # friendly display code. Talks carry any
     # real per-talk code through from `number` (empty -> builder synthesizes
     # "<sessioncode>.<n>").
     for _s in sessions:
         _s["code"] = ""
-    for _t in talks:
-        _t["code"] = (_t.get("number") or "").strip()
+        for _t in _s["talks"]:
+            _t["code"] = (_t.get("number") or "").strip()
 
     data = {
         "conference_name": CONFERENCE_NAME,
         "sessions": sorted(sessions, key=lambda s: (s["start_ts"] or "")),
-        "talks": sorted(talks, key=lambda t: (t["start_ts"] or "")),
         "session_types": SESSION_TYPE_REGISTRY,
         "talk_types": TALK_TYPE_REGISTRY,
         "affiliation_sources": sorted(aff_pool),
@@ -1386,12 +1363,14 @@ def main() -> None:
     log("[2/2] Writing conference_data.json…")
     _collapse_session_tags(data["sessions"])
     OUTPUT_JSON.write_text(
-        json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        json.dumps(data, ensure_ascii=False, indent=1),
+        encoding="utf-8")
 
+    talks = [t for s in data["sessions"] for t in s["talks"]]
     n_s = len(data["sessions"])
-    n_t = len(data["talks"])
-    n_posters = sum(1 for t in data["talks"] if t["color"] == "teal")
-    n_auth = sum(len(t["authors"]) for t in data["talks"])
+    n_t = len(talks)
+    n_posters = sum(1 for t in talks if t["color"] == "teal")
+    n_auth = sum(len(t["authors"]) for t in talks)
     log(f"[done] wrote {OUTPUT_JSON.name}: {n_s} sessions, {n_t} talks "
         f"({n_posters} posters), {n_auth} author entries, "
         f"{len(data['affiliation_sources'])} affiliation strings.")

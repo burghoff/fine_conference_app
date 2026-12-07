@@ -43,8 +43,8 @@ Input  (data/Full_Program_OTST_2026.pdf, written by fetch_program_otst2026.py):
     "Poster Session" header.
 
 Output (conference_data.json, beside this script):
-    The schema in docs/CONFERENCE_JSON.md — conference_name, sessions[], talks[],
-    session_types[], talk_types[], affiliation_sources[].
+    The schema in docs/CONFERENCE_JSON.md — conference_name, sessions[] (each
+    with its own talks[]), session_types[], talk_types[], affiliation_sources[].
 
 Design notes for THIS conference:
 
@@ -375,7 +375,7 @@ class _Talk:
         return _fix_title_hyphenation(_clean(" ".join(self.title_parts)))
 
 
-def _talk_json(t: _Talk, tid: str, sid: str, start_iso: str, end_iso: str,
+def _talk_json(t: _Talk, start_iso: str, end_iso: str,
                aff_pool: set[str]) -> dict:
     authors_names = _split_authors(t.name_part)
     aff = _clean_aff(t.aff)
@@ -389,8 +389,6 @@ def _talk_json(t: _Talk, tid: str, sid: str, start_iso: str, end_iso: str,
     first_author = authors_names[0] if authors_names else ""
     last_author = authors_names[-1] if len(authors_names) > 1 else ""
     return {
-        "id": tid,
-        "session_id": sid,
         "title": t.title(),
         "number": t.number,
         "start_ts": start_iso,
@@ -480,21 +478,12 @@ def build_conference_data() -> dict:
             "fetch_program_otst2026.py first (or via make_app.py).")
 
     sessions: list[dict] = []
-    talks: list[dict] = []
     aff_pool: set[str] = set()
 
     # Per-day accumulation of "blocks": each is a session/event dict plus a
     # transient list of (talk_obj, top) for the talks it owns, resolved to JSON
     # once the whole day's start/end times are known.
-    seq = {"s": 0, "t": 0, "o": 0}
-
-    def new_sid() -> str:
-        seq["s"] += 1
-        return f"S{seq['s']:03d}"
-
-    def new_tid() -> str:
-        seq["t"] += 1
-        return f"T{seq['t']:03d}"
+    seq = {"o": 0}
 
     pdf = pdfplumber.open(str(PDF_IN))
 
@@ -513,17 +502,16 @@ def build_conference_data() -> dict:
         DEF_LAST = 45
         ordered = [b for b in day_blocks if b["start"] is not None]
         ordered.sort(key=lambda b: b["start"])
-        next_start = {id(b): (ordered[i + 1]["start"] if i + 1 < len(ordered)
-                              else None)
-                      for i, b in enumerate(ordered)}
+        for i, b in enumerate(ordered):
+            b["next_start"] = (ordered[i + 1]["start"] if i + 1 < len(ordered)
+                               else None)
 
         for b in day_blocks:
             d = b["date"]
-            sid = b["sid"]
-            nxt = next_start.get(id(b))
+            nxt = b.get("next_start")
             child = sorted(b["talks"], key=lambda c: c[1])   # document order
 
-            talk_ids: list[str] = []
+            session_talks: list[dict] = []
             child_ends: list[int] = []
             for j, (tobj, _order, tmin) in enumerate(child):
                 ts = tmin if tmin is not None else b["start"]
@@ -540,9 +528,7 @@ def build_conference_data() -> dict:
                         te = ts + 15
                     child_ends.append(te)
                     ts_iso, te_iso = _iso(d, ts), _iso(d, te)
-                tid = new_tid()
-                talk_ids.append(tid)
-                talks.append(_talk_json(tobj, tid, sid, ts_iso, te_iso, aff_pool))
+                session_talks.append(_talk_json(tobj, ts_iso, te_iso, aff_pool))
 
             # Resolve the block's own end.
             if b["end"] is None:
@@ -559,7 +545,6 @@ def build_conference_data() -> dict:
                     if a.strip():
                         aff_pool.add(a.strip())
             sess = {
-                "id": sid,
                 "title": b["title"],
                 "color": b["color"],
                 "start_ts": s_iso,
@@ -568,7 +553,7 @@ def build_conference_data() -> dict:
                 "presider": b["presider"],
                 "presider_aff": b["presider_aff"],
                 "details": b["details"],
-                "talk_ids": talk_ids,
+                "talks": session_talks,
             }
             sessions.append(sess)
         day_blocks.clear()
@@ -581,7 +566,7 @@ def build_conference_data() -> dict:
 
     def make_block(title, color, *, container, start=None, end=None,
                    location="", presider="", presider_aff="", details=""):
-        b = {"sid": new_sid(), "date": cur_date, "title": title, "color": color,
+        b = {"date": cur_date, "title": title, "color": color,
              "start": start, "end": end, "location": location,
              "presider": presider, "presider_aff": presider_aff,
              "details": details, "talks": [], "container": container}
@@ -772,6 +757,7 @@ def build_conference_data() -> dict:
     finish_talk()
     flush_day()
     pdf.close()
+    talks = [t for s in sessions for t in s["talks"]]
 
     # Correct the app author's mislabeled affiliation (name derived from the
     # builder credit, never hardcoded here).
@@ -779,13 +765,13 @@ def build_conference_data() -> dict:
 
     # Optional enrichment (never fatal).
     try:
-        _enrich(sessions, talks)
+        _enrich(sessions)
     except Exception as e:  # noqa: BLE001
         print(f"[process] note: HTML enrichment skipped ({e}).", flush=True)
 
     # Conference-code split: this conference assigns no human-facing session
     # codes, so leave each session `code` empty — the builder synthesizes a
-    # friendly display code (_resolve_display_codes_and_ids). Talks carry any
+    # friendly display code. Talks carry any
     # real per-talk code through from `number` (empty -> builder synthesizes
     # "<sessioncode>.<n>").
     for _s in sessions:
@@ -796,7 +782,6 @@ def build_conference_data() -> dict:
     data = {
         "conference_name": CONFERENCE_NAME,
         "sessions": sessions,
-        "talks": talks,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,
         "affiliation_sources": sorted(aff_pool),
@@ -891,17 +876,17 @@ def _fix_app_author_affiliation(talks: list[dict], sessions: list[dict],
 # -----------------------------------------------------------------------------
 # Optional HTML enrichment.
 # -----------------------------------------------------------------------------
-def _enrich(sessions: list[dict], talks: list[dict]) -> None:
+def _enrich(sessions: list[dict]) -> None:
     if PROGRAM_HTML_IN.exists():
         html = PROGRAM_HTML_IN.read_text(encoding="utf-8", errors="ignore")
-        _enrich_tutorials(html, sessions, talks)
+        _enrich_tutorials(html, sessions)
         _enrich_posters(html, sessions)
     if DIRECTIONS_HTML_IN.exists():
         html = DIRECTIONS_HTML_IN.read_text(encoding="utf-8", errors="ignore")
         _enrich_excursions(html, sessions)
 
 
-def _enrich_tutorials(html: str, sessions: list[dict], talks: list[dict]) -> None:
+def _enrich_tutorials(html: str, sessions: list[dict]) -> None:
     """Attach the four tutorial abstracts (keyed by speaker surname) from the
     program page to the Tutorial talks. Placeholder blurbs (‘…posted shortly’,
     ‘To be Announced’) are skipped."""
@@ -922,12 +907,14 @@ def _enrich_tutorials(html: str, sessions: list[dict], talks: list[dict]) -> Non
             abstracts[surname] = text
     if not abstracts:
         return
-    tut_sids = {s["id"] for s in sessions if s["color"] == "fuchsia"}
-    for t in talks:
-        if t["session_id"] in tut_sids and t["speaker"]:
-            surname = t["speaker"].split()[-1].lower()
-            if surname in abstracts:
-                t["abstract"] = abstracts[surname]
+    for s in sessions:
+        if s["color"] != "fuchsia":
+            continue
+        for t in s["talks"]:
+            if t["speaker"]:
+                surname = t["speaker"].split()[-1].lower()
+                if surname in abstracts:
+                    t["abstract"] = abstracts[surname]
 
 
 def _enrich_posters(html: str, sessions: list[dict]) -> None:
@@ -974,11 +961,13 @@ def _enrich_excursions(html: str, sessions: list[dict]) -> None:
 
 def main() -> None:
     data = build_conference_data()
-    JSON_OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1),
-                        encoding="utf-8")
+    JSON_OUT.write_text(
+        json.dumps(data, ensure_ascii=False, indent=1),
+        encoding="utf-8")
+    talks = [t for s in data["sessions"] for t in s["talks"]]
     n_s = len(data["sessions"])
-    n_t = len(data["talks"])
-    n_auth = sum(len(t["authors"]) for t in data["talks"])
+    n_t = len(talks)
+    n_auth = sum(len(t["authors"]) for t in talks)
     print(f"[process] wrote {JSON_OUT.name}: {n_s} sessions, {n_t} talks, "
           f"{n_auth} author entries, "
           f"{len(data['affiliation_sources'])} affiliation strings.", flush=True)
