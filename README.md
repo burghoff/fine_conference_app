@@ -1,6 +1,6 @@
 # The Fine Conference App
 
-The Fine Conference App is a free, lightweight planner that can replace clunky conference apps. A conference's entire program becomes one interactive webpage—there is nothing to install, and nobody asks you to log in. You can use it on a phone or a computer, and copy your saved schedule between them using a sync code. See it in action [here](https://htmlpreview.github.io/?https://github.com/burghoff/fine_conference_app/blob/main/conferences/test2026/test2026_app.html)! 
+The Fine Conference App is a free, lightweight planner that can replace clunky conference apps. A conference's entire program becomes one interactive webpage—there is nothing to install and no login. You can use it on a phone or a computer, and you can copy your saved schedule between them using a sync code. See it in action [here](https://htmlpreview.github.io/?https://github.com/burghoff/fine_conference_app/blob/main/conferences/test2026/test2026_app.html)! 
 
 <table>
   <tr>
@@ -15,16 +15,16 @@ The Fine Conference App is a free, lightweight planner that can replace clunky c
 
 ## Why
 
-Conference organizers often ship a large app that requires an install, an account, and a network connection just to browse a program you could read on a single modern page. Unfortunately, all of this is somewhat excessive if you just want to decide which talks to attend. The Fine Conference App takes program data you already have access to and puts it in a single HTML file, allowing you to browse the conference without installing anything. Organizers can also host that file on an existing web server and give attendees a free planner. There is very little reason to make this complicated.
+Conference organizers often ship a large app that requires an install, an account, and a network connection just to browse a program. Unfortunately, this is excessive if all you want to do is decide which talks to attend. The Fine Conference App takes program data you already have access to and puts it in a single interactive HTML file, allowing you to browse the conference without installing anything. Organizers can also host that file on an existing web server and give attendees a free planner, without any bloat.
 
 ## Features
 
-- **One file.** Everything needed to run the app is included in `conference_app.html`, including the program itself. No external scripts or fonts need to be downloaded, and the app makes no network calls. In other words, once you have the file, conference Wi-Fi is irrelevant.
+- **One file.** Everything needed to run the app is included in `conference_app.html`, including the program itself. No external scripts or fonts need to be downloaded, and the app makes no network calls. Once you have the file, the conference Wi-Fi is irrelevant.
 - **Your own schedule.** Add the sessions you want to attend to *My Schedule*, or pick individual talks if only part of a session interests you. You can also save notes on each talk.
 - **Browsing and search.** You can browse by session or by talk using separate tabs. Search covers the full text, including abstracts—particularly useful when you remember a phrase from a talk but have forgotten its title. Authors and affiliations are searchable as well.
 - **Filters.** If you are only attending on certain days, you can restrict the program to those days. You can also select which types of sessions and talks to show, or hide anything that has already finished.
 - **Storage and sync.** The schedule is stored in your browser, along with your notes and preferences. If you would like to send it to another device, just copy the sync code and share it to your other device. 
-- **Phone and desktop layouts.** On a sufficiently wide screen, you can keep Me open next to the program and adjust its width. A phone has considerably less room, so Me gets its own tab instead. The four tabs—Sessions, Talks, Search, and Me—sit at the bottom.
+- **Phone and desktop layouts.** On a wide screen, you can keep your schedule open next to the program and adjust its width. On a phone, your schedule gets its own tab instead. The four tabs—Sessions, Talks, Search, and Me—sit at the bottom.
 
 ## Usage
 
