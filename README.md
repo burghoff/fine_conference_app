@@ -15,16 +15,16 @@ The Fine Conference App is a free, lightweight planner that can replace clunky c
 
 ## Why
 
-Conference organizers often ship a large app that requires an install, an account, and a network connection just to browse a program. Unfortunately, this is excessive if all you want to do is decide which talks to attend. The Fine Conference App takes program data you already have access to and puts it in a single interactive HTML file, allowing you to browse the conference without installing anything. Organizers can also host that file on an existing web server and give attendees a free planner, without any bloat.
+Conference organizers often ship a large app that requires an install, an account, and a network connection just to browse a program. This is somewhat excessive if all you want to do is decide which talks to attend. The Fine Conference App takes program data you already have access to and puts it in a single interactive HTML file, allowing you to browse the conference without installing anything. Organizers can also host that file on an existing web server and give attendees a free planner, without any bloat.
 
 ## Features
 
 - **One file.** Everything needed to run the app is included in `conference_app.html`, including the program itself. No external scripts or fonts need to be downloaded, and the app makes no network calls. Once you have the file, the conference Wi-Fi is irrelevant.
-- **Your own schedule.** Add the sessions you want to attend to *My Schedule*, or pick individual talks if only part of a session interests you. You can also save notes on each talk.
-- **Browsing and search.** You can browse by session or by talk using separate tabs. Search covers the full text, including abstracts—particularly useful when you remember a phrase from a talk but have forgotten its title. Authors and affiliations are searchable as well.
+- **Your schedule.** Add the sessions you want to attend to *My Schedule*, or pick individual talks if only part of a session interests you. You can also save notes on each talk, which can be exported.
+- **Browsing and search.** You can browse by session or by talk using separate tabs. Search covers the full text, including abstracts. Authors and affiliations are searchable as well.
 - **Filters.** If you are only attending on certain days, you can restrict the program to those days. You can also select which types of sessions and talks to show, or hide anything that has already finished.
 - **Storage and sync.** The schedule is stored in your browser, along with your notes and preferences. If you would like to send it to another device, just copy the sync code and share it to your other device. 
-- **Phone and desktop layouts.** On a wide screen, you can keep your schedule open next to the program and adjust its width. On a phone, your schedule gets its own tab instead. The four tabs—Sessions, Talks, Search, and Me—sit at the bottom.
+- **Phone and desktop layouts.** On a wide screen, you can keep your schedule open next to the program and adjust its width. On a phone, your schedule gets its own tab instead.
 
 ## Usage
 
@@ -68,7 +68,7 @@ The processor reads the downloaded files and converts them into `conference_data
 
 ## Requirements
 
-You need Python 3 for the build pipeline and a modern web browser to open the built app. Python is only needed to create the HTML app; once you have made the app, that is all you need.
+You need Python 3 for the build pipeline and a modern web browser to open the built app. Python is only needed to create the HTML app; once you have that, that is all you need.
 
 ## License and Copyright
 
