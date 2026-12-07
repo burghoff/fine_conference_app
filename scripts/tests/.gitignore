@@ -1,0 +1,9 @@
+# File types
+*.json
+
+# Exceptions
+!fixtures/*.affiliation_sources.json
+
+# Fixtures and goldens of conferences kept out of the repository
+# (fixtures/private/, golden/private/)
+private/

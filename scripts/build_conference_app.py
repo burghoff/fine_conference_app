@@ -7951,7 +7951,7 @@ function renderMe(c) {
 
   // Optional curator credit, shown between the app author above and the
   // split-rights note below, set slightly apart from both. When DATA.curator
-  // carries at least a name, render two lines "<conference> data curated by"
+  // carries at least a name, render two lines "<conference> curated by"
   // / "<name, affiliation>"; the "<name, affiliation>" text links out when a
   // curator.link is supplied, and is plain (still styled muted) when it isn't.
   // The block always ends with the size of the program, "X sessions, Y talks".
@@ -7978,7 +7978,7 @@ function renderMe(c) {
         }, curatorText)
       : document.createTextNode(curatorText);
     about.appendChild(el("div", { class: "me-curator" }, [
-      confName + " data curated by",
+      confName + " curated by",
       el("br"),
       curatorCredit,
       el("br"),

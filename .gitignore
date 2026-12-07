@@ -1,24 +1,8 @@
-# Data directories anywhere in the tree
-data/
+# Rules that apply to the whole repository. The rest sit next to what they
+# cover: conferences/.gitignore and scripts/tests/.gitignore.
 
 # Python cache anywhere
 __pycache__/
 
-# Chrome profiles anywhere
-.chrome_profile/
-
-# File types
-*.json
-*.html
-
-# Exceptions
-!conferences/test2026/test2026_app.html
-!scripts/tests/fixtures/*.affiliation_sources.json
-
-# Conferences kept out of the repository (conferences/private/<slug>/), and
-# their test fixtures and goldens (scripts/tests/{fixtures,golden}/private/)
-private/
-
-
-# Per-conference downloader venvs (machine-specific)
-.runtime/
+# Local assistant settings
+.claude/

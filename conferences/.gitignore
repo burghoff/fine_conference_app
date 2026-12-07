@@ -1,0 +1,18 @@
+# Data directories, one per conference
+data/
+
+# Chrome profiles, one per conference
+.chrome_profile/
+
+# Per-conference downloader venvs (machine-specific)
+.runtime/
+
+# File types
+*.json
+*.html
+
+# Exceptions
+!test2026/test2026_app.html
+
+# Conferences kept out of the repository (private/<slug>/)
+private/
