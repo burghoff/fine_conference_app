@@ -1,3 +1,6 @@
+# Python cache
+__pycache__/
+
 # Data directories, one per conference
 data/
 

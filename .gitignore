@@ -1,8 +1,0 @@
-# Rules that apply to the whole repository. The rest sit next to what they
-# cover: conferences/.gitignore and scripts/tests/.gitignore.
-
-# Python cache anywhere
-__pycache__/
-
-# Local assistant settings
-.claude/
