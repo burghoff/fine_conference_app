@@ -48,11 +48,12 @@ get a working app. The keys below are the contract.
 | Key | Required | Purpose |
 |-----|----------|---------|
 | `conference_name` | Recommended | Page `<title>`, the "My Notes" export header, and the Sessions/Talks page headings (rendered as `"<name> Sessions"` / `"<name> Talks"`). Falls back to `"Conference"` if missing or empty. |
-| `curator` | Optional | Curator credit shown at the bottom of the About section. Omit (or leave the name empty) to show only the app-author line. |
+| `curator` | Optional | Curator credit shown at the top of the About section, with the conference's name. Omit (or leave the name empty) to show the conference's name without one. |
 | `sessions` | **Yes** | The list of sessions, in program order. Each session carries its own talks (see [`sessions[]`](#sessions)); there is no separate list of talks. |
 | `session_types` | Optional | Type registry and colors for the Sessions tab. Built-in defaults used if absent. |
 | `talk_types` | Optional | Type registry and colors for the Talks tab. Built-in defaults used if absent. |
 | `affiliation_sources` | Optional | One flat, de-duplicated list of raw affiliation strings the affiliation shortener learns from. |
+| `maps` | Optional | Mapped venue floors for the app's Map view: the curator's mapping, which the processor passes through from a constant. A floor either points into a floor plan in `data/` or carries its outlines. See [Venue maps](#venue-maps-optional). |
 | `acronyms` | Optional | Map of `UPPERCASE -> canonical` acronym casings to preserve through the builder's ALL-CAPS title recasing. Use for acronym-only titles (e.g. single-word session/thrust names) that never appear mixed-case for the builder to learn. Entries override the learned/curated casings. |
 
 ## Timestamps
@@ -295,16 +296,19 @@ slate/pink` for talks).
 
 ## `curator` (optional)
 
-An optional credit shown at the bottom of the app's About section. When
-present (and carrying a non-empty `name`), the app renders a line just below
-the app name:
+An optional credit shown in the About section of the app's Me page. The
+section opens with the conference; when `curator` is present (and carries a
+non-empty `name`), that block reads:
 
 ```
-The Fine Conference App v0.1
-
-<conference_name> curated by <name>, <affiliation>
-App by David Burghoff, UT Austin
+<conference_name> curated by
+<name>, <affiliation>
+<N> sessions, <M> talks
 ```
+
+Without a curator it is the conference's name over the same count. Below it
+come the buttons (Map, when the conference has a venue map, and Reset), then
+the app's name and author, then the license and copyright note.
 
 The `<name>, <affiliation>` text links to `link` when one is supplied, and is
 shown as plain (muted) text when it isn't.
@@ -319,11 +323,10 @@ shown as plain (muted) text when it isn't.
 
 | Field | Required | Notes |
 |-------|----------|-------|
-| `name` | **Yes** (within the block) | Curator display name. If this is empty or the whole `curator` block is absent, no curator line is shown — the About section stays as the app name plus the app-author line. |
+| `name` | **Yes** (within the block) | Curator display name. If this is empty or the whole `curator` block is absent, no curator line is shown — the About section opens with the conference's name alone. |
 | `affiliation` | Optional | Appended after the name as `"<name>, <affiliation>"`. Omitted (with its comma) when empty. |
 | `link` | Optional | If present, the `"<name>, <affiliation>"` text becomes a link to this URL; otherwise it is plain text. |
 
-If there is no curator, the About section is left exactly as-is.
 
 ---
 
@@ -348,6 +351,63 @@ so each entry is a single affiliation string.
 The list is optional; supply whatever raw forms you have. Without it (or without
 `build_affiliation_map.py`), the builder still works using a keyword heuristic
 to shorten affiliations.
+
+---
+
+## Venue maps (optional)
+
+A conference can ship a map of its venue. In the app, the room on a session or
+talk detail page then becomes a link that opens a Map view: the room's floor,
+with that room highlighted, the hallways around it, and the nearest restrooms,
+stairs, elevators and entrances.
+
+`maps` is a list of floors, each a list of mapped areas. A floor takes its
+outlines from the venue's floor plan when the venue publishes a vector one:
+it names the plan, a file the fetcher downloaded into `data/`, and each area
+gives a point on it. The builder reads the outline the plan draws around each
+point when it builds the app.
+
+```json
+"maps": [
+  {
+    "building": "Example Hotel",
+    "floor": "Level 2",
+    "plan": {"file": "venue_floor_plan.pdf", "page": 3},
+    "areas": [
+      {"kind": "room", "name": "Maple A", "at": [155, 150]},
+      {"kind": "hall", "at": [300, 236]}
+    ]
+  }
+]
+```
+
+Where there is no vector plan, the floor has no `plan` and each area carries
+an outline the curator mapped by hand:
+
+```json
+      {"kind": "room", "name": "Maple A",
+       "points": [[80, 90], [230, 90], [230, 210], [80, 210]]}
+```
+
+A floor may also give `align`, a few named points by which the builder lines
+up the floors of one building, and `building_short` and `floor_short`,
+shorter forms of its names for where the full ones do not fit. A staircase or
+escalator may give `to`, the floor it leads to, and is then drawn with an
+arrow that opens that floor. An elevator, when tapped, lists the floors of
+the map it stops at: the builder finds them on floors that are lined up, and
+an elevator may give `to`, a list of floor names, in their place.
+
+Unlike the rest of the file, `maps` is not parsed out of `data/`. The curator
+writes it once, in the processor, as a `VENUE_MAPS` constant, which the
+processor writes out unchanged under `maps`. `VENUE_MAPS.md`, next to this
+document, is the full spec: what to map, the two ways of mapping, the
+coordinate conventions, every field, and how to check the result.
+
+The link between the program and the map is the `location` string of each
+session and talk. The builder matches those strings to the mapped rooms by
+name, keeps only the rooms the program uses, and reports in its `[map]` log
+lines any location it could not place. A location with no room on the map is
+shown as plain text, as it always was.
 
 ---
 

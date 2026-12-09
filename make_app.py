@@ -26,8 +26,8 @@
 This script lives at the root of the repository and operates on a conference
 SUBDIRECTORY (or several) named on the command line. Conference subdirectories
 live in `conferences/`; the shared pipeline this script drives
-(build_conference_app.py, build_affiliation_map.py, item_ids.py) is in
-`scripts/`:
+(build_conference_app.py, build_affiliation_map.py, item_ids.py,
+venue_map_vector.py) is in `scripts/`:
 
     python make_app.py cleo2026
     python make_app.py cleo2025
@@ -202,6 +202,10 @@ PAPERS_DATA_DIR_ENV = "FCA_PAPERS_DATA_DIR"
 # Environment variable naming the file the builder remembers this conference's
 # ids in, from one build to the next (see item_ids.py): <sub>/ids_<sub>.json.
 IDS_FILE_ENV = "FCA_IDS_FILE"
+# Environment variable naming the conference's data/ directory for the
+# builder, which reads a venue floor plan from it when the venue map takes
+# its outlines from one (see scripts/docs/VENUE_MAPS.md).
+DATA_DIR_ENV = "FCA_DATA_DIR"
 PAPERS_HTML_SUFFIX = "_papers"
 # Historically build_affiliation_map.py dropped this map file next to itself in
 # SCRIPTS_DIR and we moved it into the conference's data/ directory. The builder is now
@@ -837,7 +841,8 @@ def _build_one(subdir_name: str, force_download: bool, force_process: bool) -> "
     try:
         # The builder reads conference_data.json at IMPORT time, so the JSON
         # must already be staged in scripts/ before we import it — which it is now.
-        ids_env = {IDS_FILE_ENV: str(subdir / f"ids_{subdir.name}.json")}
+        ids_env = {IDS_FILE_ENV: str(subdir / f"ids_{subdir.name}.json"),
+                   DATA_DIR_ENV: str(data_dir)}
         _run_builder("make_builder", env_overrides=ids_env)
         if not built_html.exists():
             _die(f"builder finished but {built_html} was not produced.")

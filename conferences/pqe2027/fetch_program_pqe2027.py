@@ -31,12 +31,21 @@ builder's client script fetches a per-page JSON description from its asset
 server and builds the viewer from that. So the download is a three-hop chain,
 all plain HTTP (no browser needed):
 
-  1. GET the Program page (saved as data/program.html). Its HTML embeds the
-     address of the asset server's "features" JSON for this very page.
+  1. GET the Program page. Its HTML embeds the address of the asset server's
+     "features" JSON for this very page. The page is only a stepping stone:
+     it is held in memory and not saved.
   2. GET that JSON (saved as data/program_page.json). It holds the page's
      component tree, including the document viewer's `url`.
   3. GET the PDF at that `url` -> data/program.pdf (REQUIRED; the processor's
      only source of record).
+
+One more file is downloaded, straight from the venue's own site: the venue's
+floor plan (data/venue_floor_plan.pdf), a vector drawing the builder takes the
+outlines of the app's venue map from. It is optional: if it can't be had, the
+script says so and carries on, and the app is built without a map.
+
+Only what the processor or the builder reads is left in data/: the two PDFs
+and the page JSON.
 
 If the chain breaks (the site changes its scaffolding, say), the script says
 which hop failed and how to fetch the PDF by hand: open the Program page in a
@@ -58,9 +67,16 @@ PROGRAM_URL = "https://www.pqeconference.com/program"
 # make_app.py expects). The downloader writes here; the processor reads here.
 SCRIPT_DIR = Path(__file__).resolve().parent
 DATA_DIR = SCRIPT_DIR / "data"
-PAGE_HTML = DATA_DIR / "program.html"
 PAGE_JSON = DATA_DIR / "program_page.json"
 PROGRAM_PDF = DATA_DIR / "program.pdf"
+# The venue's floor plan, on the venue's own site. The processor's VENUE_MAPS
+# says which pages and points of it make up the app's venue map.
+VENUE_PLAN_URL = ("https://cms.snowbird.com/sites/default/files/2026-02/"
+                  "the_cliff_lodge_group_sales_floorplan_26.pdf")
+VENUE_PLAN_PDF = DATA_DIR / "venue_floor_plan.pdf"
+# Files an earlier version of this downloader left in data/ that nothing
+# reads. A successful run removes them.
+LEFTOVERS = [DATA_DIR / "program.html"]
 
 # A normal desktop UA. A realistic one is the safest default against any
 # bot filter in front of the site.
@@ -134,6 +150,28 @@ def _pdf_url(page_json: str) -> str | None:
     return m.group(0).replace("\\/", "/")
 
 
+def fetch_venue_plan() -> None:
+    """Download the venue's floor plan. The map is an extra, so a failure
+    only warns, and a copy from an earlier run is left as it is."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    print(f"[fetch] downloading {VENUE_PLAN_URL}", flush=True)
+    try:
+        pdf = _get(VENUE_PLAN_URL, timeout=120)
+    except Exception as e:
+        print(f"[fetch] WARNING: could not download the venue floor plan "
+              f"({e}); the app is built without a map unless "
+              f"{VENUE_PLAN_PDF.name} is already in data/.", flush=True)
+        return
+    if not pdf.startswith(b"%PDF"):
+        print("[fetch] WARNING: the venue floor plan's address did not return "
+              "a PDF; the app is built without a map unless "
+              f"{VENUE_PLAN_PDF.name} is already in data/.", flush=True)
+        return
+    VENUE_PLAN_PDF.write_bytes(pdf)
+    print(f"[fetch] wrote {VENUE_PLAN_PDF.name} ({len(pdf):,} bytes)",
+          flush=True)
+
+
 def fetch() -> None:
     DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -142,8 +180,6 @@ def fetch() -> None:
         page = _get(PROGRAM_URL)
     except Exception as e:  # network error, 404, etc.
         _fail("program page", f"could not download {PROGRAM_URL}: {e}")
-    PAGE_HTML.write_bytes(page)
-    print(f"[fetch] wrote {PAGE_HTML.name} ({len(page):,} bytes)", flush=True)
     page_text = page.decode("utf-8", errors="replace")
 
     json_url = _page_json_url(page_text)
@@ -171,6 +207,11 @@ def fetch() -> None:
         _fail("program PDF", f"{pdf_url} did not return a PDF.")
     PROGRAM_PDF.write_bytes(pdf)
     print(f"[fetch] wrote {PROGRAM_PDF.name} ({len(pdf):,} bytes)", flush=True)
+    for old in LEFTOVERS:
+        if old.exists():
+            old.unlink()
+            print(f"[fetch] removed {old.name} (nothing reads it)", flush=True)
+    fetch_venue_plan()
     print("[fetch] done.", flush=True)
 
 

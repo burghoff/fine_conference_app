@@ -39,9 +39,13 @@ description: The site builder's JSON description of the Program page, which
   without it a built-in name is used.
 manual: Not needed by hand; it is a by-product of the automatic download.
 
-[file: program.html]
+[file: venue_floor_plan.pdf]
 required: no
 produced_by: fetch_program_pqe2027.py
-description: The Program web page itself, saved as HTML. OPTIONAL: kept for
-  reference only (it carries no program content); the processor ignores it.
-manual: Not needed by hand; it is a by-product of the automatic download.
+description: The venue's floor plan, a PDF with one drawn page per level of
+  the building. OPTIONAL: the builder takes the outlines of the app's venue
+  map from it (the processor's VENUE_MAPS names the pages and the points);
+  without it the app is built without a map.
+manual: Download
+  https://cms.snowbird.com/sites/default/files/2026-02/the_cliff_lodge_group_sales_floorplan_26.pdf
+  and save it as data/venue_floor_plan.pdf .

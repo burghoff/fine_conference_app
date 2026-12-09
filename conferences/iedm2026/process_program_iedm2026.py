@@ -59,7 +59,9 @@ conference's program book. The parts the processor reads, in page order:
 Fonts carry the structure: headings and paper titles are bold, running
 headers are small, affiliation markers and sub/superscripts are smaller
 still and vertically offset. No program content is hard-coded here; every
-title, name and room comes out of the PDF at runtime.
+title, name and room comes out of the PDF at runtime. The one thing not read
+from data/ is VENUE_MAPS, the curator's mapping of the venue, which carries
+the venue's own names for its building, floors and rooms.
 
 Run:  python process_program_iedm2026.py   (or let make_app.py run it).
 """
@@ -130,6 +132,179 @@ GENRE_CODES = {"FS": "Focus Session", "EP": "Evening Panel"}
 ROOM_EXPANSIONS = [
     (re.compile(r"^Cont\b\.?", re.I), "Continental"),
     (re.compile(r"^Grand\s+([A-Z])$", re.I), r"Grand Ballroom \1"),
+]
+
+# The venue map: the curator's mapping of the venue (scripts/docs/VENUE_MAPS.md),
+# written out unchanged as "maps". Each floor is in the units of its own
+# plan, and is drawn with north at the bottom, as the venue draws it.
+#
+# References:
+#   https://www.oah.org/site/assets/documents/SF%20Union%20Square%20Hotel%20Map%20opt.pdf
+#   https://www.archaeological.org/wp-content/uploads/2026/02/2026-AM-Program-LR.pdf
+#
+# Judgements a reviser should know about:
+#   - The lounge the program uses is mapped as a room: the whole strip along
+#     the east wall. The lounges south, west and north of the ballroom are
+#     hallway, and with it they ring the ballroom: the north lounge runs on
+#     past the ballroom to a passage that comes down from the west lounge.
+#     The flat plans leave that run and that passage unlabelled.
+#   - The speaker ready room is not one of the program's locations, so it is
+#     marked "always". It is on the west side of that passage, and is mapped
+#     in proportion to the ballroom beside it, since the flat plans do not
+#     draw it.
+#   - The room in the northwest is the block its plan outlines with dividers;
+#     the open floor around it, which the plan labels as its foyer, is hallway.
+#   - The plans draw the bank of elevators beside the escalators as a
+#     cluster of cars set at angles; four of them are mapped.
+#   - The escalators, the stair round them and those elevator cars run
+#     through both floors, and the two plans draw them a few units apart. The
+#     upper floor's are the lower floor's carried up, so that they stay where
+#     they are from one floor to the next.
+#   - The short flights either side of the restrooms are the steps between the
+#     corridor and the foyer below it.
+#   - The two floors are at different scales. The upper one runs the whole
+#     depth of the building, so the "align" points are the two ends of the
+#     building's west wall (the north one squared off) and one car of
+#     elevator bank 2.
+VENUE_MAPS = [
+    {"building": "Hilton San Francisco Union Square",
+     "building_short": ["Hilton SF Union Square", "Hilton"],
+     "floor": "Ballroom Level",
+     "align": {"southwest corner": [562, 167.5],
+               "northwest corner": [562, 490.3],
+               "elevator 2": [514.6, 423.5]},
+     "areas": [
+        {"kind": "hall", "points": [[118.3, 167.5], [296.6, 167.5], [296.6,
+         302], [353, 302], [353, 284], [445.4, 284], [445.4, 302], [540, 302],
+         [540, 315], [472, 315], [472, 351], [533.3, 351], [533.3, 358.3],
+         [541, 367], [544.6, 376], [544.6, 385], [541, 394], [534.6, 401.7],
+         [534.6, 411.3], [532, 411.3], [532, 462], [353, 462], [353, 351],
+         [333, 351], [333, 317.6], [269.2, 317.6], [269.2, 192], [247.5, 192],
+         [247.5, 233.3], [236.7, 233.3], [236.7, 192], [118.3, 192]], "holes":
+         [[[370.4, 315], [457, 315], [457, 351], [370.4, 351]], [[363, 380.6],
+         [452, 380.6], [452, 447], [363, 447]]]},
+        {"kind": "hall", "points": [[118.3, 465], [269.2, 465], [269.2,
+         317.6], [279, 317.6], [279, 490.3], [118.3, 490.3]]},
+        {"kind": "room", "name": "East Lounge", "points": [[65.8, 167.5],
+         [118.3, 167.5], [118.3, 490.3], [65.8, 490.3]]},
+        {"kind": "room", "name": "Speaker Ready", "always": True, "points":
+         [[279, 317.6], [296.6, 317.6], [296.6, 389], [279, 389]]},
+        {"kind": "room", "name": "Continental 1", "points": [[169.2, 192],
+         [198, 192], [198, 239.5], [169.2, 239.5]]},
+        {"kind": "room", "name": "Continental 2", "points": [[144.3, 192],
+         [169.2, 192], [169.2, 239.5], [144.3, 239.5]]},
+        {"kind": "room", "name": "Continental 3", "points": [[118.3, 192],
+         [144.3, 192], [144.3, 239.5], [118.3, 239.5]]},
+        {"kind": "room", "name": "Continental 4", "points": [[118.3, 239.5],
+         [212.8, 239.5], [212.8, 301.8], [118.3, 301.8]]},
+        {"kind": "room", "name": "Continental 5", "points": [[118.3, 301.8],
+         [212.8, 301.8], [212.8, 358.7], [118.3, 358.7]]},
+        {"kind": "room", "name": "Continental 6", "points": [[118.3, 358.7],
+         [212.8, 358.7], [212.8, 416.3], [118.3, 416.3]]},
+        {"kind": "room", "name": "Continental 7", "points": [[118.3, 416.3],
+         [145.5, 416.3], [145.5, 465], [118.3, 465]]},
+        {"kind": "room", "name": "Continental 8", "points": [[145.5, 416.3],
+         [171.2, 416.3], [171.2, 465], [145.5, 465]]},
+        {"kind": "room", "name": "Continental 9", "points": [[171.2, 416.3],
+         [198, 416.3], [198, 465], [171.2, 465]]},
+        {"kind": "room", "name": "Imperial A", "points": [[353, 179.4], [403,
+         179.4], [403, 284], [353, 284]]},
+        {"kind": "room", "name": "Imperial B", "points": [[403, 179.4],
+         [445.4, 179.4], [445.4, 284], [403, 284]]},
+        {"kind": "room", "name": "Yosemite", "points": [[363, 380.6], [452,
+         380.6], [452, 447], [363, 447]]},
+        {"kind": "restroom", "points": [[209.7, 192], [236.7, 192], [236.7,
+         201.5], [227.5, 201.5], [227.5, 233.3], [209.7, 233.3]]},
+        {"kind": "restroom", "points": [[370.4, 326], [412, 326], [412, 351],
+         [370.4, 351]]},
+        {"kind": "restroom", "points": [[412, 326], [457, 326], [457, 351],
+         [412, 351]]},
+        {"kind": "elevator", "points": [[227.5, 201.5], [236.7, 201.5],
+         [236.7, 212.5], [227.5, 212.5]]},
+        {"kind": "elevator", "points": [[227.5, 212.5], [236.7, 212.5],
+         [236.7, 223], [227.5, 223]]},
+        {"kind": "elevator", "points": [[227.5, 223], [236.7, 223], [236.7,
+         233.3], [227.5, 233.3]]},
+        {"kind": "elevator", "points": [[247.5, 201.5], [258.3, 201.5],
+         [258.3, 212.5], [247.5, 212.5]]},
+        {"kind": "elevator", "points": [[247.5, 212.5], [258.3, 212.5],
+         [258.3, 223], [247.5, 223]]},
+        {"kind": "elevator", "points": [[247.5, 223], [258.3, 223], [258.3,
+         233.3], [247.5, 233.3]]},
+        {"kind": "elevator", "points": [[479, 315], [490, 315], [490, 324.6],
+         [479, 324.6]]},
+        {"kind": "elevator", "points": [[490, 315], [500.6, 315], [500.6,
+         324.6], [490, 324.6]]},
+        {"kind": "elevator", "points": [[500.6, 315], [511, 315], [511,
+         324.6], [500.6, 324.6]]},
+        {"kind": "elevator", "points": [[511, 315], [521, 315], [521, 324.6],
+         [511, 324.6]]},
+        {"kind": "elevator", "points": [[521, 315], [531, 315], [531, 324.6],
+         [521, 324.6]]},
+        {"kind": "elevator", "points": [[531, 315], [540, 315], [540, 324.6],
+         [531, 324.6]]},
+        {"kind": "elevator", "points": [[511, 419.6], [518.2, 419.6], [518.2,
+         427.5], [511, 427.5]]},
+        {"kind": "elevator", "points": [[504.8, 422.7], [510, 427.5], [503.5,
+         434], [498.8, 429]]},
+        {"kind": "elevator", "points": [[495.2, 434.6], [503.5, 434.6],
+         [503.5, 443], [495.2, 443]]},
+        {"kind": "elevator", "points": [[517.9, 438.8], [525, 444.6], [520,
+         450.8], [513.3, 443.3]]},
+        {"kind": "escalator", "points": [[66, 250], [73.7, 250], [73.7,
+         270.3], [66, 270.3]]},
+        {"kind": "escalator", "points": [[66, 402.5], [73.7, 402.5], [73.7,
+         423], [66, 423]]},
+        {"kind": "escalator", "points": [[389.4, 284.6], [427.4, 284.6],
+         [427.4, 297.6], [389.4, 297.6]]},
+        {"kind": "escalator", "points": [[507.7, 373.3], [516.8, 373.3],
+         [516.8, 397], [507.7, 397]]},
+        {"kind": "escalator", "points": [[520, 373.3], [529.3, 373.3], [529.3,
+         397], [520, 397]]},
+        {"kind": "stairs", "points": [[80.8, 168], [95, 168], [95, 196.3],
+         [80.8, 196.3]]},
+        {"kind": "stairs", "points": [[80.8, 461.7], [95, 461.7], [95, 490.3],
+         [80.8, 490.3]]},
+        {"kind": "stairs", "points": [[277.4, 168], [292, 168], [292, 196],
+         [277.4, 196]]},
+        {"kind": "stairs", "points": [[357, 316.6], [370.4, 316.6], [370.4,
+         339.4], [357, 339.4]]},
+        {"kind": "stairs", "points": [[457, 316], [472, 316], [472, 326],
+         [457, 326]]},
+        {"kind": "stairs", "points": [[533.3, 358.3], [541, 367], [544.6,
+         376], [544.6, 385], [541, 394], [534.6, 401.7], [534.6, 394], [538.5,
+         386], [538.5, 375], [533.3, 366]]},
+    ]},
+    {"building": "Hilton San Francisco Union Square",
+     "floor": "Grand Ballroom Level",
+     "align": {"southwest corner": [438.6, 167.4],
+               "northwest corner": [438.6, 583.6],
+               "elevator 2": [377.5, 497.5]},
+     "areas": [
+        {"kind": "hall", "points": [[323.6, 378.6], [367, 378.6], [367, 406],
+         [401.6, 406], [401.6, 413.4], [411.5, 424.6], [416.2, 436.2], [416.2,
+         447.8], [411.5, 459.4], [403.3, 469.4], [403.3, 525], [399.4, 525],
+         [399.4, 550], [323.6, 550]]},
+        {"kind": "room", "name": "Grand Ballroom B", "points": [[162.6,
+         167.4], [323.6, 167.4], [323.6, 446.4], [162.6, 446.4]]},
+        {"kind": "room", "name": "Grand Ballroom A", "points": [[162.6,
+         446.4], [323.6, 446.4], [323.6, 583.6], [162.6, 583.6]]},
+        {"kind": "elevator", "points": [[372.8, 492.4], [382.1, 492.4],
+         [382.1, 502.6], [372.8, 502.6]]},
+        {"kind": "elevator", "points": [[364.8, 496.4], [371.6, 502.6],
+         [363.2, 511], [357.1, 504.6]]},
+        {"kind": "elevator", "points": [[352.5, 511.8], [363.2, 511.8],
+         [363.2, 522.6], [352.5, 522.6]]},
+        {"kind": "elevator", "points": [[381.7, 517.2], [390.9, 524.7],
+         [384.4, 532.7], [375.8, 523]]},
+        {"kind": "escalator", "points": [[368.6, 432.7], [380.3, 432.7],
+         [380.3, 463.3], [368.6, 463.3]]},
+        {"kind": "escalator", "points": [[384.4, 432.7], [396.4, 432.7],
+         [396.4, 463.3], [384.4, 463.3]]},
+        {"kind": "stairs", "points": [[401.6, 413.4], [411.5, 424.6], [416.2,
+         436.2], [416.2, 447.8], [411.5, 459.4], [403.3, 469.4], [403.3,
+         459.4], [408.3, 449.1], [408.3, 434.9], [401.6, 423.3]]},
+    ]},
 ]
 
 
@@ -1201,6 +1376,8 @@ def main() -> None:
     }
     if CURATOR:
         data["curator"] = CURATOR
+    if VENUE_MAPS:
+        data["maps"] = VENUE_MAPS
     OUTPUT_JSON.write_text(
         json.dumps(data, indent=2, ensure_ascii=False),
         encoding="utf-8")

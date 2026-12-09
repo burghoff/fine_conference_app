@@ -134,6 +134,84 @@ TALK_TYPES = [
      "fg": "#0d9488", "bg_light": "#d6f3ef", "bg_dark": "#102b27"},
 ]
 
+# The venue map (scripts/docs/VENUE_MAPS.md), written out unchanged as "maps".
+# The venue publishes its floor plan as a vector drawing, so no outline is
+# kept here. Each floor names its page of the plan in data/, each area gives
+# one point on that page (in points, x to the right and y down from the
+# page's top-left corner), and the builder takes the outline the plan draws
+# around that point. Rooms that point into one divisible hall are cut apart
+# along the dividers the plan draws, which is why a section the program does
+# not use is listed too. The builder links the rooms to the program's
+# locations by name and drops the ones no location names. The two floors are
+# drawn at slightly different sizes and places on their pages, so each gives
+# the same three points under "align" (the middle of each bank of elevators
+# and the east tip of the south rooms), and the builder lines them up.
+# The stairs beside the west elevators and the escalators join the two floors
+# and carry an arrow ("to"): the stairs climb towards the north-east, the
+# escalators towards the south-west.
+VENUE_MAPS = [
+    {"building": "The Cliff Lodge", "floor": "Lower Level L1",
+     "building_short": ["Cliff Lodge", "Cliff"],
+     "floor_short": ["L1"],
+     "plan": {"file": "venue_floor_plan.pdf", "page": 2},
+     "align": {"west elevators": [250.9, 344.0],
+               "east elevators": [454.5, 199.2],
+               "south rooms tip": [237.5, 364.1]},
+     "areas": [
+        {"kind": "hall", "at": [313, 252]},
+        {"kind": "room", "name": "Ballroom 1", "at": [216, 252]},
+        {"kind": "room", "name": "Ballroom 2", "at": [248, 222]},
+        {"kind": "room", "name": "Ballroom 3", "at": [279, 190]},
+        {"kind": "room", "name": "Golden Cliff", "at": [90, 351]},
+        {"kind": "room", "name": "Magpie B", "at": [169, 361]},
+        {"kind": "room", "name": "Magpie A", "at": [204, 361]},
+        {"kind": "restroom", "who": "women", "at": [203, 316]},
+        {"kind": "restroom", "who": "men", "at": [222, 316]},
+        {"kind": "elevator", "at": [254, 341]},
+        {"kind": "elevator", "at": [248, 347]},
+        {"kind": "elevator", "at": [444, 198]},
+        {"kind": "elevator", "at": [444, 207]},
+        {"kind": "elevator", "at": [465, 189]},
+        {"kind": "elevator", "at": [465, 199]},
+        {"kind": "stairs", "at": [260, 348],
+         "to": {"Lobby Level L": [276, 332]}},
+        {"kind": "stairs", "at": [284, 257]},
+        {"kind": "stairs", "at": [368, 269]},
+        {"kind": "escalator", "at": [366, 306],
+         "to": {"Lobby Level L": [345, 330]}},
+        {"kind": "escalator", "at": [371, 311],
+         "to": {"Lobby Level L": [345, 330]}},
+        {"kind": "entrance", "name": "Main Entrance", "at": [420.6, 289.7]},
+    ]},
+    {"building": "The Cliff Lodge", "floor": "Lobby Level L",
+     "floor_short": ["Lobby"],
+     "plan": {"file": "venue_floor_plan.pdf", "page": 3},
+     "align": {"west elevators": [246.8, 375.1],
+               "east elevators": [453.0, 226.5],
+               "south rooms tip": [233.1, 395.1]},
+     "areas": [
+        {"kind": "hall", "at": [300, 300]},
+        {"kind": "room", "name": "Wasatch A", "at": [205, 392]},
+        {"kind": "room", "name": "Wasatch B", "at": [160, 392]},
+        {"kind": "restroom", "who": "women", "at": [317, 266]},
+        {"kind": "restroom", "who": "men", "at": [268, 326]},
+        {"kind": "elevator", "at": [250, 372]},
+        {"kind": "elevator", "at": [244, 378]},
+        {"kind": "elevator", "at": [443, 225]},
+        {"kind": "elevator", "at": [443, 234]},
+        {"kind": "elevator", "at": [463, 217]},
+        {"kind": "elevator", "at": [463, 226]},
+        {"kind": "stairs", "at": [263, 372],
+         "to": {"Lower Level L1": [247, 388]}},
+        {"kind": "stairs", "at": [276, 284]},
+        {"kind": "stairs", "at": [333, 390]},
+        {"kind": "escalator", "at": [353, 343],
+         "to": {"Lower Level L1": [380, 322]}},
+        {"kind": "escalator", "at": [364, 347],
+         "to": {"Lower Level L1": [380, 322]}},
+    ]},
+]
+
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -1016,6 +1094,8 @@ def main() -> None:
         data["curator"] = cur
     if prog.aff_pool:
         data["affiliation_sources"] = sorted(prog.aff_pool)
+    if VENUE_MAPS:
+        data["maps"] = VENUE_MAPS
 
     OUTPUT_JSON.write_text(
         json.dumps(data, indent=2, ensure_ascii=False),

@@ -24,8 +24,7 @@
 """
 process_program_irmmwthz2026.py — PROCESS ONLY.
 
-The "processor" half of the pipeline. It reads the HTML pages the downloader
-saved into data/ (no network, no browser) and emits the conference_data.json
+The "processor" half of the pipeline. It reads the files kept in data/ (no network, no browser) and emits the conference_data.json
 that the shared builder consumes.
 
 Source of record — data/overview_by_days_and_halls.html — is the conference's
@@ -51,14 +50,25 @@ Optional enrichment pages (each simply skipped when absent from data/):
                               on <Weekday>, <D>th of <Month> at <time> …", each
                               followed by a "Location: <venue>" list item and an
                               address line.  -> standalone Event sessions.
-  - student_workshop.html   — "<Month> <D>" heading, a venue line, then one
-                              paragraph per hour: time range / speaker /
-                              affiliation / title (a lunch paragraph carries a
-                              time range and a label only). -> one Tutorial
-                              session with Tutorial talks (lunch = Event row).
+  - student_workshop.html   — "<Month> <D>" heading, the venue, then one
+                              block per hour: time range / speaker /
+                              affiliation / title (a lunch block carries a
+                              time range and a label, with or without a note).
+                              The site has served this page in two layouts
+                              (lines of a paragraph, later one element per
+                              line); both are read. -> one Tutorial session
+                              with Tutorial talks (lunch = Event row).
   - reviewers_reception.html — a card of "<label> / <value>" rows (Date, Time,
                               Location, Admission) plus a notice. -> one Event
                               session.
+  - agenda.json             — the conference's public agenda, as the JSON its
+                              page is drawn from: nested lists and objects
+                              holding one object per entry, with a "name", a
+                              "place" and a "calendar_stime" of the shape
+                              "<YYYY-MM-DD> <HH:MM:SS>". Only the rooms are
+                              read. -> the `location` of the sessions the
+                              overview page lists without a hall (the plenary
+                              card and the poster blocks).
 
 Type mapping onto the standard taxonomy: the per-hall oral sessions are
 Technical; their "Keynote" rows (the 30-minute solicited opener of each
@@ -67,7 +77,9 @@ card is a Plenary session with Plenary talks; poster sessions/boards are
 Poster; the student workshop is Tutorial; social events are Event.
 
 Nothing from the program (titles, names, affiliations, session titles, halls)
-is hardcoded here; it is all extracted from the saved pages at runtime.
+is hardcoded here; it is all extracted from the saved pages at runtime. The one
+thing not read from data/ is VENUE_MAPS, the curator's mapping of the venue,
+which carries the venue's own names for its building, floors and rooms.
 
 Output (next to this script):
     conference_data.json
@@ -79,6 +91,7 @@ import json
 import re
 import subprocess
 import sys
+import unicodedata
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -97,6 +110,7 @@ OVERVIEW_HTML = DATA_DIR / "overview_by_days_and_halls.html"
 SOCIAL_HTML = DATA_DIR / "social_program.html"
 WORKSHOP_HTML = DATA_DIR / "student_workshop.html"
 RECEPTION_HTML = DATA_DIR / "reviewers_reception.html"
+AGENDA_JSON = DATA_DIR / "agenda.json"
 OUTPUT_JSON = SCRIPT_DIR / "conference_data.json"
 
 # Display name shown as the page title and the "<name> Sessions/Talks"
@@ -147,6 +161,90 @@ TALK_TYPES = [
 
 # The program's row kinds -> talk color tokens.
 KIND_COLOR = {"keynote": "indigo", "oral": "sky", "plenary": "orange"}
+
+# The venue map: the curator's mapping of the venue (scripts/docs/VENUE_MAPS.md),
+# written out unchanged as "maps". Coordinates are pixels, with north at the
+# top; the second floor is drawn a little smaller than the first.
+#
+# References:
+#   https://ecclesalumnihouse.utah.edu/wp-content/uploads/2026/09/Space-Layouts-and-Capacities.pdf
+#
+# Judgements a reviser should know about:
+#   - The ballroom's two divider lines are placed by the section widths in
+#     the venue's room-layout sheet, clear of the wall recesses that repeat
+#     once per section.
+#   - The elevator is the crossed box drawn at the same spot on both floors. A
+#     second crossed box, in the first floor's back-of-house wall, has no match
+#     upstairs and is left off.
+#   - Only the open stair is mapped. The walled stair beside it is drawn with
+#     steps on the first floor only.
+#   - Only the named entrance is mapped, not the other outside doors.
+#   - The second-floor hallway runs round the opening over the first-floor
+#     lobby; the opening and the walled block next to it are the hallway's
+#     first hole, the block of small rooms west of the boardroom pair its
+#     second.
+#   - Which restroom is whose is as the doors are signed. The middle one
+#     upstairs is not known and is left unsigned.
+#   - The "align" points are the two hallway alcoves that sit one above the
+#     other on both floors: the two corners of the one at the north end, and
+#     the outer corner of the one south of the stairs.
+VENUE_MAPS = [
+    {"building": "Eccles Alumni House", "floor": "First Floor",
+     "align": {"north alcove, west": [466, 743],
+               "north alcove, east": [573, 743],
+               "south alcove": [466, 1442]},
+     "areas": [
+        {"kind": "hall",
+         "points": [[466, 743], [573, 743], [573, 782], [774, 782],
+                    [774, 1140], [1005, 1140], [1005, 1166], [774, 1166],
+                    [774, 1442], [466, 1442], [466, 1240], [576, 1240],
+                    [576, 832], [466, 832]]},
+        {"kind": "room", "name": "Dumke",
+         "points": [[80, 743], [466, 743], [466, 942], [80, 942]]},
+        {"kind": "room", "name": "Henriksen",
+         "points": [[82, 1372], [466, 1372], [466, 1562], [82, 1562]]},
+        {"kind": "stairs",
+         "points": [[612, 1023], [658, 1023], [658, 1165], [612, 1165]]},
+        {"kind": "elevator",
+         "points": [[466, 1155], [529, 1155], [529, 1240], [466, 1240]]},
+        {"kind": "restroom", "who": "women",
+         "points": [[818, 1166], [912, 1166], [912, 1288], [818, 1288]]},
+        {"kind": "restroom", "who": "men",
+         "points": [[912, 1166], [1005, 1166], [1005, 1288], [912, 1288]]},
+        {"kind": "entrance", "name": "Front Entrance", "at": [640, 782]},
+    ]},
+    {"building": "Eccles Alumni House", "floor": "Second Floor",
+     "align": {"north alcove, west": [1543, 754],
+               "north alcove, east": [1641, 754],
+               "south alcove": [1543, 1390]},
+     "areas": [
+        {"kind": "hall",
+         "points": [[1543, 754], [1641, 754], [1641, 794], [1829, 794],
+                    [1829, 526], [1926, 526], [1926, 793], [1957, 793],
+                    [1957, 1142], [1826, 1142], [1826, 1390], [1543, 1390]],
+         "holes": [[[1576, 838], [1782, 838], [1782, 1208], [1641, 1208],
+                    [1641, 979], [1576, 979]],
+                   [[1826, 838], [1920, 838], [1920, 1115], [1826, 1115]]]},
+        {"kind": "room", "name": "Ballroom A",
+         "points": [[1223, 1253], [1543, 1253], [1543, 1504], [1223, 1504]]},
+        {"kind": "room", "name": "Ballroom B",
+         "points": [[1223, 999], [1543, 999], [1543, 1253], [1223, 1253]]},
+        {"kind": "room", "name": "Ballroom C",
+         "points": [[1223, 754], [1543, 754], [1543, 999], [1223, 999]]},
+        {"kind": "room", "name": "Sorenson-Boyer",
+         "points": [[1957, 793], [2168, 793], [2168, 1090], [1957, 1090]]},
+        {"kind": "stairs",
+         "points": [[1678, 1005], [1719, 1005], [1719, 1208], [1678, 1208]]},
+        {"kind": "elevator",
+         "points": [[1543, 1132], [1600, 1132], [1600, 1205], [1543, 1205]]},
+        {"kind": "restroom", "who": "women",
+         "points": [[1826, 943], [1920, 943], [1920, 1017], [1826, 1017]]},
+        {"kind": "restroom",
+         "points": [[1872, 1048], [1920, 1048], [1920, 1115], [1872, 1115]]},
+        {"kind": "restroom", "who": "men",
+         "points": [[1863, 1145], [1938, 1145], [1938, 1215], [1863, 1215]]},
+    ]},
+]
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -590,9 +688,15 @@ def parse_social(sessions: list) -> None:
 
 
 def parse_workshop(sessions: list, aff_pool: set) -> None:
-    """The workshop page: an <h2> "<Month> <D>" date, an <h5> venue line, then
-    one <p> per hour whose <br>-separated lines are: time range, speaker,
-    affiliation, title (a break paragraph has just a time range and a label)."""
+    """The workshop page: a "<Month> <D>" date heading, the venue, then one
+    block per hour whose lines are: time range, speaker, affiliation, title (a
+    break block has a time range and a label, perhaps with a note under it).
+
+    Two layouts are read. In the first the venue is a small heading and each
+    hour is a paragraph of <br>-separated lines; in the second the venue is the
+    paragraph after the date heading, one part per line, and each hour is a
+    block with one element per line. Either way an hour is found by its time
+    range: the block is the parent of the element holding it."""
     if not WORKSHOP_HTML.exists():
         log("[workshop] student_workshop.html absent — no workshop.")
         return
@@ -600,11 +704,12 @@ def parse_workshop(sessions: list, aff_pool: set) -> None:
     h1 = root.xpath(".//h1")
     title = norm_space(h1[0].text_content()) if h1 else "Workshop"
 
-    day = None
+    day = day_heading = None
     for h in root.xpath(".//h2|.//h3"):
         mm = MONTH_DAY_RE.search(norm_space(h.text_content()))
         if mm and parse_month(mm.group(1)):
             day = date(YEAR, parse_month(mm.group(1)), int(mm.group(2)))
+            day_heading = h
             break
     if day is None:
         log("[workshop] WARNING: no date heading found; skipping the workshop.")
@@ -615,6 +720,12 @@ def parse_workshop(sessions: list, aff_pool: set) -> None:
         if t:
             venue = t
             break
+    if not venue:
+        for sib in day_heading.itersiblings():
+            if sib.tag == "p":
+                parts = [norm_space(t) for t in sib.itertext()]
+                venue = ", ".join(t for t in parts if t)
+                break
 
     sess = {
         "code": "SW",
@@ -631,12 +742,21 @@ def parse_workshop(sessions: list, aff_pool: set) -> None:
 
     starts, ends = [], []
     n = 0
-    for p in root.xpath(".//p"):
-        lines = leaf_texts(p)
+    blocks = []
+    for el in root.iter():
+        if not isinstance(el.tag, str) or _children(el):
+            continue
+        if not RANGE12_RE.fullmatch(norm_space(el.text_content())):
+            continue
+        block = el.getparent()
+        if block is not None and not any(block is b for b in blocks):
+            blocks.append(block)
+    for block in blocks:
+        lines = leaf_texts(block)
         if not lines:
             continue
         rm = RANGE12_RE.fullmatch(lines[0])
-        if not rm:
+        if not rm or sum(1 for ln in lines if RANGE12_RE.fullmatch(ln)) != 1:
             continue
         start = iso(day, parse_time12(rm.group(1)))
         end = iso(day, parse_time12(rm.group(2)))
@@ -657,16 +777,23 @@ def parse_workshop(sessions: list, aff_pool: set) -> None:
             }
             aff_pool.add(aff)
         else:
-            # A break/meal row: label only (no speaker, no technical content).
+            # A break/meal row: its label (no speaker, no technical
+            # content); a note under the label is not part of the title.
             talk = {
                 "code": f"SW.{n}",
-                "title": clean_text(" ".join(body)), "color": "rose",
+                "title": clean_text(body[0] if body else ""), "color": "rose",
                 "start_ts": start, "end_ts": end,
             }
         sess["talks"].append(talk)
-    if starts:
-        sess["start_ts"] = min(starts)
-        sess["end_ts"] = max(ends)
+    if not n:
+        # A page in a layout this parser does not read must not leave an
+        # empty, undated session behind.
+        sessions.remove(sess)
+        log("[workshop] WARNING: no lecture rows recognised on the workshop "
+            "page; the workshop is left out.")
+        return
+    sess["start_ts"] = min(starts)
+    sess["end_ts"] = max(ends)
     log(f"[workshop] {n} rows on {day} at {venue!r}.")
 
 
@@ -726,6 +853,91 @@ def parse_reception(sessions: list) -> None:
 
 
 # =============================================================================
+# Rooms from the public agenda (optional).
+# =============================================================================
+def _title_key(s: str) -> str:
+    """A title folded for comparison: its letters and digits, lower case."""
+    s = unicodedata.normalize("NFKD", s or "").casefold()
+    return "".join(ch for ch in s if ch.isalnum())
+
+
+def _agenda_entries(node, out: list) -> None:
+    """Collect every agenda entry under `node`, however deeply it is nested:
+    an object that carries a name, a place and a start time."""
+    if isinstance(node, dict):
+        if all(isinstance(node.get(k), str)
+               for k in ("name", "place", "calendar_stime")):
+            out.append(node)
+        for v in node.values():
+            _agenda_entries(v, out)
+    elif isinstance(node, list):
+        for v in node:
+            _agenda_entries(v, out)
+
+
+def apply_agenda_rooms(sessions: list) -> None:
+    """Give a room to each session that has none, from the public agenda.
+
+    First by the session itself: an agenda entry that starts when the session
+    does and whose name is, or ends with, the session's title (the agenda names
+    a poster session "<Weekday> Poster Session <n> (<times>) – <TOPIC>", the
+    overview page just "<TOPIC>"). Failing that, by its talks: agenda entries
+    that start during the session and are named like one of its talks (the
+    agenda lists each plenary lecture as an entry of its own). Either way the
+    room is taken only when all the entries found name the same one."""
+    if not AGENDA_JSON.exists():
+        log("[agenda] agenda.json absent — sessions the overview lists "
+            "without a hall keep none.")
+        return
+    try:
+        doc = json.loads(AGENDA_JSON.read_text(encoding="utf-8"))
+    except ValueError as e:
+        log(f"[agenda] WARNING: agenda.json is not valid JSON ({e}); ignored.")
+        return
+    entries: list = []
+    _agenda_entries(doc, entries)
+
+    by_start: dict[str, list] = {}   # "<date>T<time>" -> [(title key, room)]
+    by_title: dict[str, list] = {}   # title key -> [("<date>T<time>", room)]
+    for e in entries:
+        room = norm_space(e["place"])
+        key = _title_key(e["name"])
+        start = norm_space(e["calendar_stime"]).replace(" ", "T")
+        if not room or not key:
+            continue
+        by_start.setdefault(start, []).append((key, room))
+        by_title.setdefault(key, []).append((start, room))
+
+    filled = 0
+    for sess in sessions:
+        if (sess.get("location") or "").strip():
+            continue
+        start = sess.get("start_ts") or ""
+        if not start:
+            continue
+        end = sess.get("end_ts") or (start[:10] + "T99")
+        own = _title_key(sess.get("title", ""))
+        rooms = {room for key, room in by_start.get(start, [])
+                 if own and key.endswith(own)}
+        if not rooms:
+            for t in sess["talks"]:
+                rooms.update(
+                    room
+                    for at, room in by_title.get(_title_key(t.get("title", "")), [])
+                    if start <= at < end)
+        if len(rooms) == 1:
+            sess["location"] = rooms.pop()
+            filled += 1
+        elif rooms:
+            log(f"[agenda] WARNING: the agenda names {len(rooms)} rooms for the "
+                f"session at {start} (code {sess.get('code')!r}); left without "
+                "one.")
+    still = sum(1 for s in sessions if not (s.get("location") or "").strip())
+    log(f"[agenda] {len(entries)} agenda entries; gave a room to {filled} "
+        f"session(s) that had none, {still} still without.")
+
+
+# =============================================================================
 # Main.
 # =============================================================================
 def main() -> None:
@@ -739,7 +951,8 @@ def main() -> None:
 
     if not OVERVIEW_HTML.exists():
         log(f"[fatal] Input not found: {OVERVIEW_HTML}")
-        log("[fatal] Run the downloader first (fetch_program_irmmwthz2026.py).")
+        log("[fatal] It cannot be downloaded any more; see its \"manual:\" "
+            "entry in data_requirements_irmmwthz2026.txt.")
         sys.exit(1)
 
     sessions: list[dict] = []
@@ -750,6 +963,7 @@ def main() -> None:
     parse_workshop(sessions, aff_pool)
     parse_social(sessions)
     parse_reception(sessions)
+    apply_agenda_rooms(sessions)
     talks = [t for s in sessions for t in s["talks"]]
 
     # Drop scratch/None fields the schema treats as optional.
@@ -772,6 +986,8 @@ def main() -> None:
         data["curator"] = cur
     if aff_pool:
         data["affiliation_sources"] = sorted(aff_pool)
+    if VENUE_MAPS:
+        data["maps"] = VENUE_MAPS
 
     OUTPUT_JSON.write_text(
         json.dumps(data, indent=2, ensure_ascii=False),

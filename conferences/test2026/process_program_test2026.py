@@ -93,6 +93,101 @@ CURATOR = {
     "link":        "https://example.org/curator",
 }
 
+# The venue map (scripts/docs/VENUE_MAPS.md), written out unchanged as "maps".
+# The venue is made up, like the rest of this conference: a lodge on two
+# levels, with a wing of meeting rooms and a second wing set at an angle to
+# it. The outlines are drawn by hand, in units of its imaginary floor plan.
+# One meeting room and the speaker ready room are not in the program and are
+# marked "always", to show how the app draws a room the conference does not
+# use. The west stairs and the escalators carry an arrow ("to") to the other
+# level. The two levels are drawn in one frame already; their "align" points,
+# the same on both, tell the builder so.
+VENUE_MAPS = [
+    {"building": "Example Lodge", "floor": "Lower Level",
+     "floor_short": ["Lower"],
+     "align": {"west elevators": [128, 268],
+               "east elevators": [500, 140]},
+     "areas": [
+        {"kind": "hall", "points": [[80, 288], [330, 288], [489, 129], [511,
+         151], [348, 314], [80, 314]]},
+        {"kind": "room", "name": "Grand Ballroom", "points": [[379, 239], [479,
+         139], [409, 69], [309, 169]]},
+        {"kind": "room", "name": "W103", "points": [[150, 314], [210, 314],
+         [210, 380], [150, 380]]},
+        {"kind": "room", "name": "W102", "points": [[210, 314], [270, 314],
+         [270, 380], [210, 380]]},
+        {"kind": "room", "name": "W101", "points": [[270, 314], [330, 314],
+         [330, 380], [270, 380]]},
+        {"kind": "room", "name": "W104", "points": [[150, 222], [210, 222],
+         [210, 288], [150, 288]]},
+        {"kind": "room", "name": "W105", "points": [[210, 222], [270, 222],
+         [270, 288], [210, 288]]},
+        {"kind": "room", "name": "W106", "always": True, "points": [[270, 222],
+         [320, 222], [320, 288], [270, 288]]},
+        {"kind": "stairs", "to": {"Lobby Level": [96, 240]},
+         "points": [[84, 254], [108, 254], [108, 288], [84, 288]]},
+        {"kind": "elevator", "points": [[112, 268], [128, 268], [128, 288],
+         [112, 288]]},
+        {"kind": "elevator", "points": [[128, 268], [144, 268], [144, 288],
+         [128, 288]]},
+        {"kind": "restroom", "who": "women", "points": [[90, 314], [120, 314],
+         [120, 350], [90, 350]]},
+        {"kind": "restroom", "who": "men", "points": [[120, 314], [150, 314],
+         [150, 350], [120, 350]]},
+        {"kind": "escalator", "to": {"Lobby Level": [410, 262]},
+         "points": [[370, 302], [400, 272], [395, 267], [365, 297]]},
+        {"kind": "escalator", "to": {"Lobby Level": [410, 262]},
+         "points": [[375, 307], [405, 277], [400, 272], [370, 302]]},
+        {"kind": "restroom", "who": "women", "points": [[441, 261], [461, 241],
+         [441, 221], [421, 241]]},
+        {"kind": "restroom", "who": "men", "points": [[461, 241], [481, 221],
+         [461, 201], [441, 221]]},
+        {"kind": "stairs", "points": [[487, 207], [512, 182], [496, 166], [471,
+         191]]},
+        {"kind": "elevator", "points": [[500, 140], [512, 128], [501, 117],
+         [489, 129]]},
+        {"kind": "elevator", "points": [[511, 151], [523, 139], [512, 128],
+         [500, 140]]},
+    ]},
+    {"building": "Example Lodge", "floor": "Lobby Level",
+     "floor_short": ["Lobby"],
+     "align": {"west elevators": [128, 268],
+               "east elevators": [500, 140]},
+     "areas": [
+        {"kind": "hall", "points": [[80, 288], [330, 288], [489, 129], [511,
+         151], [348, 314], [348, 372], [250, 372], [250, 314], [80, 314]]},
+        {"kind": "room", "name": "Exhibit Hall", "points": [[365, 253], [479,
+         139], [409, 69], [295, 183]]},
+        {"kind": "room", "name": "Speaker Ready", "always": True, "points":
+         [[210, 240], [270, 240], [270, 288], [210, 288]]},
+        {"kind": "stairs", "to": {"Lower Level": [96, 300]},
+         "points": [[84, 254], [108, 254], [108, 288], [84, 288]]},
+        {"kind": "elevator", "points": [[112, 268], [128, 268], [128, 288],
+         [112, 288]]},
+        {"kind": "elevator", "points": [[128, 268], [144, 268], [144, 288],
+         [128, 288]]},
+        {"kind": "restroom", "who": "women", "points": [[90, 314], [120, 314],
+         [120, 350], [90, 350]]},
+        {"kind": "restroom", "who": "men", "points": [[120, 314], [150, 314],
+         [150, 350], [120, 350]]},
+        {"kind": "escalator", "to": {"Lower Level": [360, 312]},
+         "points": [[370, 302], [400, 272], [395, 267], [365, 297]]},
+        {"kind": "escalator", "to": {"Lower Level": [360, 312]},
+         "points": [[375, 307], [405, 277], [400, 272], [370, 302]]},
+        {"kind": "restroom", "who": "women", "points": [[441, 261], [461, 241],
+         [441, 221], [421, 241]]},
+        {"kind": "restroom", "who": "men", "points": [[461, 241], [481, 221],
+         [461, 201], [441, 221]]},
+        {"kind": "stairs", "points": [[487, 207], [512, 182], [496, 166], [471,
+         191]]},
+        {"kind": "elevator", "points": [[500, 140], [512, 128], [501, 117],
+         [489, 129]]},
+        {"kind": "elevator", "points": [[511, 151], [523, 139], [512, 128],
+         [500, 140]]},
+        {"kind": "entrance", "name": "Main Entrance", "at": [299, 372]},
+    ]},
+]
+
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -994,6 +1089,9 @@ def build_conference_data(conference_name: str,
             "link":        (CURATOR.get("link") or "").strip(),
         }
         log(f"[build]   curator: {data['curator']['name']!r}")
+
+    if VENUE_MAPS:
+        data["maps"] = VENUE_MAPS
 
     return data
 

@@ -64,6 +64,8 @@ How it works
 
 The heavy work runs in a re-spawned child process; its full verbose output is
 both saved to fetch_child.log AND streamed live to the launching terminal.
+The log is deleted once the download succeeds; it is kept only after a failed
+run, as the record of what went wrong.
 No abstracts / detail popups are opened.
 """
 
@@ -1023,6 +1025,12 @@ def run_in_subprocess() -> None:
             print(f"[parent] No child log was produced at {CHILD_LOG}; the "
                   "child probably crashed before opening it.")
     else:
+        # Everything in the log was streamed above, and nothing reads it: it
+        # is kept only when the run fails.
+        try:
+            CHILD_LOG.unlink()
+        except OSError:
+            pass
         print(f"[parent] Subprocess finished. Outputs:", flush=True)
         print(f"[parent]   data dir          : {DATA_DIR}", flush=True)
         print(f"[parent]   downloaded PDF    : {INPUT_OFFICIAL_PDF}", flush=True)

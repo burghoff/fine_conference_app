@@ -67,6 +67,11 @@ emit the same shape.
                              last_author, color, location, short_location} ]} ],
     "session_types": [ {id, label} ],   # id == color token the app filters on
     "talk_types":    [ {id, label} ],
+    "maps": [ {building, floor, areas} ],  # OPTIONAL mapped venue floors,
+                                        # for the Map view; a floor may add
+                                        # {plan} to take its outlines from a
+                                        # floor plan in data/ (see
+                                        # _resolve_venue_maps)
     "affiliation_sources": [ ... ],     # ONE flat, de-duplicated list of RAW
                                         # affiliation strings (full address
                                         # lines, presider affiliations, and
@@ -101,6 +106,7 @@ from __future__ import annotations
 import base64
 import html
 import json
+import math
 import os
 import re
 import subprocess
@@ -246,6 +252,14 @@ PAPERS_DATA_DIR = (
 IDS_FILE = (
     Path(os.environ["FCA_IDS_FILE"])
     if os.environ.get("FCA_IDS_FILE") else None)
+
+# The conference's data/ directory, which make_app.py names here. The one
+# thing an ordinary build reads from it is a venue floor plan, when a floor of
+# the venue map takes its outlines from one (see _resolve_venue_maps). Unset —
+# this script run by itself — such a floor is left off the map.
+DATA_DIR = (
+    Path(os.environ["FCA_DATA_DIR"])
+    if os.environ.get("FCA_DATA_DIR") else None)
 
 
 # -----------------------------------------------------------------------------
@@ -3196,6 +3210,325 @@ body[data-active-view="session-detail"] .abstract-body {
 }
 .schedule-btn:active { transform: translateY(-50%) scale(.92); }
 
+/* ── Map view ──────────────────────────────────────────────────────────
+   A room on a session/talk detail is a link (.loc-link) when the venue map
+   has it; the link opens the Map view: a floor picker, the map itself (pan,
+   pinch, wheel, +/− buttons), then a detail head naming the room. Colours:
+   the rooms the conference uses, the hallways, the restrooms and the ways up
+   and down each get one, and the selected room gets its own. A room the
+   conference does not use is plain: lighter than the ground, with a grey
+   edge. */
+:root {
+  --map-ground:       #edebe5;
+  --map-hall:         #d3d0c7;
+  --map-room:         #c6d6f7;
+  --map-room-line:    #6c8fdc;
+  --map-unused:       #f8f7f3;
+  --map-unused-line:  #aeaba2;
+  --map-hot:          #d6541c;
+  --map-hot-line:     #9c3a10;
+  --map-hot-text:     #ffffff;
+  --map-restroom:     #e0d1f3;
+  --map-restroom-ink: #6d3fb8;
+  --map-way:          #c5e7e0;
+  --map-way-ink:      #0b7a70;
+  --map-entrance:     #059669;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --map-ground:       #18181a;
+    --map-hall:         #3b3b41;
+    --map-room:         #24345c;
+    --map-room-line:    #5f84d8;
+    --map-unused:       #26262a;
+    --map-unused-line:  #5d5d66;
+    --map-hot:          #ff8c5c;
+    --map-hot-line:     #ffc3a8;
+    --map-hot-text:     #1d0e06;
+    --map-restroom:     #3a2a55;
+    --map-restroom-ink: #c9aef2;
+    --map-way:          #173f3a;
+    --map-way-ink:      #7ad8cc;
+    --map-entrance:     #34d399;
+  }
+}
+.loc-link.clickable {
+  cursor: pointer;
+  text-decoration: underline dotted var(--muted);
+  text-underline-offset: 2px;
+  -webkit-tap-highlight-color: var(--accent-soft);
+}
+.loc-link.clickable:hover,
+.loc-link.clickable:active {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+.loc-pin {
+  width: .62em; height: .82em;
+  margin-right: .28em;
+  vertical-align: -0.08em;
+}
+/* The view is exactly as tall as the pane it is in, and the map takes whatever
+   the picker leaves over. Nothing is left to scroll, so the wheel is free to
+   mean "zoom" and nothing else. Only a pane too short to give the map its
+   minimum height scrolls. */
+.map-view {
+  display: flex; flex-direction: column;
+  /* Down into the pane's bottom padding, to leave under the map what the
+     pane leaves over the picker. */
+  height: calc(100% + 16px); margin-bottom: -16px;
+}
+.map-view > * { flex: 0 0 auto; }
+.map-bar { margin: 0 0 10px; display: flex; gap: 6px; }
+/* The picker: the name of the floor on screen, with the list of floors laid
+   over it unseen, so that a press anywhere on it opens the list. The name is
+   the longest form of it that fits (fitName in renderMapView); the list
+   always gives every floor's name in full. */
+.map-floor {
+  position: relative;
+  display: flex; align-items: center; gap: 8px;
+  flex: 1 1 0; min-width: 0;
+  height: 40px; padding: 0 12px;
+  border-radius: var(--radius-base);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit; font-size: calc(15px * var(--fs)); font-weight: 600;
+}
+.map-floor-name {
+  flex: 1 1 0; min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.map-floor-open {
+  flex: 0 0 auto; width: 12px; height: 12px;
+  fill: none; stroke: currentColor; stroke-width: 2.2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.map-pick {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%; margin: 0; padding: 0; border: 0;
+  opacity: 0; cursor: pointer;
+  /* 16px: a smaller control makes a phone zoom the page when it opens. */
+  font: inherit; font-size: 16px;
+  -webkit-appearance: none; appearance: none;
+}
+.map-floor:has(.map-pick:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Beside the picker, where there is a mouse: up a floor over down a floor.
+   Touch screens page by swiping the map and do not show them. */
+.map-pager {
+  display: none;
+  flex: 0 0 30px; flex-direction: column; gap: 2px;
+}
+.map-pager-btn {
+  flex: 1 1 0; min-height: 0; padding: 0;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--text);
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+}
+.map-pager-btn:hover { background: var(--accent-soft); color: var(--accent); }
+.map-pager-btn:disabled { opacity: .4; cursor: default; background: var(--surface); color: var(--text); }
+.map-pager-btn svg {
+  width: 14px; height: 14px;
+  fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+@media (hover: hover) and (pointer: fine) {
+  .map-pager { display: flex; }
+}
+.map-stage {
+  position: relative;
+  width: 100%;
+  flex: 1 1 0; min-height: min(180px, 60vw);
+  border-radius: var(--radius-base);
+  border: 1px solid var(--line);
+  background: var(--map-ground);
+  overflow: hidden;
+  /* The map owns every gesture that starts on it: a drag pans it and a pinch
+     zooms it, rather than scrolling or zooming the page. */
+  touch-action: none;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  cursor: grab;
+}
+.map-stage.dragging { cursor: grabbing; }
+/* A swipe up or down on the whole floor pages to the next or previous one,
+   which arrives from the side it was pulled from. */
+@keyframes map-in-up   { from { transform: translateY(30%);  opacity: 0; } }
+@keyframes map-in-down { from { transform: translateY(-30%); opacity: 0; } }
+.map-svg.map-in-up   { animation: map-in-up .22s ease-out; }
+.map-svg.map-in-down { animation: map-in-down .22s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .map-svg.map-in-up, .map-svg.map-in-down { animation: none; }
+}
+.map-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.map-area {
+  stroke: var(--map-ground); stroke-width: 1;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.map-hall { fill: var(--map-hall); stroke: none; }
+.map-room {
+  fill: var(--map-room);
+  stroke: var(--map-room-line); stroke-width: 1.25;
+  cursor: pointer;
+}
+.map-room.unused {
+  fill: var(--map-unused);
+  stroke: var(--map-unused-line); stroke-width: 1;
+}
+.map-room.hot {
+  fill: var(--map-hot);
+  stroke: var(--map-hot-line); stroke-width: 2;
+}
+.map-restroom {
+  fill: var(--map-restroom);
+  stroke: var(--map-restroom-ink); stroke-width: .75;
+}
+.map-entrance { fill: var(--map-entrance); }
+.map-stairs, .map-elevator, .map-escalator {
+  fill: var(--map-way);
+  stroke: var(--map-way-ink); stroke-width: .75;
+}
+/* A label may run past its room, over the ground and whatever is next to
+   it. So each is edged in the colour of what it names: the edge does not show
+   inside the room, and keeps the name legible outside it. */
+.map-label {
+  fill: var(--text);
+  font-weight: 600;
+  text-anchor: middle;
+  pointer-events: none;
+  paint-order: stroke;
+  stroke: var(--map-room); stroke-linejoin: round;
+}
+.map-label.hall { stroke: var(--map-hall); }
+.map-label.unused { fill: var(--muted); font-weight: 500; stroke: var(--map-unused); }
+.map-label.hot { fill: var(--map-hot-text); font-weight: 700; stroke: var(--map-hot); }
+.map-note {
+  fill: var(--text);
+  font-weight: 600;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--map-ground); stroke-linejoin: round;
+  pointer-events: none;
+}
+.map-icon { pointer-events: none; fill: var(--map-way-ink); }
+.map-icon .ln {
+  fill: none;
+  stroke: var(--map-way-ink); stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.map-icon-restroom { fill: var(--map-restroom-ink); }
+/* Stairs and escalators are drawn as steps: evenly spaced lines across the
+   run, the same distance apart on every staircase (MAP_STEP_PX). */
+.map-steps {
+  fill: none;
+  stroke: var(--map-way-ink); stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+/* An arrow along a staircase or an escalator, pointing the way to the floor
+   named at its tip. It is part of the map, and grows and shrinks with it; the
+   name is a label, the size of the others. Both take a tap, as does the run
+   under the arrow (.hit): it goes to that floor. */
+.map-arrow, .map-way-name { cursor: pointer; }
+.map-arrow .ln { fill: none; stroke: var(--text); stroke-linecap: round; }
+.map-arrow .hd { fill: var(--text); }
+.map-arrow .hit { fill: none; stroke: transparent; pointer-events: stroke; }
+.map-way-name {
+  fill: var(--text);
+  font-weight: 600;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--map-ground); stroke-linejoin: round;
+}
+.map-icon-entrance .dot {
+  fill: var(--map-entrance);
+  stroke: var(--map-ground); stroke-width: 1.5;
+}
+.map-icon-entrance .arrow {
+  fill: none;
+  stroke: #fff; stroke-width: 1.8;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+/* One short mark per floor down the right edge of the map, the floor on
+   screen darker. They follow the picker's order, which is also the order a
+   swipe pages in. Like a scroll bar they show only when a floor arrives and
+   while the map is pulled towards another, then fade: they take no room from
+   the map, and are not a control (the picker is). */
+.map-rail {
+  position: absolute; right: 5px; top: 50%;
+  transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 3px;
+  max-height: 70%;
+  pointer-events: none;
+  opacity: 0; transition: opacity .4s ease-out;
+}
+.map-rail.on { opacity: 1; transition: none; }
+.map-rail i {
+  flex: 0 1 18px; min-height: 3px;
+  width: 3px; border-radius: 2px;
+  background: var(--text); opacity: .2;
+}
+.map-rail i.on { opacity: .85; }
+/* The floors an elevator stops at, listed beside it when it is tapped: the
+   highest first, the floor on screen among them but not a choice. */
+.map-lift-hit { fill: none; pointer-events: all; }
+[data-lift] { cursor: pointer; }
+.map-menu {
+  position: absolute; left: 0; top: 0;
+  display: flex; flex-direction: column;
+  max-width: calc(100% - 12px); max-height: calc(100% - 12px);
+  overflow-y: auto; touch-action: pan-y;
+  padding: 4px;
+  border-radius: var(--radius-base);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 2px 10px rgba(0,0,0,.22);
+}
+.map-menu-item {
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border: 0; border-radius: 6px;
+  background: none; color: var(--text);
+  font: inherit; font-size: calc(14px * var(--fs)); font-weight: 600;
+  text-align: left; white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.map-menu-item:hover, .map-menu-item:active { background: var(--accent-soft); color: var(--accent); }
+.map-menu-item:disabled { background: none; color: var(--muted); cursor: default; }
+.map-zoom {
+  position: absolute; right: 10px; bottom: 10px;
+  display: flex; flex-direction: column; gap: 6px;
+}
+.map-zoom-btn {
+  width: 40px; height: 40px; padding: 0;
+  border-radius: var(--radius-base);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 1px 4px rgba(0,0,0,.18);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.map-zoom-btn:active { background: var(--accent-soft); color: var(--accent); }
+/* On a phone the map is short and wide, and a column of buttons would cover a
+   good part of it: lay them along the bottom edge instead. */
+@media (max-width: 640px) {
+  .map-zoom { flex-direction: row; }
+  .map-zoom-btn { width: 38px; height: 38px; }
+}
+.map-zoom-btn:disabled { opacity: .4; cursor: default; }
+.map-zoom-btn svg {
+  width: 18px; height: 18px;
+  fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+
 /* ── Empty state ───────────────────────────────────────────────────── */
 .empty {
   padding: 60px 24px;
@@ -3313,13 +3646,13 @@ body[data-active-view="session-detail"] .abstract-body {
   font-size: calc(14px * var(--fs));
   margin: 0;
 }
-/* Curator credit, shown below the app attribution and set a little apart from
-   it. Matches the muted, centered attribution styling above it. */
+/* The conference and its curator credit, first in the About section. Matches
+   the muted, centered attribution styling below it. */
 .me-curator {
   text-align: center;
   color: var(--muted);
   font-size: calc(14px * var(--fs));
-  margin: 10px 0 0;
+  margin: 0;
 }
 /* Split-rights notice, set slightly apart from the name above it. */
 .me-rights {
@@ -3334,6 +3667,26 @@ body[data-active-view="session-detail"] .abstract-body {
   text-underline-offset: 2px;
 }
 .me-attribution-link:active { color: var(--accent); }
+/* The About section's buttons, in a row between the conference and the app
+   attribution: "Map" (when the conference has a venue map) and "Reset".
+   Quiet pills in the muted gray of the text around them, like the text-size
+   buttons above. Reset clears everything this device has saved for the
+   conference (see resetConference) — after a confirmation sheet, which is
+   where the red is. The row sits close under the conference it acts on. */
+.me-actions {
+  display: flex; justify-content: center; flex-wrap: wrap; gap: 10px;
+  margin: 8px 0 18px;
+}
+.me-action-btn {
+  height: 36px; padding: 0 18px;
+  border-radius: var(--radius-base);
+  background: var(--surface-2);
+  color: var(--muted);
+  border: 1px solid var(--line);
+  font-size: 14px; font-weight: 600;
+  -webkit-tap-highlight-color: var(--accent-soft);
+}
+.me-action-btn:active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
 /* ── Search bar ────────────────────────────────────────────────────── */
 .search-controls {
@@ -3691,10 +4044,12 @@ body[data-active-view="session-detail"] .detail-head {
      chip's text baseline on the affiliation's first-line baseline. */
 }
 
+/* A talk's Abstract and a session's Details: flowing prose, set justified. */
 .abstract-body {
   font-size: calc(14px * var(--fs)); line-height: 1.5;
   margin: 0;
   white-space: pre-wrap;
+  text-align: justify;
 }
 
 /* ── Notes box (in session/talk detail views) ───────────────────── */
@@ -4089,6 +4444,8 @@ body.has-indicator #scroll-indicator { display: flex; }
 .sheet-btn-cancel:active { background: var(--surface-2); }
 .sheet-btn-primary { background: var(--accent); color: #fff; }
 .sheet-btn-primary:active { filter: brightness(.92); }
+.sheet-btn-danger { background: var(--conflict-line); color: #fff; }
+.sheet-btn-danger:active { filter: brightness(.92); }
 
 /* ── Export-icon Copy/Share toggle (Me Settings) ─────────────────────
    The Me header keeps its Copy/Paste icon buttons (.icon-btn). When the device
@@ -6773,7 +7130,8 @@ function appendSessionMetaLines(s, container) {
 
   const sd = tsToDate(s.start_ts);
   if (sd) container.appendChild(el("div", { class: "dh-meta" },
-    `${dateLabel(sd)} · ${timeRange(s)}${s.location ? " · " + s.location : ""}`));
+    [`${dateLabel(sd)} · ${timeRange(s)}${s.location ? " · " : ""}`,
+     s.location ? locationNode(s.location) : null]));
 
   // Tags line. Each tag is an ordered { key, value } pair (e.g.
   // { key: "Format", value: "FS Oral" }), rendered as "Key: Value" and
@@ -6976,7 +7334,8 @@ function renderTalkDetail(c, tid) {
   if (sd) {
     const loc = effectiveLocation(t);
     head.appendChild(el("div", { class: "dh-meta" },
-      `${dateLabel(sd)} · ${timeRange(t)}${loc ? " · " + loc : ""}`));
+      [`${dateLabel(sd)} · ${timeRange(t)}${loc ? " · " : ""}`,
+       loc ? locationNode(loc) : null]));
   }
   if (t.status && t.status.toLowerCase() !== "sessioned")
     head.appendChild(el("div", { class: "dh-meta" }, `Status: ${t.status}`));
@@ -7926,37 +8285,22 @@ function renderMe(c) {
   // Settings section (below Notes): a text-size stepper.
   appendSettingsSection(c);
 
-  // About section at the bottom: the app name (links to the GitHub repo, styled
-  // subtly so it reads as tappable without shouting "link"), the app author,
-  // an OPTIONAL curator credit, and finally the split-rights note — the app
+  // About section at the bottom, in this order: the conference (with an
+  // OPTIONAL curator credit) and the size of its program; the buttons that
+  // open the venue map and start the conference over; the app name (links to
+  // the GitHub repo, styled subtly so it reads as tappable without shouting
+  // "link") and the app author; and finally the split-rights note — the app
   // is MIT-licensed; the program data belongs to the conference and its
   // publishers, not to this project.
   const about = el("div", { class: "me-settings me-about" });
 
-  about.appendChild(el("div", { class: "me-attribution" }, [
-    el("a", {
-      class: "me-attribution-link",
-      href: "https://github.com/burghoff/fine_conference_app",
-      target: "_blank",
-      rel: "noopener noreferrer",
-    }, "The Fine Conference App v1.0"),
-    el("br"),
-    el("a", {
-      class: "me-attribution-link",
-      href: "https://ece.utexas.edu/people/faculty/david-burghoff",
-      target: "_blank",
-      rel: "noopener noreferrer",
-    }, "David Burghoff, UT Austin"),
-  ]));
-
-  // Optional curator credit, shown between the app author above and the
-  // split-rights note below, set slightly apart from both. When DATA.curator
-  // carries at least a name, render two lines "<conference> curated by"
-  // / "<name, affiliation>"; the "<name, affiliation>" text links out when a
-  // curator.link is supplied, and is plain (still styled muted) when it isn't.
-  // The block always ends with the size of the program, "X sessions, Y talks".
-  // With no curator (or no curator name) the block is instead just the
-  // conference name over that count, in the same place and style.
+  // The conference. When DATA.curator carries at least a name, render two
+  // lines "<conference> curated by" / "<name, affiliation>"; the
+  // "<name, affiliation>" text links out when a curator.link is supplied, and
+  // is plain (still styled muted) when it isn't. The block always ends with
+  // the size of the program, "X sessions, Y talks". With no curator (or no
+  // curator name) the block is instead just the conference name over that
+  // count, in the same place and style.
   const curator = DATA.curator || null;
   const curatorName = curator && (curator.name || "").trim();
   const confName = (DATA.conference_name || "Conference").trim();
@@ -7991,6 +8335,37 @@ function renderMe(c) {
       programSize,
     ]));
   }
+
+  // The buttons: the venue map, when the conference has one, and starting
+  // the conference over on this device (which asks first).
+  const actions = el("div", { class: "me-actions" });
+  if (MAPS.length) {
+    actions.appendChild(el("button", {
+      class: "me-action-btn", type: "button",
+      onclick: (e) => { e.stopPropagation(); _mapCam = null; navigate("map:0:"); },
+    }, "Map"));
+  }
+  actions.appendChild(el("button", {
+    class: "me-action-btn", type: "button",
+    onclick: (e) => { e.stopPropagation(); confirmResetConference(); },
+  }, "Reset"));
+  about.appendChild(actions);
+
+  about.appendChild(el("div", { class: "me-attribution" }, [
+    el("a", {
+      class: "me-attribution-link",
+      href: "https://github.com/burghoff/fine_conference_app",
+      target: "_blank",
+      rel: "noopener noreferrer",
+    }, "The Fine Conference App v1.0"),
+    el("br"),
+    el("a", {
+      class: "me-attribution-link",
+      href: "https://ece.utexas.edu/people/faculty/david-burghoff",
+      target: "_blank",
+      rel: "noopener noreferrer",
+    }, "David Burghoff, UT Austin"),
+  ]));
 
   about.appendChild(el("div", { class: "me-attribution me-rights" }, [
     "App: MIT License",
@@ -9586,6 +9961,85 @@ function showSyncSheet({ title, hint, value, readOnly, primaryLabel, onPrimary }
   });
 }
 
+/* A yes/no sheet in the style of the sync sheets: a title, a line of
+   explanation, Cancel and one action button (red when `danger`). Esc, a tap
+   outside the card and Cancel all dismiss it; only the action button calls
+   `onConfirm`. */
+function showConfirmSheet({ title, hint, confirmLabel, danger, onConfirm }) {
+  document.querySelectorAll(".sheet-overlay").forEach(o => o.remove());
+
+  const overlay = el("div", { class: "sheet-overlay" });
+  const card    = el("div", { class: "sheet-card", role: "alertdialog", "aria-modal": "true" });
+  card.appendChild(el("h2", { class: "sheet-title" }, title));
+  if (hint) card.appendChild(el("p", { class: "sheet-hint" }, hint));
+
+  const btns   = el("div", { class: "sheet-btns" });
+  const cancel = el("button", { class: "sheet-btn sheet-btn-cancel", type: "button" }, "Cancel");
+  const ok     = el("button", {
+    class: "sheet-btn " + (danger ? "sheet-btn-danger" : "sheet-btn-primary"), type: "button",
+  }, confirmLabel);
+  btns.appendChild(cancel);
+  btns.appendChild(ok);
+  card.appendChild(btns);
+  overlay.appendChild(card);
+  document.body.appendChild(overlay);
+
+  const onKey = (e) => {
+    if (e.key !== "Escape") return;
+    e.stopPropagation(); e.preventDefault();
+    close();
+  };
+  const close = () => {
+    overlay.remove();
+    document.removeEventListener("keydown", onKey, true);
+  };
+  document.addEventListener("keydown", onKey, true);
+  cancel.addEventListener("click", close);
+  overlay.addEventListener("click", e => { if (e.target === overlay) close(); });
+  card.addEventListener("click", e => e.stopPropagation());
+  ok.addEventListener("click", () => { close(); onConfirm(); });
+  requestAnimationFrame(() => cancel.focus());
+}
+
+/* The Me page's "Reset" button: ask, then start over. */
+function confirmResetConference() {
+  showConfirmSheet({
+    title: "Reset schedule?",
+    hint:  "This clears everything saved on this device for "
+         + (DATA.conference_name || "this conference")
+         + ": your schedule, notes, filters and settings. Other devices are not affected. "
+         + "This cannot be undone.",
+    confirmLabel: "Reset",
+    danger: true,
+    onConfirm: resetConference,
+  });
+}
+
+/* Forget everything this device holds for the conference and show it as on a
+   first visit. The saved state is REMOVED from local storage (not rewritten
+   as defaults: nothing is stored again until the next change), the in-memory
+   state and everything derived from it start afresh, and the page is drawn
+   again. Pending debounced saves are dropped first, or one could write the
+   old notes or scroll position straight back. */
+function resetConference() {
+  if (_notesSaveTimer)  { clearTimeout(_notesSaveTimer);  _notesSaveTimer  = null; }
+  if (_scrollSaveTimer) { clearTimeout(_scrollSaveTimer); _scrollSaveTimer = null; }
+  try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+
+  state = defaultState();
+  _undoStack = []; _redoStack = []; _undoBatch = null; _undoBatchDepth = 0;
+  _dirtyScheduled = null;
+  _selIds = new Set(); _selCursorId = null; _selAnchorId = null;
+  _selPillIdx = -1; _selActive = false;
+
+  applySessionDelays();     // the item times go back to the program's
+  applyFontScale();
+  applyMeWidth();
+  document.querySelectorAll(".sheet-overlay").forEach(o => o.remove());
+  render();
+  flashToast("Conference reset.");
+}
+
 function showCopySheet(code) {
   showSyncSheet({
     title: "Copy sync code",
@@ -10646,7 +11100,1048 @@ function scheduleMeConnectorSettle(pane, prevScroll) {
   }, 200);
 }
 
+/* =============================================================== */
+/* venue map                                                        */
+/* =============================================================== */
+
+/* The mapped floors (DATA.maps; see "Venue maps" in CONFERENCE_JSON.md), one
+   per building floor: { building, floor, box: [x0, y0, x1, y1], areas }, and
+   where the curator gave them the shorter names building_short, floor_short. An
+   area has a kind and, usually, an outline (points, holes); a room also lists
+   the program location strings it serves (locs), and anything that carries a
+   label or an icon says where it goes (c) and how much space is there (r, hw).
+   Empty when the conference has no map: nothing below then shows up at all. */
+const MAPS = Array.isArray(DATA.maps) ? DATA.maps : [];
+
+/* location string -> { mi: floor index, areas: [indexes of its rooms there] } */
+const MAP_LOC = (() => {
+  const out = Object.create(null);
+  MAPS.forEach((m, mi) => (m.areas || []).forEach((a, ai) => {
+    for (const loc of (a.locs || [])) {
+      const e = out[loc] || (out[loc] = { mi, areas: [] });
+      if (e.mi === mi) e.areas.push(ai);
+    }
+  }));
+  return out;
+})();
+
+/* The camera of the map on screen: which floor, where its centre is, and how
+   far it is zoomed in (1 = the whole floor fits). Kept so that picking another
+   room, or a redraw, does not throw the view away; opening a map from a detail
+   page, or changing floor, starts fitted again. */
+let _mapCam = null;
+let _mapSlide = null;         // "up" / "down": how the next floor drawn arrives
+/* The map on screen, for the +, − and 0 keys and for tidying up after it. */
+let _mapCtl = null;
+/* The last tap on a map, to tell a double tap (zoom in) from two taps. */
+let _mapLastTap = null;
+
+const MAP_MAX_ZOOM = 12;
+const MAP_DRAW_ORDER = { hall: 0, room: 1, restroom: 2, stairs: 3, elevator: 3, escalator: 3, entrance: 4 };
+/* Icons, drawn in a 16-unit box around the origin and kept at 16px on screen. */
+const MAP_FIGURE_WOMAN = '<circle cx="0" cy="-6" r="1.7"/><path d="M-1.4-3.6h2.8l3.1 7.2h-2.7v4.2h-1.4v-4.2h-.8v4.2h-1.4v-4.2h-2.7z"/>';
+const MAP_FIGURE_MAN = '<circle cx="0" cy="-6" r="1.7"/><path d="M-3-3.6h6v5.6h-1.3v5.8h-1.4v-5.2h-.6v5.2h-1.4v-5.8h-1.3z"/>';
+const MAP_ICONS = {
+  // A restroom shows the figure it is for; one the map does not say that of
+  // shows the sign for a restroom for anyone: both figures, with a bar
+  // between them.
+  restroom:  '<g transform="translate(-3.6 0) scale(.75)">' + MAP_FIGURE_WOMAN + '</g>'
+           + '<rect x=".55" y="-6" width="1" height="12"/>'
+           + '<g transform="translate(4.65 0) scale(.75)">' + MAP_FIGURE_MAN + '</g>',
+  women:     MAP_FIGURE_WOMAN,
+  men:       MAP_FIGURE_MAN,
+  elevator:  '<rect class="ln" x="-5.5" y="-7" width="11" height="14" rx="1.5"/><path d="M0-4.6l2.8 3.2h-5.6zM0 4.6l2.8-3.2h-5.6z"/>',
+  entrance:  '<circle class="dot" cx="0" cy="0" r="8"/><path class="arrow" d="M-3.6 0h6.6M0.4-2.8l2.8 2.8-2.8 2.8"/>',
+};
+
+/* How far apart the step lines of stairs and escalators are, in pixels with
+   the whole floor on screen. They are part of the map, so they spread as it
+   is zoomed in. The same for every staircase of every venue. */
+const MAP_STEP_PX = 3.5;
+
+/* An arrow along a staircase or an escalator that leads to another floor on
+   the map. Its line and head are sized by the arrow's width, which is the
+   run's (the builder's "w"): how thick the line is, and how long and how wide
+   the head. The floor is named by its short name, once the arrow is `short`
+   pixels long on screen; a floor that has only its full name is named once
+   the arrow is `named` pixels long. */
+const MAP_ARROW = { line: 0.09, head: 0.5, wide: 0.5, named: 30, short: 12 };
+
+/* A name on two lines: broken at the space, or after the hyphen, nearest its
+   middle. Null for a name with nowhere to break. */
+function mapTwoLines(name) {
+  // Each break is [index, characters dropped]: a space goes, a hyphen stays
+  // at the end of the first line.
+  const breaks = [];
+  for (let i = 0; i < name.length; i++) {
+    if (name[i] === " ") breaks.push([i, 1]);
+    else if (name[i] === "-" && i > 0 && i < name.length - 1) breaks.push([i + 1, 0]);
+  }
+  if (!breaks.length) return null;
+  const half = name.length / 2;
+  const cut = breaks.reduce((b, c) => Math.abs(c[0] - half) < Math.abs(b[0] - half) ? c : b, breaks[0]);
+  return [name.slice(0, cut[0]), name.slice(cut[0] + cut[1])];
+}
+
+/* How the steps of a staircase or escalator lie: across the direction of its
+   longest side. Returns that frame and the outline's extent in it. */
+function mapStepFrame(pts) {
+  let best = -1, tx = 1, ty = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    const dx = q[0] - p[0], dy = q[1] - p[1], len = Math.hypot(dx, dy);
+    if (len > best) { best = len; tx = dx / len; ty = dy / len; }
+  }
+  const nx = -ty, ny = tx;
+  let a0 = Infinity, a1 = -Infinity, c0 = Infinity, c1 = -Infinity;
+  for (const p of pts) {
+    const a = p[0] * tx + p[1] * ty, c = p[0] * nx + p[1] * ny;
+    a0 = Math.min(a0, a); a1 = Math.max(a1, a);
+    c0 = Math.min(c0, c); c1 = Math.max(c1, c);
+  }
+  return { tx, ty, nx, ny, a0, c0, c1, len: a1 - a0 };
+}
+
+function mapFloorLabel(m) {
+  return mapFloorLabels(m)[0];
+}
+
+/* What a floor is called, "<building> · <floor>", and the shorter forms of
+   that the picker falls back on, in turn, where the whole of it does not
+   fit: the building's name shortened step by step, then the floor's as well.
+   The shorter names are the curator's (building_short, floor_short); without
+   them there is the one form. */
+function mapFloorLabels(m) {
+  const forms = (name, shorter) => {
+    const out = [name].concat(Array.isArray(shorter) ? shorter : []).filter(Boolean);
+    return out.length ? out : [""];
+  };
+  const b = forms(m.building, m.building_short), f = forms(m.floor, m.floor_short);
+  const join = (x, y) => [x, y].filter(Boolean).join(" · ") || "Map";
+  return b.map(x => join(x, f[0])).concat(f.slice(1).map(y => join(b[b.length - 1], y)));
+}
+
+/* A location on a detail head: plain text or, when the venue map has the
+   room, a link that opens the Map view with the room highlighted. */
+function locationNode(loc) {
+  if (!MAP_LOC[loc]) return document.createTextNode(loc);
+  return el("span", {
+    class: "loc-link clickable",
+    title: "Show on map",
+    html: '<svg class="loc-pin" viewBox="0 0 12 16" aria-hidden="true"><path fill="currentColor" d="M6 0a6 6 0 0 0-6 6c0 4.2 6 10 6 10s6-5.8 6-10a6 6 0 0 0-6-6zm0 8.2a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4z"/></svg>'
+          + esc(loc),
+    onclick: (e) => { e.stopPropagation(); openMap(loc); },
+  });
+}
+
+/* Open the Map view on the floor that has `loc`, with its room(s) highlighted.
+   It is one more step on the current tab's stack, so Back returns to wherever
+   the link was tapped. */
+function openMap(loc) {
+  const hit = MAP_LOC[loc];
+  if (!hit) return;
+  _mapCam = null;
+  navigate("map:" + hit.mi + ":" + loc);
+}
+
+/* A Map view is "map:<floor index>:<selection>"; this takes the part after
+   "map:". The selection is a program location string, or "#<floor>:<area>" for
+   a room picked on the map itself. */
+function parseMapView(spec) {
+  const ci = spec.indexOf(":");
+  const mi = parseInt(ci < 0 ? spec : spec.slice(0, ci), 10);
+  return { mi: isFinite(mi) ? mi : 0, sel: ci < 0 ? "" : spec.slice(ci + 1) };
+}
+
+/* What a selection stands for: { mi, areas } or null. */
+function mapSelection(sel) {
+  const hit = MAP_LOC[sel];
+  if (hit) return { mi: hit.mi, areas: hit.areas };
+  const m = /^#(\d+):(\d+)$/.exec(sel || "");
+  if (m) {
+    const mi = +m[1], ai = +m[2];
+    const a = MAPS[mi] && MAPS[mi].areas && MAPS[mi].areas[ai];
+    if (a && a.kind === "room") return { mi, areas: [ai] };
+  }
+  return null;
+}
+
+/* Change what the Map view on top of the stack shows (another floor, another
+   room) without adding a step to Back. `redraw` rebuilds the page; picking a
+   room on the map itself updates in place and passes false. */
+function setMapView(mi, sel, redraw) {
+  const stack = state.tabStacks[state.activeTab];
+  const top = stack && stack[stack.length - 1];
+  if (!top || !top.view.startsWith("map:")) return;
+  if (redraw) snapshotScroll();
+  top.view = "map:" + mi + ":" + sel;
+  _replaceNav();
+  saveState();
+  if (redraw) render();
+}
+
+/* Let go of the map on screen (its resize observer) before the page is
+   rebuilt. Called by render(). */
+function disposeMap() {
+  if (_mapCtl && _mapCtl.dispose) _mapCtl.dispose();
+  _mapCtl = null;
+}
+
+/* The Map view: the building/floor picker, and under it the map, which
+   takes the rest of the pane.
+
+   The map is one SVG whose viewBox is the camera. Outlines scale with it;
+   labels and icons are re-sized on every camera change so they stay the same
+   size on screen, and a label is shown wherever it does not crowd another at
+   the current zoom (the selected room's always shows). A drag pans, a pinch or
+   the wheel zooms about the fingers or the cursor, a double tap zooms in, and
+   the buttons in the corner zoom in, zoom out and show the whole floor again.
+   A tap on a room selects it; one on an arrow along the stairs, or on the
+   floor it names, goes to that floor. A swipe up or down pages between floors
+   whenever the map has nowhere left to go that way (the whole floor is
+   showing, the floor is no taller than the view, or the view is already at
+   that edge of it): up to the next floor in the picker, down to the previous
+   one. Where there is a mouse, two arrows beside the picker do the same. A
+   column of marks at the side shows which floor of how many is on screen,
+   when a floor arrives and during such a pull. Floors that share a frame
+   (the builder lined them up) keep the zoom and the place from one to the
+   next. */
+function renderMapView(c, spec) {
+  const parsed = parseMapView(spec);
+  const mi = parsed.mi;
+  let sel = parsed.sel;
+  const m = MAPS[mi];
+  if (!m) { c.appendChild(el("p", { class: "empty" }, "Map not available.")); return; }
+  const areas = m.areas || [];
+  const box = m.box || [0, 0, 1, 1];
+  const bw = Math.max(1, box[2] - box[0]) * 1.08, bh = Math.max(1, box[3] - box[1]) * 1.08;
+  const mid = [(box[0] + box[2]) / 2, (box[1] + box[3]) / 2];
+
+  const view = c.appendChild(el("div", { class: "map-view" }));
+
+  // ---- building / floor picker ----
+  const bar = el("div", { class: "map-bar" });
+  const names = mapFloorLabels(m);
+  const floorName = el("span", { class: "map-floor-name" }, names[0]);
+  const floorBox = bar.appendChild(el("div", { class: "map-floor" }, [floorName]));
+  // The longest form of the floor's name that the bar has room for.
+  function fitName() {
+    const room = floorName.clientWidth;
+    if (names.length < 2 || !room) return;
+    const cs = getComputedStyle(floorName);
+    const text = names.find(t => textWidth(t, parseFloat(cs.fontSize) || 15, cs.fontWeight) <= room + 0.5)
+      || names[names.length - 1];
+    if (floorName.textContent !== text) floorName.textContent = text;
+  }
+  if (MAPS.length > 1) {
+    floorBox.insertAdjacentHTML("beforeend",
+      '<svg class="map-floor-open" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 5.5 8 10.5l5-5"/></svg>');
+    const pick = el("select", { class: "map-pick", "aria-label": "Building and floor" });
+    MAPS.forEach((x, i) => {
+      const o = el("option", { value: String(i) }, mapFloorLabel(x));
+      if (i === mi) o.selected = true;
+      pick.appendChild(o);
+    });
+    pick.addEventListener("change", () => {
+      _mapCam = null;
+      setMapView(parseInt(pick.value, 10) || 0, sel, true);
+    });
+    floorBox.appendChild(pick);
+    // Up goes upstairs: to the next floor in the picker, which lists a
+    // building's floors from the lowest up.
+    const pager = bar.appendChild(el("div", { class: "map-pager" }));
+    for (const [to, d] of [[mi + 1, "M3.5 10.5 8 6l4.5 4.5"], [mi - 1, "M3.5 5.5 8 10l4.5-4.5"]]) {
+      const there = MAPS[to];
+      const label = there ? mapFloorLabel(there) : to > mi ? "No floor above" : "No floor below";
+      const step = el("button", {
+        class: "map-pager-btn", type: "button", title: label, "aria-label": label,
+        html: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '"/></svg>',
+        onclick: (e) => { e.stopPropagation(); goFloor(to); },
+      });
+      step.disabled = !there;
+      pager.appendChild(step);
+    }
+  }
+  view.appendChild(bar);
+
+  // ---- the map: outlines first, then everything drawn at a fixed size ----
+  const stage = el("div", { class: "map-stage" });
+  const mk = (tag, attrs) => {
+    const n = document.createElementNS(SVG_NS, tag);
+    for (const k in attrs) n.setAttribute(k, attrs[k]);
+    return n;
+  };
+  const svg = mk("svg", { class: "map-svg", role: "img", "aria-label": mapFloorLabel(m) });
+  if (_mapSlide) { svg.classList.add("map-in-" + _mapSlide); _mapSlide = null; }
+  const ringPath = (r) => "M" + r.map(p => p[0] + " " + p[1]).join("L") + "Z";
+  // A room no program location names: one the conference does not use.
+  const unused = (a) => a.kind === "room" && !(a.locs && a.locs.length);
+  // Those are drawn before the rooms in use, whose outlines they would
+  // otherwise cut along a shared wall.
+  const rank = (a) => (MAP_DRAW_ORDER[a.kind] || 0) - (unused(a) ? 0.5 : 0);
+  const order = areas.map((a, i) => i).sort((p, q) => rank(areas[p]) - rank(areas[q]) || p - q);
+
+  const shapes = {};          // area index -> its outline
+  for (const ai of order) {
+    const a = areas[ai];
+    if (!Array.isArray(a.points)) continue;
+    const p = mk("path", {
+      d: ringPath(a.points) + (a.holes || []).map(ringPath).join(""),
+      "fill-rule": "evenodd",
+      class: "map-area map-" + a.kind + (unused(a) ? " unused" : ""),
+    });
+    if (a.kind === "room") p.setAttribute("data-area", String(ai));
+    if (a.kind === "elevator" && a.to) p.setAttribute("data-lift", String(ai));
+    svg.appendChild(p);
+    shapes[ai] = p;
+  }
+  const marksStart = svg.appendChild(mk("g", {}));   // outlines go before this
+  // The first outline of what is drawn over the rooms: restrooms, stairs and
+  // the like, some of which stand inside a room.
+  const overRooms = shapes[order.find(ai => shapes[ai]
+    && (MAP_DRAW_ORDER[areas[ai].kind] || 0) > MAP_DRAW_ORDER.room)] || marksStart;
+
+  const fs = (state && state.fontScale) || 1;
+  const ruler = document.createElement("canvas").getContext("2d");
+  const family = getComputedStyle(document.body).fontFamily || "sans-serif";
+  const measured = {};
+  const textWidth = (s, px, weight) => {
+    const key = weight + "|" + px + "|" + s;
+    if (!(key in measured)) {
+      ruler.font = weight + " " + px + "px " + family;
+      measured[key] = ruler.measureText(s).width;
+    }
+    return measured[key];
+  };
+  // The height of a capital letter, which is what a label's clearance is
+  // reckoned in.
+  const capHeight = (px, weight) => {
+    const key = weight + "|" + px;
+    if (!(key in measured)) {
+      ruler.font = weight + " " + px + "px " + family;
+      measured[key] = ruler.measureText("H").actualBoundingBoxAscent || px * 0.72;
+    }
+    return measured[key];
+  };
+  let hot = new Set();        // the selected areas on this floor
+  const marks = [];           // { ai, node, place(k, u) }: k = px per map unit, u = 1 / k
+  const labels = [];          // the names of rooms and hallways: see layLabels
+  const icons = [];           // { spot, size }: the symbols a label keeps off
+  // Rooms whose names differ only in the last word are sections of one hall.
+  // Such a room, where its whole name does not fit inside it, shows that last
+  // word, and one of them shows the hall's name over it (see layLabels).
+  const stems = {};
+  for (const a of areas) {
+    const cut = a.kind === "room" && a.name ? a.name.lastIndexOf(" ") : -1;
+    if (cut > 0) stems[a.name.slice(0, cut)] = (stems[a.name.slice(0, cut)] || 0) + 1;
+  }
+
+  for (const ai of order) {
+    const a = areas[ai];
+    const spot = a.c || a.at;
+    if (!spot) continue;
+    if (a.kind === "room" || (a.kind === "hall" && a.name)) {
+      const name = a.name || "";
+      const t = svg.appendChild(mk("text", { class: "map-label" }));
+      const two = mapTwoLines(name);
+      const cutAt = a.kind === "room" ? name.lastIndexOf(" ") : -1;
+      const tail = cutAt > 0 && stems[name.slice(0, cutAt)] > 1 ? name.slice(cutAt + 1) : "";
+      if (a.kind === "hall") t.classList.add("hall");
+      if (unused(a)) t.classList.add("unused");
+      // Laid out with the other labels (layLabels), so its mark only carries
+      // the "hot" class.
+      marks.push({ ai, node: t, place() {} });
+      labels.push({ ai, a, t, name, two, tail, stem: tail ? name.slice(0, cutAt) : "",
+                    spot, shown: "", next: null, unused: unused(a) });
+    } else if ((a.kind === "stairs" || a.kind === "escalator") && Array.isArray(a.points)) {
+      const fr = mapStepFrame(a.points);
+      const clipId = "map-clip-" + mi + "-" + ai;
+      const clip = svg.appendChild(mk("clipPath", { id: clipId }));
+      clip.appendChild(mk("path", { d: ringPath(a.points) }));
+      const steps = svg.appendChild(mk("path", { class: "map-steps", "clip-path": "url(#" + clipId + ")" }));
+      let drawn = 0;
+      marks.push({ ai, node: steps, place() {
+        // The lines keep their place on the map, so they are laid out again
+        // only when the size the floor is fitted to changes.
+        const gap = MAP_STEP_PX / fitK();
+        if (gap === drawn) return;
+        drawn = gap;
+        const at = (a, c) => (a * fr.tx + c * fr.nx).toFixed(2) + " " + (a * fr.ty + c * fr.ny).toFixed(2);
+        const n = Math.floor(fr.len / gap);
+        const first = fr.a0 + (fr.len - n * gap) / 2;
+        let d = "";
+        for (let i = 0; i <= n; i++) {
+          const along = first + i * gap;
+          if (along - fr.a0 < gap / 4 || fr.a0 + fr.len - along < gap / 4) continue;
+          d += "M" + at(along, fr.c0) + "L" + at(along, fr.c1);
+        }
+        steps.setAttribute("d", d);
+      } });
+    } else if (MAP_ICONS[a.kind]) {
+      const g = mk("g", { class: "map-icon map-icon-" + a.kind });
+      g.innerHTML = (a.kind === "restroom" && MAP_ICONS[a.who]) || MAP_ICONS[a.kind];
+      svg.appendChild(g);
+      // A bare marker (an entrance, say) has no outline to fall back on, so
+      // its icon always shows, with its name under it.
+      const bare = !Array.isArray(a.points);
+      let note = null;
+      if (bare && a.name) {
+        note = svg.appendChild(mk("text", { class: "map-note", x: String(spot[0]) }));
+        note.textContent = a.name;
+      }
+      // An elevator that stops at other floors lists them when it is tapped
+      // (openMenu). Zoomed out it is a small thing to hit, so a tap close to
+      // its symbol counts as well.
+      const hit = a.kind === "elevator" && a.to ? svg.appendChild(mk("circle", {
+        class: "map-lift-hit", "data-lift": String(ai), cx: String(spot[0]), cy: String(spot[1]) })) : null;
+      const icon = { spot, size: 1, note: note ? a.name : "" };
+      icons.push(icon);
+      marks.push({ ai, node: g, place(k, u) {
+        // Icons are one size on screen, on every floor and at every zoom,
+        // for as long as the outline one sits in has room for it: the 16px
+        // it is drawn in, within the clear space around its spot. Zoomed
+        // out past that, the icon shrinks with its outline and stays inside
+        // it: it is never hidden.
+        const fit = bare || !(a.r > 0) ? 1 : Math.min(1, 2 * a.r * k / 16);
+        icon.size = fit;
+        g.setAttribute("transform", "translate(" + spot[0] + " " + spot[1] + ") scale(" + u * fit + ")");
+        if (hit) hit.setAttribute("r", Math.max(5, 9 * fit) * u);
+        if (note) {
+          note.setAttribute("y", spot[1] + 21 * u);
+          note.setAttribute("font-size", 11 * fs * u);
+          note.setAttribute("stroke-width", 3 * u);
+        }
+      } });
+    }
+  }
+  // The arrows along stairs and escalators, each with the name of the floor
+  // it leads to. The head starts where the run ends, past its last step.
+  const ways = [];            // { tip, side, ux, uy, len, half, forms, brief, others, t, next }
+  // What a floor's name is kept off besides other names: the stairs,
+  // escalators and elevators that are not its own arrow's, so that it is
+  // not read as theirs.
+  const runBoxes = areas.filter(a => (a.kind === "stairs" || a.kind === "escalator" || a.kind === "elevator")
+    && Array.isArray(a.points)).map(a => [
+      Math.min(...a.points.map(p => p[0])), Math.min(...a.points.map(p => p[1])),
+      Math.max(...a.points.map(p => p[0])), Math.max(...a.points.map(p => p[1]))]);
+  // ... and, where there is somewhere else to put it, the rooms.
+  const roomRings = areas.filter(a => a.kind === "room" && Array.isArray(a.points)).map(a => a.points);
+  const inRing = (x, y, ring) => {
+    let within = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, yi] = ring[i], [xj, yj] = ring[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) within = !within;
+    }
+    return within;
+  };
+  for (const w of m.arrows || []) {
+    const dest = MAPS[w.to];
+    if (!dest || !Array.isArray(w.p) || !Array.isArray(w.q) || !(w.w > 0)) continue;
+    const len = Math.hypot(w.q[0] - w.p[0], w.q[1] - w.p[1]) || 1;
+    const ux = (w.q[0] - w.p[0]) / len, uy = (w.q[1] - w.p[1]) / len;
+    const long = MAP_ARROW.head * w.w, half = MAP_ARROW.wide * w.w / 2;
+    const tip = [w.q[0] + ux * long, w.q[1] + uy * long];
+    const at = (p) => p[0].toFixed(2) + " " + p[1].toFixed(2);
+    const line = "M" + at(w.p) + "L" + at(w.q);
+    const g = svg.appendChild(mk("g", { class: "map-arrow", "data-to": String(w.to) }));
+    g.appendChild(mk("title", {})).textContent = "Go to " + mapFloorLabel(dest);
+    g.appendChild(mk("path", { class: "hit", d: line + "L" + at(tip), "stroke-width": w.w }));
+    g.appendChild(mk("path", { class: "ln", d: line, "stroke-width": MAP_ARROW.line * w.w }));
+    g.appendChild(mk("path", { class: "hd", d: "M" + at(tip)
+      + "L" + at([w.q[0] - uy * half, w.q[1] + ux * half])
+      + "L" + at([w.q[0] + uy * half, w.q[1] - ux * half]) + "Z" }));
+    // A floor goes by its short names here, the longest first, and by its
+    // full name only when it has none. The floor's own name is enough within
+    // a building; a floor of another building has that building's as well.
+    const shorts = (Array.isArray(dest.floor_short) ? dest.floor_short : []).filter(Boolean);
+    const labels = mapFloorLabels(dest);
+    const names = dest.building !== m.building || !dest.floor ? [labels[labels.length - 1]]
+      : shorts.length ? shorts : [dest.floor];
+    const brief = dest.building === m.building ? shorts.length > 0 : labels.length > 1;
+    // Each name on two lines where it breaks into two worth having, which
+    // keeps it narrow, and then on one.
+    const forms = [];       // each a list of lines
+    for (const name of names) {
+      const parts = name.split(" · ");
+      const two = parts.length === 2 ? parts : mapTwoLines(name);
+      if (two && Math.min(two[0].length, two[1].length) >= 3) forms.push(two);
+      forms.push([name]);
+    }
+    const t = svg.appendChild(mk("text", { class: "map-way-name", "data-to": String(w.to) }));
+    const mx = (w.p[0] + w.q[0]) / 2, my = (w.p[1] + w.q[1]) / 2, near = w.w / 2;
+    const others = runBoxes.filter(b => !(mx > b[0] - near && mx < b[2] + near && my > b[1] - near && my < b[3] + near));
+    ways.push({ tip, side: [w.q[0] + ux * long / 2, w.q[1] + uy * long / 2], ux, uy,
+                len: len + long, half, forms, brief, others, t, next: null });
+  }
+  stage.appendChild(svg);
+
+  /* Decide which labels show, and in which form: the whole name on one line
+     ("1") or on two ("2"); for a section of a hall, its last word alone
+     ("t"), or that word with the hall's name on a line above it ("s"). A
+     label that fits inside its room is preferred, but one that does not may
+     run past it. What a label may not do is crowd another: every label keeps
+     clear of the others, and of the symbols, by 61% of the height of its
+     capitals.
+
+     The selected room's label comes first and always shows its whole name;
+     the others give way to it. After it come the labels that fit their
+     rooms, then the rest from the largest room down. Then a hall whose
+     sections all show only their last word gets its name once, over one of
+     them, so that the map still says which hall they are. Last of all, and
+     smaller, come the rooms the conference does not use. They are named only
+     once every label above has found its place: a room nobody is looking
+     for is not named while one the conference uses goes without.
+
+     Before those come the names of the floors the arrows along the stairs
+     lead to. Each goes past its arrow's tip or, where that is off the map,
+     taken, or over another staircase, to one side of the head, and off the
+     rooms if one of those places is. The name is the floor's short one,
+     set on two lines where it can be; where that has no place, the floor's
+     still shorter names are tried in turn. A small arrow's name keeps off
+     the rooms altogether. An arrow too small on screen to make out has no
+     name. */
+  function layLabels(k, u) {
+    // What is placed: { box: [x0, y0, x1, y1] in px, L: its label, if it is
+    // one, hall: true for a hall's name over a row of last words }
+    const taken = [];
+    // A form laid out: its lines, and the box each takes, from the top of
+    // its capitals to its baseline.
+    const lay = (L, form, px, weight, centred) => {
+      const lines = form === "2" ? L.two : form === "s" ? [L.stem, L.tail]
+        : [form === "t" ? L.tail : L.name];
+      const cap = capHeight(px, weight);
+      const x = L.spot[0] * k, y = L.spot[1] * k;
+      // The first baseline, in em below the label's spot. A hall's name goes
+      // one line above the last word, which stays where it is without it, in
+      // line with those of the sections beside it; with none beside it, the
+      // two lines are centred like any others.
+      const first = form === "2" || centred ? -0.22 : form === "s" ? -0.8 : 0.35;
+      const boxes = lines.map((ln, i) => {
+        const w = textWidth(ln, px, weight) / 2, base = y + (first + i * 1.15) * px;
+        return [x - w, base - cap, x + w, base];
+      });
+      return { form, lines, first, px, gap: 0.61 * cap, boxes };
+    };
+    const clear = (boxes, gap, skip) => !taken.some(t => !(skip && t.L && skip(t.L, t))
+      && boxes.some(q => q[0] - gap < t.box[2] && q[2] + gap > t.box[0]
+                      && q[1] - gap < t.box[3] && q[3] + gap > t.box[1]));
+    const put = (L, c) => {
+      L.next = c;
+      if (c) for (const box of c.boxes) taken.push({ box, L });
+    };
+    // The form that fits inside the room, if one does.
+    const inside = (L, px, weight) => {
+      const availW = 2 * (L.a.hw || 0) * k * 0.9, availH = 2 * (L.a.r || 0) * k;
+      if (textWidth(L.name, px, weight) <= availW && px * 1.1 <= availH) return "1";
+      if (L.two && Math.max(textWidth(L.two[0], px, weight), textWidth(L.two[1], px, weight)) <= availW
+          && px * 2.3 <= availH * 1.25) return "2";
+      if (L.tail && textWidth(L.tail, px, weight) <= availW && px * 1.1 <= availH) return "t";
+      return "";
+    };
+    // Sections of one hall, side by side in a row.
+    const inRow = (L, o) => o.stem === L.stem && Math.abs(o.spot[1] - L.spot[1]) * k < 1;
+    // A last word need not keep off its hall's name over its own row, nor the
+    // name off the last words of that row: they are one line and the next.
+    const underName = (L) => (o, t) => t.hall && inRow(L, o);
+    // Put the hall's name over the first of `members` (sections of one hall
+    // showing their last word) where it is clear.
+    const nameHall = (members, px, weight) => {
+      for (const L of members) {
+        if (!L.next || L.next.form !== "t") continue;
+        const row = (o) => inRow(L, o);
+        if (!labels.some(o => o !== L && row(o))) {
+          const c = lay(L, "s", px, weight, true);
+          if (!clear(c.boxes, c.gap, (o) => o === L)) continue;
+          for (let i = taken.length - 1; i >= 0; i--) if (taken[i].L === L) taken.splice(i, 1);
+          put(L, c);
+          return;
+        }
+        const c = lay(L, "s", px, weight);
+        if (!clear([c.boxes[0]], c.gap, row)) continue;
+        L.next = c;
+        taken.push({ box: c.boxes[0], L, hall: true });
+        return;
+      }
+    };
+    const halls = (list) => {
+      const by = {};
+      for (const L of list) if (L.tail) (by[L.stem] || (by[L.stem] = [])).push(L);
+      return Object.keys(by).map(key => by[key]);
+    };
+    const named = (g) => g.some(L => L.next && L.next.form !== "t");
+    for (const L of labels) L.next = null;
+
+    // The selected rooms.
+    const hotPx = 13 * fs, px = 12 * fs, sparePx = 11 * fs;
+    const hots = labels.filter(L => hot.has(L.ai));
+    const rest = labels.filter(L => !hot.has(L.ai) && !L.unused);
+    const spare = labels.filter(L => !hot.has(L.ai) && L.unused);
+    for (const L of hots) {
+      const wide = textWidth(L.name, hotPx, "700") > 2 * (L.a.hw || 0) * k * 0.9;
+      put(L, lay(L, inside(L, hotPx, "700") || (L.tail ? "t" : (L.two && wide) ? "2" : "1"), hotPx, "700"));
+    }
+    for (const g of halls(hots)) {
+      if (named(g)) continue;
+      // Several sections selected together: the name goes over the middle one.
+      const cx = g.reduce((n, L) => n + L.spot[0], 0) / g.length;
+      const cy = g.reduce((n, L) => n + L.spot[1], 0) / g.length;
+      const far = (L) => Math.hypot(L.spot[0] - cx, L.spot[1] - cy);
+      nameHall(g.slice().sort((p, q) => far(p) - far(q)), hotPx, "700");
+    }
+
+    // The labels that fit inside their rooms.
+    const past = [];
+    for (const L of rest) {
+      const form = inside(L, px, "600");
+      if (!form) { past.push(L); continue; }
+      const c = lay(L, form, px, "600");
+      if (clear(c.boxes, c.gap, form === "t" ? underName(L) : null)) put(L, c);
+    }
+    // A label that runs past its room keeps off the symbols as well, and is
+    // set on two lines where it can be, which keeps it nearer its room.
+    for (const ic of icons) {
+      const x = ic.spot[0] * k, y = ic.spot[1] * k, r = 8 * ic.size;
+      taken.push({ box: [x - r, y - r, x + r, y + r] });
+      if (ic.note) {        // the name under a bare marker
+        const w = textWidth(ic.note, 11 * fs, "600") / 2;
+        taken.push({ box: [x - w, y + 21 - 8 * fs, x + w, y + 21] });
+      }
+    }
+    past.sort((p, q) => (q.a.r || 0) - (p.a.r || 0));
+    for (const L of past) {
+      for (const form of (L.tail ? ["t"] : L.two ? ["2", "1"] : ["1"])) {
+        const c = lay(L, form, px, "600");
+        if (!clear(c.boxes, c.gap, form === "t" ? underName(L) : null)) continue;
+        put(L, c);
+        break;
+      }
+    }
+    // A hall none of whose sections says its name: over the largest it can.
+    for (const g of halls(labels.filter(L => !L.unused || hot.has(L.ai)))) {
+      if (named(g)) continue;
+      nameHall(g.filter(L => !hot.has(L.ai)).sort((p, q) => (q.a.r || 0) - (p.a.r || 0)), px, "600");
+    }
+    // The floors the arrows lead to. Other names keep off the heads as well.
+    const wayPx = 12 * fs, wayCap = capHeight(wayPx, "600");
+    const edge = [(mid[0] - bw / 2) * k, (mid[1] - bh / 2) * k, (mid[0] + bw / 2) * k, (mid[1] + bh / 2) * k];
+    for (const A of ways) {
+      const r = A.half * k;
+      taken.push({ box: [A.side[0] * k - r, A.side[1] * k - r, A.side[0] * k + r, A.side[1] * k + r] });
+    }
+    for (const A of ways) {
+      A.next = null;
+      const long = A.len * k;
+      if (long < (A.brief ? MAP_ARROW.short : MAP_ARROW.named)) continue;
+      // Far enough from the head to be clear of it, as of everything else.
+      const gap = 0.61 * wayCap, off = gap + 1;
+      const spots = [[A.ux, A.uy, A.tip, off], [-A.uy, A.ux, A.side, A.half * k + off], [A.uy, -A.ux, A.side, A.half * k + off]];
+      const onRoom = b => roomRings.some(ring =>
+        [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]], [(b[0] + b[2]) / 2, (b[1] + b[3]) / 2]]
+          .some(([x, y]) => inRing(x / k, y / k, ring))
+        || ring.some(([x, y]) => x * k > b[0] && x * k < b[2] && y * k > b[1] && y * k < b[3]));
+      search: for (const lines of A.forms) {
+        const hw = Math.max(...lines.map(ln => textWidth(ln, wayPx, "600"))) / 2;
+        const hh = (wayCap + (lines.length - 1) * 1.15 * wayPx) / 2;
+        // A small arrow's name does not go over a room at all: there it
+        // would be read as the room's.
+        for (const offRooms of (long < MAP_ARROW.named ? [true] : [true, false])) for (const [ex, ey, from, off] of spots) {
+          const reach = off + Math.abs(ex) * hw + Math.abs(ey) * hh;
+          const x = from[0] * k + ex * reach, y = from[1] * k + ey * reach;
+          const b = [x - hw, y - hh, x + hw, y + hh];
+          if (b[0] < edge[0] || b[1] < edge[1] || b[2] > edge[2] || b[3] > edge[3]) continue;
+          if (!clear([b], gap)) continue;
+          if (offRooms && onRoom(b)) continue;
+          if (A.others.some(o => b[0] < o[2] * k && b[2] > o[0] * k && b[1] < o[3] * k && b[3] > o[1] * k)) continue;
+          A.next = { lines, x: x * u, y: (y - hh + wayCap) * u };
+          taken.push({ box: b });
+          break search;
+        }
+      }
+    }
+    // The rooms the conference does not use, if nothing above was left out.
+    if (rest.every(L => L.next)) {
+      spare.sort((p, q) => (q.a.r || 0) - (p.a.r || 0));
+      for (const L of spare) {
+        const fit = inside(L, sparePx, "500");
+        for (const form of (fit ? [fit] : L.tail ? ["t"] : L.two ? ["2", "1"] : ["1"])) {
+          const c = lay(L, form, sparePx, "500");
+          if (!clear(c.boxes, c.gap, form === "t" ? underName(L) : null)) continue;
+          put(L, c);
+          break;
+        }
+      }
+    }
+
+    for (const L of labels) {
+      const c = L.next, form = c ? c.form + c.first : "";
+      if (form !== L.shown) {
+        L.shown = form;
+        L.t.textContent = "";
+        if (c) c.lines.forEach((ln, i) => {
+          const ts = mk("tspan", { x: String(L.spot[0]), dy: (i ? 1.15 : c.first) + "em" });
+          ts.textContent = ln;
+          L.t.appendChild(ts);
+        });
+      }
+      L.t.style.display = c ? "" : "none";
+      if (!c) continue;
+      L.t.setAttribute("y", L.spot[1]);
+      L.t.setAttribute("font-size", c.px * u);
+      L.t.setAttribute("stroke-width", 3.5 * u);
+    }
+    for (const A of ways) {
+      const c = A.next;
+      A.t.style.display = c ? "" : "none";
+      if (!c) continue;
+      const form = c.lines.join(" / ");
+      if (form !== A.shown) {
+        A.shown = form;
+        A.t.textContent = "";
+        c.lines.forEach((ln, i) => {
+          A.t.appendChild(mk("tspan", { dy: i ? "1.15em" : "0" })).textContent = ln;
+        });
+      }
+      for (const ts of A.t.childNodes) ts.setAttribute("x", c.x);
+      A.t.setAttribute("x", c.x);
+      A.t.setAttribute("y", c.y);
+      A.t.setAttribute("font-size", wayPx * u);
+      A.t.setAttribute("stroke-width", 3 * u);
+    }
+  }
+
+  const zoomBtn = (label, d, fn) => el("button", {
+    class: "map-zoom-btn", type: "button", title: label, "aria-label": label,
+    html: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="' + d + '"/></svg>',
+    onclick: (e) => { e.stopPropagation(); fn(); },
+  });
+  const zin  = zoomBtn("Zoom in", "M3 8h10M8 3v10", () => glideBy(1.6));
+  const zout = zoomBtn("Zoom out", "M3 8h10", () => glideBy(1 / 1.6));
+  const zfit = zoomBtn("Show the whole floor",
+    "M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10", () => glideBy(0));
+  stage.appendChild(el("div", { class: "map-zoom" }, [zin, zout, zfit]));
+  // Go to another floor, which arrives from the side a swipe would bring it.
+  function goFloor(to) {
+    if (to === mi || to < 0 || to >= MAPS.length) return;
+    // A floor lined up with this one opens at the same place and zoom.
+    const next = MAPS[to].box || [];
+    _mapCam = next.length === 4 && next.every((v, i) => v === box[i])
+      ? { mi: to, cx: cam.cx, cy: cam.cy, z: cam.z } : null;
+    _mapSlide = to > mi ? "up" : "down";
+    setMapView(to, sel, true);
+  }
+  // The floor marks: shown now, as this floor arrives, and again for as long
+  // as a pull towards another floor lasts (`hold`). Then they fade.
+  let rail = null, railTimer = 0;
+  function showRail(hold) {
+    if (!rail) return;
+    clearTimeout(railTimer);
+    rail.classList.add("on");
+    if (!hold) railTimer = setTimeout(() => rail.classList.remove("on"), 1200);
+  }
+  if (MAPS.length > 1) {
+    rail = el("div", { class: "map-rail", "aria-hidden": "true" });
+    MAPS.forEach((x, i) => rail.appendChild(el("i", i === mi ? { class: "on" } : {})));
+    stage.appendChild(rail);
+    showRail(false);
+  }
+  view.appendChild(stage);
+
+  // ---- an elevator's floors ----
+  // A tap on an elevator lists the floors of the map it stops at, and a tap
+  // on one of those goes there. The list stands under the elevator, or over
+  // it where there is no room under, and goes when the map moves.
+  let menu = null, menuOf = -1;
+  function closeMenu() {
+    if (!menu) return false;
+    menu.remove();
+    menu = null; menuOf = -1;
+    return true;
+  }
+  function openMenu(ai) {
+    closeMenu();
+    const a = areas[ai], spot = a.c || a.at;
+    const stops = (a.to || []).concat(mi).sort((p, q) => q - p);
+    menu = el("div", { class: "map-menu", role: "menu" });
+    menuOf = ai;
+    for (const to of stops) {
+      const there = MAPS[to];
+      const item = el("button", {
+        class: "map-menu-item", type: "button", role: "menuitem",
+        onclick: (e) => { e.stopPropagation(); closeMenu(); goFloor(to); },
+      }, there.building === m.building && there.floor ? there.floor : mapFloorLabel(there));
+      if (to === mi) { item.disabled = true; item.setAttribute("aria-current", "true"); }
+      menu.appendChild(item);
+    }
+    stage.appendChild(menu);
+    const x = W / 2 + (spot[0] - cam.cx) * K, y = H / 2 + (spot[1] - cam.cy) * K;
+    const w = menu.offsetWidth, h = menu.offsetHeight, gap = 14;
+    const left = Math.max(6, Math.min(W - w - 6, x - w / 2));
+    const top = y + gap + h <= H - 6 || y - gap - h < 6 ? y + gap : y - gap - h;
+    menu.style.left = left + "px";
+    menu.style.top = Math.max(6, Math.min(H - h - 6, top)) + "px";
+  }
+
+  // ---- camera ----
+  const cam = (_mapCam && _mapCam.mi === mi)
+    ? { cx: _mapCam.cx, cy: _mapCam.cy, z: _mapCam.z }
+    : { cx: mid[0], cy: mid[1], z: 1 };
+  let W = 1, H = 1, K = 1;    // stage size in px; px per map unit
+  const fitK = () => Math.min(W / bw, H / bh);
+  const clampZ = (z) => Math.max(1, Math.min(MAP_MAX_ZOOM, z));
+  function applyCam() {
+    closeMenu();
+    W = stage.clientWidth || 1; H = stage.clientHeight || 1;
+    cam.z = clampZ(cam.z);
+    K = fitK() * cam.z;
+    const vw = W / K, vh = H / K;
+    // The view may not slide off the floor: where the floor is narrower than
+    // the view, it stays centred.
+    const slackX = Math.max(0, (bw - vw) / 2), slackY = Math.max(0, (bh - vh) / 2);
+    cam.cx = Math.max(mid[0] - slackX, Math.min(mid[0] + slackX, cam.cx));
+    cam.cy = Math.max(mid[1] - slackY, Math.min(mid[1] + slackY, cam.cy));
+    svg.setAttribute("viewBox", (cam.cx - vw / 2) + " " + (cam.cy - vh / 2) + " " + vw + " " + vh);
+    for (const mark of marks) mark.place(K, 1 / K);
+    layLabels(K, 1 / K);
+    zin.disabled = cam.z >= MAP_MAX_ZOOM - 1e-6;
+    zout.disabled = zfit.disabled = cam.z <= 1 + 1e-6;
+    _mapCam = { mi, cx: cam.cx, cy: cam.cy, z: cam.z };
+  }
+  // Zoom by `f`, keeping the map point under the screen point (px, py) still.
+  function zoomAt(px, py, f) {
+    const r = stage.getBoundingClientRect();
+    const ox = px - r.left - W / 2, oy = py - r.top - H / 2;
+    const ux = cam.cx + ox / K, uy = cam.cy + oy / K;
+    cam.z = clampZ(cam.z * f);
+    const k2 = fitK() * cam.z;
+    cam.cx = ux - ox / k2; cam.cy = uy - oy / k2;
+    applyCam();
+  }
+  // The same, eased over a few frames, for the buttons and the double tap.
+  // f = 0 means "back to the whole floor".
+  let anim = 0;
+  const still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function glideAt(px, py, f) {
+    cancelAnimationFrame(anim);
+    const z0 = cam.z, z1 = f ? clampZ(cam.z * f) : 1;
+    if (Math.abs(z1 - z0) < 1e-6) return;
+    if (still) { zoomAt(px, py, z1 / z0); return; }
+    const t0 = performance.now();
+    const step = (now) => {
+      if (!stage.isConnected) return;
+      const t = Math.min(1, (now - t0) / 180);
+      const z = z0 * Math.pow(z1 / z0, 1 - Math.pow(1 - t, 3));
+      zoomAt(px, py, z / cam.z);
+      if (t < 1) anim = requestAnimationFrame(step);
+    };
+    anim = requestAnimationFrame(step);
+  }
+  function glideBy(f) {
+    const r = stage.getBoundingClientRect();
+    glideAt(r.left + W / 2, r.top + H / 2, f);
+  }
+
+  // ---- gestures ----
+  const pts = new Map();      // the pointers that are down: id -> { x, y }
+  let drag = null;            // { x, y, t, moved, page, vertical, dy, shut } of the pointer that began the gesture
+  let pinch = null;           // the last two-finger sample: { d, mx, my }
+  const twoFingers = () => {
+    const [a, b] = [...pts.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 };
+  };
+  stage.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".map-zoom, .map-menu")) return;
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    cancelAnimationFrame(anim);
+    // A press anywhere else on the map puts an elevator's list away.
+    const shut = menuOf;
+    closeMenu();
+    try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pts.size === 1) {
+      // Whether the drag pans the map or pages between floors is decided
+      // once it has a direction (see pointermove).
+      drag = { x: e.clientX, y: e.clientY, t: e.timeStamp, moved: false,
+               page: false, vertical: null, dy: 0, shut };
+    } else {
+      if (drag && drag.page) showRail(false);
+      if (drag) { drag.moved = true; drag.page = false; drag.vertical = false; }
+      settle(false);
+      pinch = pts.size === 2 ? twoFingers() : null;
+    }
+  });
+  // Put the map back where it belongs after a pull that did not turn the page.
+  function settle(eased) {
+    svg.style.transition = eased && !still ? "transform .18s ease-out, opacity .18s ease-out" : "none";
+    svg.style.transform = "";
+    svg.style.opacity = "";
+  }
+  const pageTarget = (dy) => {
+    const to = mi + (dy < 0 ? 1 : -1);
+    return to >= 0 && to < MAPS.length ? to : -1;
+  };
+  stage.addEventListener("pointermove", (e) => {
+    const p = pts.get(e.pointerId);
+    if (!p) return;
+    if (pts.size === 1 && drag) {
+      // A press that barely moves is a tap, not a pan.
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+      drag.moved = true;
+      stage.classList.add("dragging");
+      const dy = e.clientY - drag.y;
+      if (drag.vertical === null) {
+        drag.vertical = Math.abs(dy) > Math.abs(e.clientX - drag.x);
+        // An up or down drag pages between floors when the map cannot pan
+        // that way: the floor is no taller than the view, or the view is
+        // already at that edge of it. Otherwise it pans, like any other drag.
+        const slackY = Math.max(0, (bh - H / K) / 2);
+        const room = dy > 0 ? cam.cy - (mid[1] - slackY) : mid[1] + slackY - cam.cy;
+        drag.page = MAPS.length > 1 && drag.vertical && room * K < 1;
+        if (drag.page) showRail(true);
+      }
+      if (drag.page) {
+        // The map follows the finger part of the way, and barely at all when
+        // there is no floor in that direction.
+        drag.dy = dy;
+        const open = pageTarget(dy) >= 0;
+        svg.style.transition = "none";
+        svg.style.transform = "translateY(" + (dy * (open ? 0.6 : 0.12)) + "px)";
+        svg.style.opacity = open ? String(Math.max(0.35, 1 - Math.abs(dy) / (H * 0.9))) : "";
+        p.x = e.clientX; p.y = e.clientY;
+        return;
+      }
+      cam.cx -= (e.clientX - p.x) / K; cam.cy -= (e.clientY - p.y) / K;
+      p.x = e.clientX; p.y = e.clientY;
+      applyCam();
+    } else {
+      p.x = e.clientX; p.y = e.clientY;
+      if (pts.size === 2 && pinch) {
+        const s = twoFingers();
+        cam.cx -= (s.mx - pinch.mx) / K; cam.cy -= (s.my - pinch.my) / K;
+        zoomAt(s.mx, s.my, s.d / pinch.d);
+        pinch = s;
+      }
+    }
+  });
+  const lift = (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.delete(e.pointerId);
+    try { stage.releasePointerCapture(e.pointerId); } catch (_) {}
+    pinch = null;
+    if (pts.size) return;     // a finger is still down: it carries on panning
+    stage.classList.remove("dragging");
+    const d = drag;
+    drag = null;
+    if (d && d.page) {
+      // Far enough, or a quick flick: turn the page. Otherwise spring back.
+      const far = Math.abs(d.dy) >= Math.min(72, H * 0.2);
+      const flick = e.timeStamp - d.t < 300 && Math.abs(d.dy) >= 28;
+      const to = pageTarget(d.dy);
+      if (e.type === "pointerup" && (far || flick) && to >= 0) {
+        goFloor(to);
+        return;
+      }
+      settle(true);
+      showRail(false);
+      return;
+    }
+    if (!d || d.moved || e.type !== "pointerup") return;
+    // A tap. Two in quick succession at one place zoom in; otherwise a tap on
+    // a room selects it.
+    if (_mapLastTap && e.timeStamp - _mapLastTap.t < 320
+        && Math.hypot(e.clientX - _mapLastTap.x, e.clientY - _mapLastTap.y) < 30) {
+      _mapLastTap = null;
+      glideAt(e.clientX, e.clientY, 2);
+      return;
+    }
+    _mapLastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    // On an arrow along the stairs, or the name of the floor it leads to.
+    // On an elevator: its floors. A tap that put a list away does no more
+    // than that, unless it is on another elevator.
+    const car = under && under.closest && under.closest("[data-lift]");
+    if (car && stage.contains(car)) {
+      if (+car.getAttribute("data-lift") !== d.shut) openMenu(+car.getAttribute("data-lift"));
+      return;
+    }
+    if (d.shut >= 0) return;
+    const way = under && under.closest && under.closest("[data-to]");
+    if (way && stage.contains(way)) { goFloor(+way.getAttribute("data-to")); return; }
+    const room = under && under.closest && under.closest("[data-area]");
+    if (room && stage.contains(room)) pick(+room.getAttribute("data-area"));
+  };
+  stage.addEventListener("pointerup", lift);
+  stage.addEventListener("pointercancel", lift);
+  stage.addEventListener("wheel", (e) => {
+    // Over the map the wheel only ever zooms. At either end of the zoom range
+    // it does nothing, rather than start scrolling the page instead.
+    e.preventDefault();
+    cancelAnimationFrame(anim);
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? H : 1;
+    zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * unit * (e.ctrlKey ? 0.01 : 0.0016)));
+  }, { passive: false });
+
+  // ---- the selection ----
+  function paint() {
+    const picked = mapSelection(sel);
+    hot = new Set(picked && picked.mi === mi ? picked.areas : []);
+    for (const ai in shapes) {
+      const on = hot.has(+ai);
+      shapes[ai].classList.toggle("hot", on);
+      // Selected rooms are drawn after the other rooms, so a neighbour
+      // cannot cut their outline.
+      if (on) svg.insertBefore(shapes[ai], overRooms);
+    }
+    for (const mark of marks) mark.node.classList.toggle("hot", hot.has(mark.ai));
+    applyCam();
+  }
+  function pick(ai) {
+    sel = "#" + mi + ":" + ai;
+    setMapView(mi, sel, false);
+    paint();
+  }
+
+  paint();
+  fitName();
+  let ro = null;
+  if (typeof ResizeObserver === "function") {
+    ro = new ResizeObserver(() => { if (stage.isConnected) { fitName(); applyCam(); } });
+    ro.observe(stage);
+  }
+  _mapCtl = {
+    stage, glideBy, closeMenu,
+    // Page to the next (+1) or previous (-1) floor; false when there is only
+    // the one floor and so nothing to page through.
+    page(by) { if (MAPS.length < 2) return false; goFloor(mi + by); return true; },
+    dispose() { cancelAnimationFrame(anim); clearTimeout(railTimer); if (ro) ro.disconnect(); },
+  };
+}
+
+/* +, − and 0 zoom the map on screen in, out and back to the whole floor;
+   Page Down and Page Up go to the next and the previous floor. Escape puts
+   away the list of an elevator's floors, when one is open. */
+document.addEventListener("keydown", (e) => {
+  if (!_mapCtl || !_mapCtl.stage.isConnected) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT"
+            || t.isContentEditable)) return;
+  if (document.querySelector(".sheet-overlay")) return;
+  if (e.key === "Escape") {
+    if (_mapCtl.closeMenu()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    return;
+  }
+  if (e.key === "+" || e.key === "=") _mapCtl.glideBy(1.6);
+  else if (e.key === "-" || e.key === "_") _mapCtl.glideBy(1 / 1.6);
+  else if (e.key === "0") _mapCtl.glideBy(0);
+  else if (e.key === "PageDown" || e.key === "PageUp") {
+    if (!_mapCtl.page(e.key === "PageDown" ? 1 : -1)) return;
+  }
+  else return;
+  e.preventDefault();
+});
+
 function pageTitleFor(tab, top) {
+  if (top.view.startsWith("map:")) return "Map";
   if (top.view.startsWith("talk:")) {
     const t = talkMap[top.view.slice(5)];
     return (t && (t.code || t.id)) || "Talk";
@@ -10706,6 +12201,7 @@ function render() {
       top.view.startsWith("session:")       ? "session-detail"
     : top.view.startsWith("talk:")          ? "talk-detail"
     : top.view.startsWith("searchresults:") ? "search-results"
+    : top.view.startsWith("map:")           ? "map"
     : (tab === "search")                    ? "search-results"
     : (tab === "me")                        ? "schedule"
     :                                         "list";
@@ -10742,6 +12238,7 @@ function render() {
 
   const c = $("#content");
   disconnectBylineObservers(c);
+  disposeMap();
   c.innerHTML = "";
 
   if (top.view === "list") {
@@ -10755,6 +12252,8 @@ function render() {
     renderTalkDetail(c, top.view.slice(5));
   } else if (top.view.startsWith("searchresults:")) {
     renderClickSearchResults(c, top.view.slice("searchresults:".length));
+  } else if (top.view.startsWith("map:")) {
+    renderMapView(c, top.view.slice(4));
   }
 
   // Types-panel + indicator are layout-dependent, so refresh after DOM swap.
@@ -12932,6 +14431,757 @@ def _resolve_display_codes_and_ids(data: dict) -> None:
         print(f"[ids]   {note}")
 
 
+# -----------------------------------------------------------------------------
+# Venue maps (optional). The curator maps the venue's floors, and the
+# processor passes the mapping through as "maps" in conference_data.json (see
+# "Venue maps" in scripts/docs/CONFERENCE_JSON.md, and
+# scripts/docs/VENUE_MAPS.md for how a floor is mapped). This pass works out
+# the outlines of a floor that names a floor plan instead of carrying them
+# (venue_map_vector.py reads them from the plan in data/), validates the
+# mapping, links each mapped room to the program's location strings, drops
+# rooms the program never uses, and leaves the result in data["maps"] for the
+# app's Map view. Nothing here is conference-specific.
+# -----------------------------------------------------------------------------
+_MAP_KINDS = ("hall", "room", "restroom", "stairs", "elevator", "escalator",
+              "entrance")
+# Words that carry no identity in a room name ("the Aspen room" is "Aspen").
+_MAP_FILLER_WORDS = frozenset({"the", "room", "rm"})
+# Tokens that join several rooms in one location string ("A and B", "1+2").
+_MAP_JOINERS = frozenset({"and", "&", "+", ",", "/", "-", "–", "to"})
+_MAP_RANGE_JOINERS = frozenset({"-", "–", "to"})
+
+# How long the head of an arrow along a staircase is, in widths of the arrow
+# (MAP_ARROW in the app draws it).
+_MAP_ARROW_HEAD = 0.5
+
+
+def _map_words(s, keep_joiners: bool = False) -> list:
+    """Fold a room/location string to comparable words: accents and case
+    dropped, parenthesised asides removed, filler words removed. Joining
+    tokens are kept only on request (the combined-room rule reads them)."""
+    s = unicodedata.normalize("NFKD", str(s or ""))
+    s = "".join(ch for ch in s if not unicodedata.combining(ch)).casefold()
+    s = re.sub(r"\([^)]*\)", " ", s)
+    out = []
+    for tok in re.findall(r"[a-z0-9]+|[&+,/\-–]", s):
+        if tok in _MAP_FILLER_WORDS:
+            continue
+        if not keep_joiners and tok in _MAP_JOINERS:
+            continue
+        out.append(tok)
+    return out
+
+
+def _map_natural_key(tok: str):
+    return (0, int(tok), "") if tok.isdigit() else (1, 0, tok)
+
+
+def _map_match_combined(words: list, groups: dict) -> list:
+    """Rooms named by a shared stem plus a list of endings: "<stem> 1+2",
+    "<stem>s B & C", "<stem> 1-3", "<stem> ABC", or the bare stem for all of
+    them. `groups`
+    maps a stem (tuple of words) to {ending: [room keys]}. The ending list must
+    run to the end of the location, so "<stem> 1 Foyer" matches nothing."""
+    for stem in sorted(groups, key=len, reverse=True):
+        endings = groups[stem]
+        n = len(stem)
+        for i in range(len(words) - n + 1):
+            run = words[i:i + n]
+            if any(w in _MAP_JOINERS for w in run):
+                continue
+            last = run[-1]
+            if run[:-1] != list(stem[:-1]) or last not in (
+                    stem[-1], stem[-1] + "s", stem[-1] + "es"):
+                continue
+            order = sorted(endings, key=_map_natural_key)
+            # Letter endings written together ("<stem> ABC" for sections A, B
+            # and C) read as a list, provided every letter is an ending.
+            tail = []
+            for tok in words[i + n:]:
+                if (tok not in endings and len(tok) > 1 and tok.isalpha()
+                        and all(ch in endings for ch in tok)):
+                    tail.extend(tok)
+                else:
+                    tail.append(tok)
+            picked, prev, ranging, ok = [], None, False, True
+            for tok in tail:
+                if tok in _MAP_JOINERS:
+                    ranging = tok in _MAP_RANGE_JOINERS and prev is not None
+                    continue
+                if tok not in endings:
+                    ok = False
+                    break
+                if ranging and prev in endings:
+                    a, b = order.index(prev), order.index(tok)
+                    picked.extend(order[a + 1:b])
+                picked.append(tok)
+                prev, ranging = tok, False
+            if not ok:
+                continue
+            if not picked:
+                picked = order          # the bare stem: every room that shares it
+            keys = []
+            for e in picked:
+                for k in endings[e]:
+                    if k not in keys:
+                        keys.append(k)
+            return keys
+    return []
+
+
+def _map_match_locations(rooms: list, locations: list) -> dict:
+    """Link program location strings to mapped rooms. `rooms` is a list of
+    (key, name, explicit location strings). Returns {location: [keys]}.
+
+    Tried in order, first hit wins:
+      1. the location IS the room's name (or one of its explicit strings);
+      2. the location names several rooms that share a stem (see above);
+      3. the location ENDS with the room's name, after a building or floor
+         qualifier ("<Building>, <Room>"); the longest such name wins."""
+    names = {k: tuple(_map_words(n)) for k, n, _ in rooms}
+    explicit = {k: {tuple(_map_words(x)) for x in (ex or [])}
+                for k, _, ex in rooms}
+    groups: dict = {}
+    for k, w in names.items():
+        if len(w) >= 2:
+            groups.setdefault(w[:-1], {}).setdefault(w[-1], []).append(k)
+    out = {}
+    for loc in locations:
+        w = tuple(_map_words(loc))
+        if not w:
+            continue
+        hit = [k for k in names
+               if (names[k] and names[k] == w) or w in explicit[k]]
+        if not hit:
+            hit = _map_match_combined(_map_words(loc, keep_joiners=True), groups)
+        if not hit:
+            tails = [k for k in names
+                     if names[k] and len(names[k]) < len(w)
+                     and w[-len(names[k]):] == names[k]]
+            if tails:
+                longest = max(len(names[k]) for k in tails)
+                hit = [k for k in tails if len(names[k]) == longest]
+        if hit:
+            out[loc] = hit
+    return out
+
+
+def _map_ring(raw):
+    """A polygon ring as [[x, y], ...] rounded to 0.1, or None if unusable."""
+    if not isinstance(raw, list):
+        return None
+    ring = []
+    for p in raw:
+        try:
+            x, y = float(p[0]), float(p[1])
+        except (TypeError, ValueError, IndexError):
+            return None
+        pt = [round(x, 1), round(y, 1)]
+        if not ring or ring[-1] != pt:
+            ring.append(pt)
+    if len(ring) > 1 and ring[0] == ring[-1]:
+        ring.pop()
+    return ring if len(ring) >= 3 else None
+
+
+def _map_point_in(x: float, y: float, rings: list) -> bool:
+    """Even-odd test against an outline and its holes."""
+    inside = False
+    for ring in rings:
+        n = len(ring)
+        for i in range(n):
+            (ax, ay), (bx, by) = ring[i], ring[(i + 1) % n]
+            if (ay > y) != (by > y) and x < ax + (y - ay) * (bx - ax) / (by - ay):
+                inside = not inside
+    return inside
+
+
+def _map_edge_dist(x: float, y: float, rings: list) -> float:
+    best = float("inf")
+    for ring in rings:
+        n = len(ring)
+        for i in range(n):
+            (ax, ay), (bx, by) = ring[i], ring[(i + 1) % n]
+            dx, dy = bx - ax, by - ay
+            L = dx * dx + dy * dy
+            t = 0.0 if L == 0 else max(0.0, min(1.0, ((x - ax) * dx + (y - ay) * dy) / L))
+            d = ((x - ax - t * dx) ** 2 + (y - ay - t * dy) ** 2) ** 0.5
+            if d < best:
+                best = d
+    return best
+
+
+def _map_centre(points: list, holes: list):
+    """The centre of area of a polygon with holes (the mean of its corners
+    if it has no area)."""
+    area = sx = sy = 0.0
+    for sign, ring in [(1, points)] + [(-1, h) for h in holes or []]:
+        a = cx = cy = 0.0
+        for k, (x0, y0) in enumerate(ring):
+            x1, y1 = ring[(k + 1) % len(ring)]
+            w = x0 * y1 - x1 * y0
+            a += w
+            cx += (x0 + x1) * w
+            cy += (y0 + y1) * w
+        if a:
+            area += sign * abs(a) / 2
+            sx += sign * abs(a) / 2 * cx / (3 * a)
+            sy += sign * abs(a) / 2 * cy / (3 * a)
+    if area <= 0:
+        return (sum(p[0] for p in points) / len(points),
+                sum(p[1] for p in points) / len(points))
+    return sx / area, sy / area
+
+
+def _map_label_spot(points: list, holes: list):
+    """Where a label or icon sits in a polygon: its centre, so that the label
+    is centred on the room. Where the centre is outside the shape or hard
+    against a wall (an L-shaped room, a hallway), a point well inside it
+    instead, the nearest such to the centre. Also returns the clearance
+    around the spot and how far the shape runs to either side of it on the
+    level line through it; the app uses those two to decide whether a label
+    fits at the current zoom."""
+    rings = [points] + list(holes or [])
+    xs = [p[0] for p in points]
+    ys = [p[1] for p in points]
+    x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+    mx, my = _map_centre(points, holes)
+    step = (max(x1 - x0, y1 - y0) or 1.0) / 30
+    cands = []
+    nx, ny = max(2, int((x1 - x0) / step) + 1), max(2, int((y1 - y0) / step) + 1)
+    for i in range(nx + 1):
+        for j in range(ny + 1):
+            x, y = x0 + (x1 - x0) * i / nx, y0 + (y1 - y0) * j / ny
+            if _map_point_in(x, y, rings):
+                cands.append((x, y, _map_edge_dist(x, y, rings)))
+    if not cands:
+        return [round(mx, 1), round(my, 1)], 0.0, 0.0
+    far = max(c[2] for c in cands)
+    centred = (_map_point_in(mx, my, rings)
+               and _map_edge_dist(mx, my, rings) >= 0.5 * far)
+    if centred:
+        x, y, r = mx, my, _map_edge_dist(mx, my, rings)
+    else:
+        x, y, r = min((c for c in cands if c[2] >= 0.85 * far),
+                      key=lambda c: (c[0] - mx) ** 2 + (c[1] - my) ** 2)
+    cuts = []
+    for ring in rings:
+        n = len(ring)
+        for k in range(n):
+            (ax, ay), (bx, by) = ring[k], ring[(k + 1) % n]
+            if (ay > y) != (by > y):
+                cuts.append(ax + (y - ay) * (bx - ax) / (by - ay))
+    left = max([c for c in cuts if c <= x], default=x)
+    right = min([c for c in cuts if c >= x], default=x)
+    if centred:
+        return ([round(x, 1), round(y, 1)], round(r, 1),
+                round(min(x - left, right - x), 1))
+    x = (left + right) / 2                    # centre the label on that line
+    r = min(r, _map_edge_dist(x, y, rings)) if _map_point_in(x, y, rings) else r
+    return [round(x, 1), round(y, 1)], round(r, 1), round((right - left) / 2, 1)
+
+
+def _map_align_points(raw) -> dict:
+    """A floor's "align" entry as {name: (x, y)}, without what is unusable."""
+    out = {}
+    for name, at in (raw.items() if isinstance(raw, dict) else ()):
+        if isinstance(at, (list, tuple)) and len(at) == 2:
+            try:
+                out[str(name)] = (float(at[0]), float(at[1]))
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
+def _map_short_names(raw) -> list:
+    """The shorter forms of a building's or a floor's name, as the curator
+    lists them from the longest down: a list of names, or a single one."""
+    if isinstance(raw, str):
+        raw = [raw]
+    if not isinstance(raw, (list, tuple)):
+        return []
+    return [s for s in (x.strip() for x in raw if isinstance(x, str)) if s]
+
+
+def _map_ways(raw) -> list:
+    """Where a staircase or an escalator leads, as the curator gives it under
+    "to": {floor: [x, y]}, each floor with a point past the end of the run a
+    person walks towards to get there. Returned as [[floor, [x, y]], ...],
+    without what is unusable. A run has two ends, so two floors at most."""
+    out = []
+    for name, at in (raw.items() if isinstance(raw, dict) else ()):
+        name = " ".join(str(name).split())
+        if name and isinstance(at, (list, tuple)) and len(at) == 2:
+            try:
+                out.append([name, [float(at[0]), float(at[1])]])
+            except (TypeError, ValueError):
+                pass
+    return out[:2]
+
+
+def _map_floor_named(floors: list, fi: int, name: str):
+    """The place in `floors` of the floor that floor `fi` calls `name`: one of
+    its own building's floors by its name, or any floor by its name or its
+    "<building> · <floor>". None unless exactly one other floor answers."""
+    def norm(text):
+        return " ".join(str(text).split()).casefold()
+
+    f = floors[fi]
+    hits = [i for i, g in enumerate(floors) if i != fi
+            and g["building"] == f["building"]
+            and norm(g["floor"]) == norm(name)]
+    if not hits:
+        hits = [i for i, g in enumerate(floors) if i != fi
+                and norm(name) in (norm(g["floor"]),
+                                   norm(f"{g['building']} · {g['floor']}"))]
+    return hits[0] if len(hits) == 1 else None
+
+
+def _map_run_frame(pts: list) -> tuple:
+    """The frame the app draws a staircase's steps in (mapStepFrame there):
+    along its longest side. Returns (tx, ty, a0, a1, c0, c1): the direction of
+    the run, and the outline's extent along it and across it."""
+    best, tx, ty = -1.0, 1.0, 0.0
+    for i, p in enumerate(pts):
+        q = pts[(i + 1) % len(pts)]
+        dx, dy = q[0] - p[0], q[1] - p[1]
+        size = math.hypot(dx, dy)
+        if size > best and size > 0:
+            best, tx, ty = size, dx / size, dy / size
+    along = [p[0] * tx + p[1] * ty for p in pts]
+    across = [p[1] * tx - p[0] * ty for p in pts]
+    return tx, ty, min(along), max(along), min(across), max(across)
+
+
+def _map_arrows(floors: list) -> int:
+    """Turn the "to" of each staircase and escalator into the floor's
+    "arrows": one for each run and floor it leads to, down the middle of the
+    run and pointing the way a person walks to get to that floor.
+
+    An arrow is {"to": the floor's place in the list, "p": where its line
+    starts, "q": where the line ends and the head begins (the end of the
+    run), "w": the width its line and head are sized by}. Runs that lie side
+    by side and lead the same way to the same floor (the two escalators of a
+    pair, say) share one arrow between them. A run that leads to a floor
+    which is not on the map gets none. Where two runs meet end to end and
+    their heads would run into each other, each head is drawn at the end of
+    its own run instead of past it. Each floor's box grows to hold the heads.
+    Returns how many arrows there are."""
+    count = 0
+    for fi, f in enumerate(floors):
+        runs = []
+        for ai, a in enumerate(f["areas"]):
+            for name, at in a.pop("to", None) or []:
+                to = _map_floor_named(floors, fi, name)
+                if to is None or "points" not in a:
+                    print(f"[map] note: {a['kind']} on {f['floor']!r} leads to "
+                          f"{name!r}, which is not a floor on the map; no arrow")
+                    continue
+                tx, ty, a0, a1, c0, c1 = _map_run_frame(a["points"])
+                if at[0] * tx + at[1] * ty < (a0 + a1) / 2:
+                    # The other end: turn the frame round, so that the arrow
+                    # always runs towards a1.
+                    tx, ty, a0, a1, c0, c1 = -tx, -ty, -a1, -a0, -c1, -c0
+                if any(r["ai"] == ai and r["t"] == (tx, ty) for r in runs):
+                    continue        # that end already leads somewhere
+                runs.append({"ai": ai, "to": to, "t": (tx, ty),
+                             "a": (a0, a1), "c": (c0, c1)})
+
+        def span(run, frame):
+            tx, ty = frame["t"]
+            pts = f["areas"][run["ai"]]["points"]
+            along = [p[0] * tx + p[1] * ty for p in pts]
+            across = [p[1] * tx - p[0] * ty for p in pts]
+            return min(along), max(along), min(across), max(across)
+
+        def beside(r, o):
+            if r["to"] != o["to"] or r["ai"] == o["ai"]:
+                return False
+            if r["t"][0] * o["t"][0] + r["t"][1] * o["t"][1] < 0.98:
+                return False
+            b0, b1, d0, d1 = span(o, r)
+            (a0, a1), (c0, c1) = r["a"], r["c"]
+            shared = min(a1, b1) - max(a0, b0)
+            gap = max(d0 - c1, c0 - d1)
+            return (shared >= 0.7 * min(a1 - a0, b1 - b0)
+                    and gap <= 1.5 * min(c1 - c0, d1 - d0))
+
+        groups = []
+        for r in runs:
+            joined = [g for g in groups if any(beside(r, o) for o in g)]
+            for g in joined[1:]:
+                joined[0].extend(g)
+                groups.remove(g)
+            (joined[0] if joined else groups.append([]) or groups[-1]).append(r)
+        arrows = []
+        for g in groups:
+            head = g[0]
+            tx, ty = head["t"]
+            spans = [span(r, head) for r in g]
+            a0, a1 = min(x[0] for x in spans), max(x[1] for x in spans)
+            c0, c1 = min(x[2] for x in spans), max(x[3] for x in spans)
+            mid, size = (c0 + c1) / 2, a1 - a0
+            # A run that leads somewhere from its other end as well has a
+            # head there too, and the two lines are one.
+            mine = {r["ai"] for r in g}
+            both = any(o is not g and {r["ai"] for r in o} == mine for o in groups)
+
+            def spot(along, across=mid):
+                return [round(along * tx - across * ty, 1),
+                        round(along * ty + across * tx, 1)]
+
+            w = min(c1 - c0, 0.6 * size)
+            arrows.append({"to": head["to"], "w": round(w, 1),
+                           "p": spot(a0 + (0 if both else 0.1 * size)),
+                           "q": spot(a1), "u": (tx, ty)})
+
+        def tip(a, back=0.0):
+            reach = (1 - back) * _MAP_ARROW_HEAD * a["w"]
+            return [round(a["q"][0] + a["u"][0] * reach, 1),
+                    round(a["q"][1] + a["u"][1] * reach, 1)]
+
+        def meet(a, b):
+            steps = [i / 8 for i in range(9)]
+            (ax, ay), (bx, by) = a["q"], b["q"]
+            (cx, cy), (dx, dy) = tip(a), tip(b)
+            return min(math.hypot(ax + (cx - ax) * i - bx - (dx - bx) * j,
+                                  ay + (cy - ay) * i - by - (dy - by) * j)
+                       for i in steps for j in steps) < 0.5 * max(a["w"], b["w"])
+
+        crowded = [a for a in arrows
+                   if any(o is not a and meet(a, o) for o in arrows)]
+        for a in crowded:
+            a["q"] = tip(a, back=2.0)
+        for a in arrows:
+            end = tip(a)
+            del a["u"]
+            box = f["box"]
+            for x, y in (a["p"], end):
+                box = [min(box[0], x), min(box[1], y),
+                       max(box[2], x), max(box[3], y)]
+            f["box"] = box
+        if arrows:
+            f["arrows"] = arrows
+            count += len(arrows)
+    return count
+
+
+def _map_lifts(floors: list) -> tuple:
+    """Give each elevator its "to": the other floors on the map that it stops
+    at, by their place in the list, the lowest first.
+
+    The curator can list them ("to": [floor, ...] on the elevator). Without
+    that they are worked out from the floors that were lined up: an elevator
+    stops at each of those floors that has an elevator in the same place, to
+    within half a car. Half a car is half the size of the outline or half
+    the way to the next elevator on the floor, whichever is less; an elevator
+    with neither goes by a hundredth of the floor's diagonal. An elevator on
+    a floor that was not lined up gets none unless the curator lists them.
+    Returns how many elevators there are, and how many of them stop at
+    another floor."""
+    cars = []           # for each floor: [area, x, y, reach] for each elevator
+    for f in floors:
+        mine = []
+        for a in f["areas"]:
+            if a["kind"] != "elevator":
+                continue
+            pts = a.get("points")
+            if pts:
+                xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+                x, y = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2
+                size = math.sqrt(abs(sum(
+                    p[0] * q[1] - q[0] * p[1]
+                    for p, q in zip(pts, pts[1:] + pts[:1]))) / 2)
+            else:
+                (x, y), size = a["at"], 0.0
+            mine.append([a, x, y, size])
+        box = f["box"]
+        for c in mine:
+            gaps = [math.hypot(c[1] - o[1], c[2] - o[2])
+                    for o in mine if o is not c]
+            sizes = [v for v in (c[3], min(gaps, default=0.0)) if v > 0]
+            c[3] = (min(sizes) / 2 if sizes else
+                    0.01 * math.hypot(box[2] - box[0], box[3] - box[1]))
+        cars.append(mine)
+
+    total = linked = 0
+    for fi, f in enumerate(floors):
+        for a, x, y, reach in cars[fi]:
+            total += 1
+            names = a.pop("stops", None)
+            stops = set()
+            if names is not None:
+                for name in names:
+                    to = _map_floor_named(floors, fi, name)
+                    if to is None:
+                        print(f"[map] note: elevator on {f['floor']!r} stops "
+                              f"at {name!r}, which is not a floor on the map")
+                    else:
+                        stops.add(to)
+            elif f.get("with") is not None:
+                for gi, g in enumerate(floors):
+                    if gi != fi and g.get("with") == f["with"] and any(
+                            math.hypot(x - ox, y - oy) <= min(reach, other)
+                            for _, ox, oy, other in cars[gi]):
+                        stops.add(gi)
+            if stops:
+                a["to"] = sorted(stops)
+                linked += 1
+    return total, linked
+
+
+def _map_align_floors(floors: list) -> None:
+    """Line up the floors of a building that say how: each floor's "align"
+    names points that sit above one another from floor to floor (an elevator
+    shaft, a stairwell, a corner of the building). The first such floor of a
+    building stays as it is, and every later one is moved and scaled, never
+    turned, so that the points it shares with the floors already placed fall
+    on theirs. A floor therefore need not share a point with the first one: a
+    mezzanine can hang on the floor next to it, by a stair that goes no
+    further. Floors lined up this way get the mark "with", which makes the app
+    show them in one frame, so that paging between them keeps everything in
+    place. A floor whose points do not fit is left as it is, and the log says
+    so."""
+    first: dict = {}
+    placed: dict = {}    # building -> {point name: where it is in the frame}
+    for f in floors:
+        mine = f.get("align")
+        if not mine:
+            continue
+        ref = first.setdefault(f["building"], f)
+        pool = placed.setdefault(f["building"], dict(mine))
+        if ref is f:
+            continue
+        names = sorted(set(mine) & set(pool))
+        if not names:
+            print(f"[map] WARNING: {f['floor']!r} shares no alignment point "
+                  f"with the floors before it; left as it is")
+            continue
+        src = [mine[k] for k in names]
+        dst = [pool[k] for k in names]
+        n = len(names)
+        sx, sy = sum(p[0] for p in src) / n, sum(p[1] for p in src) / n
+        dx, dy = sum(p[0] for p in dst) / n, sum(p[1] for p in dst) / n
+        num = sum((x - sx) * (u - dx) + (y - sy) * (v - dy)
+                  for (x, y), (u, v) in zip(src, dst))
+        den = sum((x - sx) ** 2 + (y - sy) ** 2 for x, y in src)
+        scale = num / den if den > 0 and num > 0 else 1.0
+        tx, ty = dx - scale * sx, dy - scale * sy
+        miss = max(math.hypot(scale * x + tx - u, scale * y + ty - v)
+                   for (x, y), (u, v) in zip(src, dst))
+        seen = [p for a in ref["areas"] for p in a.get("points") or []]
+        size = (math.hypot(max(p[0] for p in seen) - min(p[0] for p in seen),
+                           max(p[1] for p in seen) - min(p[1] for p in seen))
+                if seen else 0.0)
+        if miss > 0.02 * size:
+            print(f"[map] WARNING: the alignment points of {f['floor']!r} do "
+                  f"not fit those of the floors before it (off by "
+                  f"{miss:.1f}); left as it is")
+            continue
+
+        def move(p):
+            return [round(scale * p[0] + tx, 1), round(scale * p[1] + ty, 1)]
+
+        for a in f["areas"]:
+            if "points" in a:
+                a["points"] = [move(p) for p in a["points"]]
+            if "holes" in a:
+                a["holes"] = [[move(p) for p in h] for h in a["holes"]]
+            if "at" in a:
+                a["at"] = move(a["at"])
+            if "to" in a:
+                a["to"] = [[name, move(at)] for name, at in a["to"]]
+        for name, (x, y) in mine.items():
+            pool.setdefault(name, (scale * x + tx, scale * y + ty))
+        f["with"] = ref["with"] = id(ref)
+        print(f"[map] {f['floor']!r} is lined up with {ref['floor']!r} on "
+              f"{n} point(s), to within {miss:.1f}")
+
+
+def _load_venue_maps(data: dict):
+    """The raw floor list the processor supplied under "maps", or None."""
+    raw = data.get("maps")
+    return raw if isinstance(raw, list) and raw else None
+
+
+def _resolve_venue_maps(data: dict) -> None:
+    """Turn the curator's mapping into data["maps"] for the app (or remove the
+    key when there is no usable map). See the section comment above."""
+    raw = _load_venue_maps(data)
+    data.pop("maps", None)
+    if not raw:
+        return
+
+    # Every distinct location the program uses, in program order.
+    locations: list = []
+
+    def note(item):
+        loc = (item.get("location") or "").strip()
+        if loc and loc not in locations:
+            locations.append(loc)
+
+    for s in data.get("sessions") or []:
+        note(s)
+        for t in s.get("talks") or []:
+            note(t)
+    for t in data.get("talks") or []:
+        note(t)
+
+    floors, rooms = [], []
+    for fi, f in enumerate(raw):
+        if not isinstance(f, dict):
+            continue
+        areas = []
+        given = f.get("areas") or []
+        if isinstance(f.get("plan"), dict):
+            # This floor names a floor plan in data/ and its areas give a
+            # point each: take their outlines from the plan's drawing.
+            import venue_map_vector
+            given = venue_map_vector.fill_floor(f, DATA_DIR)
+        for a in given:
+            if not isinstance(a, dict) or a.get("kind") not in _MAP_KINDS:
+                print(f"[map] WARNING: skipped an area of unknown kind "
+                      f"{a.get('kind') if isinstance(a, dict) else a!r}")
+                continue
+            area = {"kind": a["kind"]}
+            name = str(a.get("name") or "").strip()
+            if name:
+                area["name"] = name
+            pts = _map_ring(a.get("points"))
+            if pts:
+                area["points"] = pts
+                holes = [h for h in (_map_ring(x) for x in a.get("holes") or []) if h]
+                if holes:
+                    area["holes"] = holes
+            at = a.get("at")
+            if isinstance(at, (list, tuple)) and len(at) == 2:
+                try:
+                    area["at"] = [round(float(at[0]), 1), round(float(at[1]), 1)]
+                except (TypeError, ValueError):
+                    pass
+            if "points" not in area and "at" not in area:
+                print(f"[map] WARNING: skipped a {a['kind']} with no usable "
+                      "points")
+                continue
+            if area["kind"] == "restroom":
+                who = str(a.get("who") or "").strip().lower()
+                if who in ("women", "men"):
+                    area["who"] = who
+            if area["kind"] in ("stairs", "escalator") and "points" in area:
+                ways = _map_ways(a.get("to"))
+                if ways:
+                    area["to"] = ways
+            if area["kind"] == "elevator" and isinstance(
+                    a.get("to"), (list, tuple, str)):
+                # The floors it stops at, by name: see _map_lifts.
+                area["stops"] = _map_short_names(a["to"])
+            if area["kind"] == "room":
+                if "points" not in area or not name:
+                    print("[map] WARNING: skipped a room without a name or an "
+                          "outline")
+                    continue
+                rooms.append(((len(floors), len(areas)), name,
+                              [str(x) for x in a.get("locations") or []]))
+                if a.get("always") is True:
+                    area["always"] = True
+            areas.append(area)
+        floors.append({"building": str(f.get("building") or "").strip(),
+                       "floor": str(f.get("floor") or "").strip(),
+                       "areas": areas,
+                       "align": _map_align_points(f.get("align"))})
+        for key in ("building_short", "floor_short"):
+            shorter = _map_short_names(f.get(key))
+            if shorter:
+                floors[-1][key] = shorter
+    # A building's shorter names are given once, on any one of its floors.
+    shorter = {}
+    for f in floors:
+        if "building_short" in f:
+            shorter.setdefault(f["building"], f["building_short"])
+    for f in floors:
+        if f["building"] in shorter:
+            f["building_short"] = shorter[f["building"]]
+    _map_align_floors(floors)
+
+    # Link locations to rooms. A location that matches rooms on several floors
+    # goes to the floor with the most of them (the first, on a tie).
+    matched = _map_match_locations(rooms, locations)
+    for loc, keys in matched.items():
+        per_floor: dict = {}
+        for fi, ai in keys:
+            per_floor.setdefault(fi, []).append(ai)
+        fi = max(per_floor, key=lambda k: (len(per_floor[k]), -k))
+        for ai in per_floor[fi]:
+            floors[fi]["areas"][ai].setdefault("locs", []).append(loc)
+
+    out = []
+    for f in floors:
+        kept = []
+        for a in f["areas"]:
+            # A room no location names is left off, unless the map says to
+            # show it all the same ("always"). The app draws such a room
+            # plain, as one the conference does not use.
+            always = a.pop("always", False)
+            if a["kind"] == "room" and not a.get("locs") and not always:
+                print(f"[map] note: room {a['name']!r} matches no location in "
+                      "the program; left off the map")
+                continue
+            kept.append(a)
+        if not any(a["kind"] == "room" for a in kept):
+            continue
+        xs, ys = [], []
+        for a in kept:
+            for p in a.get("points") or ([a["at"]] if "at" in a else []):
+                xs.append(p[0])
+                ys.append(p[1])
+            if "points" in a and (a["kind"] != "hall" or a.get("name")):
+                a["c"], a["r"], a["hw"] = _map_label_spot(
+                    a["points"], a.get("holes") or [])
+            if "points" in a and "at" in a:
+                del a["at"]
+        f["areas"] = kept
+        f["box"] = [min(xs), min(ys), max(xs), max(ys)]
+        out.append(f)
+    # The arrows along the stairs name floors by their place in this list.
+    n_arrows = _map_arrows(out)
+    # So do the elevators, for the floors they stop at. This needs the marks
+    # of the floors that were lined up, which go next.
+    n_lifts, n_linked = _map_lifts(out)
+    # Floors that were lined up share one frame: the box round all of them.
+    for f in out:
+        f.pop("align", None)
+        mark = f.pop("with", None)
+        if mark is not None:
+            group = [g for g in out if g is f or g.get("with") == mark]
+            f["frame"] = [min(g["box"][0] for g in group), min(g["box"][1] for g in group),
+                          max(g["box"][2] for g in group), max(g["box"][3] for g in group)]
+            f["with"] = mark
+    for f in out:
+        f.pop("with", None)
+        if "frame" in f:
+            f["box"] = f.pop("frame")
+
+    unmatched = [loc for loc in locations if loc not in matched]
+    if not out:
+        print("[map] WARNING: no mapped room matches a program location; the "
+              "app is built without a map")
+        return
+    data["maps"] = out
+    n_rooms = sum(1 for f in out for a in f["areas"] if a["kind"] == "room")
+    n_unused = sum(1 for f in out for a in f["areas"]
+                   if a["kind"] == "room" and not a.get("locs"))
+    print(f"[map] {len(out)} floor(s), {n_rooms} room(s)"
+          + (f" ({n_unused} not used by the program)" if n_unused else "") + "; "
+          f"{len(matched)}/{len(locations)} program locations are on the map")
+    if n_arrows:
+        print(f"[map] {n_arrows} arrow(s) along stairs and escalators")
+    if n_lifts:
+        print(f"[map] {n_linked} of {n_lifts} elevator(s) stop at another "
+              "floor of the map")
+    if unmatched:
+        print("[map] not on the map: " + "; ".join(unmatched))
+
+
 def main() -> None:
     conference_name = (_DATA.get("conference_name") or "").strip() or "Conference"
     print(f"[title] conference name: {conference_name!r}")
@@ -12944,6 +15194,10 @@ def main() -> None:
     # assigns none) and assign each item its opaque id. The app DISPLAYS `code`
     # and KEYS off `id`; this pass is what decouples the two. See the function.
     _resolve_display_codes_and_ids(data)
+
+    # Venue map (optional): link the mapped rooms to the program's locations
+    # and hand the app its floors. See _resolve_venue_maps.
+    _resolve_venue_maps(data)
 
     # Drop fields the frontend never reads before serializing into the HTML.
     # These are carried through the input JSON (and used by the Python side

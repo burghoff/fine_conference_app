@@ -54,6 +54,15 @@ What IS fine in source code:
   titles at runtime to look them up, and it should fall back gracefully when the
   table no longer matches. See `process_program_iqclsw2026.py`
   (`POSTER_BOARD_ORDER` / `_poster_title_hash`) for the pattern.
+- **The venue map.** A processor may carry the curator's mapping of the venue
+  in a `VENUE_MAPS` constant: the venue's own names for its building, floors
+  and rooms, and for each area either one point on the venue's floor plan (the
+  builder takes the outline from the plan in `data/`) or, when the venue has
+  no vector plan, a simplified outline drawn by the curator. The names
+  describe the building, come from the venue's floor plan rather than from the
+  program, and are what links the map to the program's locations. This is the
+  only place a room name may be written; everywhere else, rooms are read from
+  `data/` like the rest of the program. See "Optional: a venue map" below.
 - The conference's display name — but PREFER deriving it at runtime from a
   source file (page title, PDF header, etc.) over hard-coding it. If a clean
   runtime source isn't available, a single obvious top-level constant near the
@@ -146,6 +155,25 @@ identifiers.
       `manual:` field describing where the user obtains it.
 
    When unsure which path applies to a given file, ask the user explicitly.
+
+   **Leave only inputs in `data/`.** When the fetcher finishes, `data/` holds
+   the files the processor (or the builder, for attached papers) actually
+   reads, and nothing else. Everything the fetcher needed only on the way
+   there is its own business to tidy up before it exits:
+
+   - A page fetched only to find the address of the real source is held in
+     memory, not saved.
+   - Partial downloads, scratch files and debug dumps are deleted.
+   - A log is deleted when the run succeeds. It may be kept after a failed
+     run, where it is the record of what went wrong.
+   - If the processor stops reading a file, stop downloading it, and have the
+     fetcher delete the copy an earlier run left behind.
+
+   State the fetcher needs again next time, such as a browser profile that
+   keeps the user logged in, is not an input and does not go in `data/`; keep
+   it next to the script, in a directory that is gitignored. Every file left
+   in `data/` gets a block in the manifest (next step), so a file with no
+   block is a file that should not be there.
 
 3. **Write `data_requirements_<slug>.txt`.** One `[file: <pattern>]` block per
    required input, with `required:`, `description:`, `produced_by:` (the
@@ -387,6 +415,65 @@ processor records only filenames and page numbers.
 
 [Full paper attachments]: docs/CONFERENCE_JSON.md#full-paper-attachments
 
+## Optional: a venue map
+
+The app can show where each room is. On a session or talk detail page the room
+becomes a link that opens a Map view of that floor, with the room highlighted
+among the hallways, restrooms, stairs, elevators and entrances around it.
+
+The app cannot use the venue's floor plan as it comes: it needs a clean
+outline for each room the program uses and for the circulation around them.
+Mapping the venue is part of curation, and a job an agent can do. There are
+two ways, and the venue's plan decides which:
+
+- **The venue publishes a vector floor plan** (a PDF that zooms without
+  blurring and draws its rooms as closed shapes). The fetcher downloads the
+  plan into `data/`, and the processor's `VENUE_MAPS` constant names the plan
+  and gives one point per area. The builder takes each outline from the plan's
+  own drawing on every build, simplified. No outline is written into the
+  repository. Use this way whenever the plan allows it.
+- **There is no vector plan.** Map each area by hand from the plan there is
+  (a picture, usually) and keep the outlines in `VENUE_MAPS` as polygons.
+  These are approximate, which is all a picture allows.
+
+Either way the processor writes `VENUE_MAPS` out unchanged as `maps` in
+`conference_data.json`. There is no separate map file.
+
+`scripts/docs/VENUE_MAPS.md` is the spec. Read it before mapping. In short:
+
+1. Ask the user for the venue's floor plan, or for leave to look for one on
+   the venue's site. Look for a vector PDF first.
+2. Map only what the spec lists: the rooms that appear as a `location` in
+   the program, the hallways that join them, restrooms, stairs, elevators,
+   escalators and entrances. Rooms the conference does not use stay off the
+   map unless the user asks for them; those the user asks for are marked
+   `always`, and the app draws them plain.
+3. With a vector plan: have the fetcher download it (an optional input with
+   its own block in the manifest), read a point inside each area off the
+   gridded plan that `scripts/venue_map_overlay.py` renders, and list every
+   section of a divisible hall so it is cut along its dividers. Without one:
+   read each area's corners off the gridded plan and write the polygons.
+4. Run `scripts/venue_map_overlay.py` with `--map` to lay the result over the
+   plan. Do not consider a floor done until the overlay shows every edge on a
+   wall.
+5. Where a building has several floors on the map and their plans allow it,
+   give the floors `align` points (an elevator shaft, a stairwell, a corner
+   that is the same on each) so the builder lines them up. Give `to` to the
+   few stairs and escalators a person would take between floors of the map,
+   with the direction the plans show; they are drawn with an arrow. Map each
+   elevator on every floor it opens onto, in the same place: the app lists
+   the floors an elevator stops at, which the builder takes from that.
+6. Build with `--force-process` (the processor changed, `data/` did not), and
+   read the `[map]` lines: every program location that is a room at the venue
+   should be on the map.
+
+The plan itself stays out of the repository, like every other source file, and
+nothing is copied from it into tracked source but the names and, for a plan
+the builder reads, the points. A processor does not say where a hand-mapped
+map was made from; the comment above `VENUE_MAPS` may list references, links
+to plans of the venue. If no usable plan exists, say so and leave the map out.
+Do not guess at geometry.
+
 ## Login-required sources
 
 If the program lives behind a login, the fetcher can use Playwright with the
@@ -431,10 +518,13 @@ Read these before writing code:
 
 - **`conferences/test2026/`** — Synthetic, PDF-only, minimal. The cleanest
   reference for what a small, clean conference looks like end to end. Start
-  here.
+  here. Its processor also carries a small venue map of a made-up building,
+  drawn by hand.
 - **`scripts/docs/CONFERENCE_JSON.md`** — The exact `conference_data.json` schema:
   every field, every constraint, what is required and what is optional. The
   processor's output MUST match this.
+- **`scripts/docs/VENUE_MAPS.md`** — How to map a venue's floors for the
+  optional Map view (see "Optional: a venue map").
 - **`make_app.py`** (repo root) — The orchestration contract. The module docstring
   lays out the directory layout, the file-naming conventions, the step-by-step
   flow, and the cache rules. Skim it before you write a fetcher or processor
@@ -464,6 +554,9 @@ Other examples, in rough order of complexity:
 - [ ] `data_requirements_<slug>.txt` lists every input file with a clear
       `manual:` instruction so a user with no familiarity with the conference
       can obtain the files themselves.
+- [ ] After a successful fetch, `data/` holds only files the processor or
+      builder reads, each with a block in the manifest: no stepping-stone
+      pages, scratch files or logs.
 - [ ] If using Playwright with login, the storage state persists between runs
       so re-runs do not require re-login.
 - [ ] If the sources are public web pages, the user has been told which URLs to
