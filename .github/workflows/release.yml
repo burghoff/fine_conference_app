@@ -99,7 +99,11 @@ jobs:
             # the packages another Python of the same series has installed
             # for the user, ahead of its own, and PYTHONPATH and PYTHONHOME
             # may point at another installation altogether. What the window
-            # starts inherits all three.
+            # starts inherits all three. PIP_NO_WARN_SCRIPT_LOCATION=0 is
+            # pip's --no-warn-script-location (0 is how pip spells "on" for
+            # an option that starts with "no"): the downloaders install what
+            # they need into the packaged Python, and without it pip warns,
+            # for each of those, that the package's own folder is not on PATH.
             case "$label" in
               windows-*)
                 printf '%s\r\n' \
@@ -107,6 +111,7 @@ jobs:
                   'set PYTHONNOUSERSITE=1' \
                   'set PYTHONPATH=' \
                   'set PYTHONHOME=' \
+                  'set PIP_NO_WARN_SCRIPT_LOCATION=0' \
                   'start "" "%~dp0python\pythonw.exe" "%~dp0scripts\make_app_gui.py"' \
                   > "$dir/Fine Conference App Builder.bat"
                 sed -i 's/$/\r/' "$dir/How to run.txt"
@@ -119,6 +124,7 @@ jobs:
                   'cd "$(dirname "$0")" || exit 1' \
                   'export PYTHONNOUSERSITE=1' \
                   'unset PYTHONPATH PYTHONHOME' \
+                  'export PIP_NO_WARN_SCRIPT_LOCATION=0' \
                   'exec ./python/bin/python3 scripts/make_app_gui.py' \
                   > "$launcher"
                 chmod +x "$launcher"
@@ -131,6 +137,7 @@ jobs:
                   'cd "$(dirname "$0")" || exit 1' \
                   'export PYTHONNOUSERSITE=1' \
                   'unset PYTHONPATH PYTHONHOME' \
+                  'export PIP_NO_WARN_SCRIPT_LOCATION=0' \
                   'exec ./python/bin/python3 scripts/make_app_gui.py' \
                   > "$launcher"
                 chmod +x "$launcher"
