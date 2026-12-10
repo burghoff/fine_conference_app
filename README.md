@@ -74,4 +74,4 @@ You need Python 3 for the build pipeline and a modern web browser to open the bu
 
 MIT licensed. Conference content belongs to its respective owners, and you are responsible for ensuring that your use and sharing comply with applicable copyright law and the source's terms. Note that a built app contains the program data—you must have the right to share it to distribute the HTML. This repository never contains built apps.
 
-Conference names and logos are used for identification only. Unless explicitly stated otherwise, this project is not affiliated with or endorsed by the organizers, publishers, sponsors, or societies involved.
+Conference names are used for identification only. Unless explicitly stated otherwise, this project is not affiliated with or endorsed by the organizers, publishers, sponsors, or societies involved.

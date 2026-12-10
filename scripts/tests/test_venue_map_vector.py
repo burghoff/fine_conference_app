@@ -211,6 +211,25 @@ def test_a_pocket_between_two_rooms_is_filled(D):
     assert len(two["points"]) == 4 and box(two["points"]) == [200, 100, 300, 200]
 
 
+def test_a_strip_that_trails_from_a_pocket_does_not_go_with_it(D):
+    D.shape(rect(0, 0, 600, 400), "paper")
+    D.shape(rect(200, 100, 400, 140), "h")
+    # A room with a recess 3 deep in the wall it shares with its neighbour,
+    # and that neighbour stopping a hair short of the hallway above it: the
+    # strip between those two runs into the recess.
+    D.shape([(100, 100), (200, 100), (200, 140), (197, 140), (197, 160),
+             (200, 160), (200, 200), (100, 200)], "a")
+    D.shape(rect(200, 140.2, 400, 200), "b")
+    hall, one, two = D.areas(
+        {"kind": "hall", "at": [300, 120]},
+        {"kind": "room", "name": "Aspen", "at": [150, 150]},
+        {"kind": "room", "name": "Birch", "at": [300, 170]})
+    assert len(one["points"]) == 4 and box(one["points"]) == [100, 100, 200, 200]
+    # The strip goes to one of the two it lies between, so that they meet.
+    assert len(two["points"]) == 4 and len(hall["points"]) == 4
+    assert box(hall["points"])[3] == box(two["points"])[1]
+
+
 def test_what_else_an_area_says_is_kept(D):
     D.shape(rect(0, 0, 600, 400))
     D.shape(rect(100, 100, 200, 200))

@@ -19,6 +19,8 @@
 
 generated_for: iqclsw2022
 manual_steps_written: 2026-05-28
+conference_name: IQCLSW 2022
+conference_dates: 2022-08-23 to 2022-08-28
 
 [file: Program_IQCLSW2022.pdf]
 required: yes

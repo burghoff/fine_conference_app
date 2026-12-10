@@ -385,7 +385,9 @@ by hand, so that doors, closets and wall recesses do not show:
 - Narrow slits and slivers are closed up.
 - A narrow pocket between two mapped rooms or hallways, such as a closet or
   the thickness of a wall, is filled in. It goes to the neighbour whose corner
-  or recess it fills.
+  or recess it fills. A hair-thin strip that runs off from a pocket, between
+  two walls that just miss each other, is filled on its own, so that it does
+  not show as a spike on the pocket's neighbour.
 - A short recess or bump in an otherwise straight wall is flattened.
 - A corner is dropped only when leaving it out hardly moves the outline.
   Dropping a real corner would turn the two walls that meet there into one
@@ -498,11 +500,11 @@ map it as a `room` with that name, in addition to the hallway.
    stray shape is easy to find. An outline that is far too small or too large
    means its point sits on the wrong shape: move the point and look again.
 
-2. **Build and read the `[map]` lines.** The processor is skipped while `data/`
-   is unchanged, so after editing `VENUE_MAPS` run it again explicitly:
+2. **Build and read the `[map]` lines.** Editing `VENUE_MAPS` changes the
+   processor, so the next build runs it again:
 
    ```bash
-   python make_app.py <slug> --force-process
+   python scripts/make_app.py <slug>
    ```
 
    ```

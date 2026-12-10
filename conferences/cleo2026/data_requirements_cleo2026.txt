@@ -23,6 +23,8 @@
 
 generated_for: cleo2026
 manual_steps_written: 2026-05-24
+conference_name: CLEO 2026
+conference_dates: 2026-05-17 to 2026-05-21
 
 [file: CLEO2026_Program_Abstracts.pdf]
 required: yes

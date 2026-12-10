@@ -23,6 +23,8 @@
 
 generated_for: ecio2026
 manual_steps_written: 2026-05-27
+conference_name: ECIO 2026
+conference_dates: 2026-06-14 to 2026-06-17
 
 [file: ECIO26_DetailedSchedule.pdf]
 required: yes

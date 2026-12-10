@@ -23,16 +23,19 @@
 
 """make_app.py — build one conference's app.
 
-This script lives at the root of the repository and operates on a conference
-SUBDIRECTORY (or several) named on the command line. Conference subdirectories
-live in `conferences/`; the shared pipeline this script drives
+This script lives in `scripts/`, beside the shared pipeline it drives
 (build_conference_app.py, build_affiliation_map.py, item_ids.py,
-venue_map_vector.py) is in `scripts/`:
+venue_map_vector.py), and operates on a conference SUBDIRECTORY (or several)
+named on the command line. Conference subdirectories live in `conferences/`,
+next to `scripts/`. From the root of the repository:
 
-    python make_app.py cleo2026
-    python make_app.py cleo2025
-    python make_app.py cleo2026 cleo2025    # build several, in order
-    python make_app.py all                  # build every conference found
+    python scripts/make_app.py cleo2026
+    python scripts/make_app.py cleo2025
+    python scripts/make_app.py cleo2026 cleo2025    # build several, in order
+    python scripts/make_app.py all                  # build every conference found
+
+It finds `scripts/` and `conferences/` from where it is itself, so it can be
+run from any directory.
 
 When more than one subdirectory is given, the full build runs once per
 subdirectory in the order listed. The special argument 'all' (case-insensitive,
@@ -95,8 +98,10 @@ What a run does, for the chosen subdirectory <sub>:
 Assumed layout:
 
     <repo-root>/
-    |-- make_app.py                           <- this script
     |-- scripts/
+    |   |-- make_app.py                       <- this script
+    |   |-- make_app_gui.py                   <- a window for it
+    |   |-- update_builders.py
     |   |-- build_affiliation_map.py
     |   |-- build_conference_app.py
     |   |-- item_ids.py
@@ -129,22 +134,24 @@ FORCE_DOWNLOAD:
   the run aborts with an error if any are still missing.
 
   Override at the command line without editing this file:
-      python make_app.py cleo2026 --no-force-download   -> FORCE_DOWNLOAD = False
-      python make_app.py cleo2026 --force-download       -> FORCE_DOWNLOAD = True
+      python scripts/make_app.py cleo2026 --no-force-download   -> FORCE_DOWNLOAD = False
+      python scripts/make_app.py cleo2026 --force-download      -> FORCE_DOWNLOAD = True
 
 FORCE_PROCESS:
   - False (default): before processing, hash the contents of <sub>/data/ and
-    compare against the hash stored there from the previous run. If they match
-    AND <sub>/conference_data_<sub>.json already exists, SKIP the processor and
-    reuse that JSON. Otherwise (hash differs, no stored hash, or no JSON yet) run
-    the processor. The data/ hash is (re)written to <sub>/data/ in every case.
-  - True: ALWAYS run the processor, regardless of the stored hash.
-  The hash ignores the stored-hash file itself and the affiliation map the
-  builder later writes into data/, so neither perturbs the cache.
+    the processor script, and compare against the hashes stored in data/ from
+    the previous run. If both match AND <sub>/conference_data_<sub>.json
+    already exists, SKIP the processor and reuse that JSON. Otherwise (the
+    data or the processor has changed, nothing is stored, or there is no JSON
+    yet) run the processor. The hashes are (re)written to <sub>/data/ in
+    every case.
+  - True: ALWAYS run the processor, regardless of the stored hashes.
+  The data hash ignores the stored-hash file itself and the affiliation map
+  the builder later writes into data/, so neither perturbs the cache.
 
   Override at the command line without editing this file:
-      python make_app.py cleo2026 --no-force-process    -> FORCE_PROCESS = False
-      python make_app.py cleo2026 --force-process        -> FORCE_PROCESS = True
+      python scripts/make_app.py cleo2026 --no-force-process    -> FORCE_PROCESS = False
+      python scripts/make_app.py cleo2026 --force-process       -> FORCE_PROCESS = True
 """
 
 from __future__ import annotations
@@ -154,10 +161,11 @@ from __future__ import annotations
 FORCE_DOWNLOAD = False
 
 # Always re-run the processor? When False (default), processing is skipped if the
-# data/ directory is unchanged since the last run (verified via a stored hash)
-# AND a conference_data.json already exists in the conference subdirectory. When
-# True, the processor always runs regardless of the cached hash. See the module
-# docstring (FORCE_PROCESS) and _hash_data_dir() / step 3 for details.
+# data/ directory and the processor script are unchanged since the last run
+# (verified via stored hashes) AND a conference_data.json already exists in the
+# conference subdirectory. When True, the processor always runs regardless of
+# the cached hashes. See the module docstring (FORCE_PROCESS) and
+# _hash_data_dir() / _hash_processor() / step 3 for details.
 FORCE_PROCESS = False
 
 import os
@@ -167,13 +175,13 @@ import sys
 import importlib.util
 from pathlib import Path
 
-# This script sits at the root of the repository.
-REPO_DIR = Path(__file__).resolve().parent
-
-# SCRIPTS_DIR holds the shared builder. The staged JSON and the freshly built
-# HTML are dropped there transiently (the builder reads and writes beside
-# itself) before the HTML is moved into the conference's subdirectory.
-SCRIPTS_DIR = REPO_DIR / "scripts"
+# SCRIPTS_DIR holds this script and the shared builder. The staged JSON and
+# the freshly built HTML are dropped there transiently (the builder reads and
+# writes beside itself) before the HTML is moved into the conference's
+# subdirectory.
+SCRIPTS_DIR = Path(__file__).resolve().parent
+# The root of the repository is one level up.
+REPO_DIR = SCRIPTS_DIR.parent
 
 # CONFERENCES_DIR holds every conference subdirectory, e.g.
 # <repo>/conferences/cleo2026/. Discovery iterates it, and command-line
@@ -293,9 +301,9 @@ def _parse_args() -> tuple[list[str], bool, bool]:
 
     if len(positionals) < 1:
         _die("expected at least one conference subdirectory argument, e.g.\n"
-             "    python make_app.py cleo2026\n"
-             "    python make_app.py cleo2026 cleo2025\n"
-             "    python make_app.py all\n"
+             "    python scripts/make_app.py cleo2026\n"
+             "    python scripts/make_app.py cleo2026 cleo2025\n"
+             "    python scripts/make_app.py all\n"
              f"(got {positionals!r}).")
 
     # 'all' (case-insensitive) is a special selector for every valid conference
@@ -527,22 +535,48 @@ def _hash_data_dir(data_dir: Path) -> str:
     return h.hexdigest()
 
 
-def _read_stored_hash(data_dir: Path) -> str | None:
-    """Return the previously-stored data/ hash, or None if absent/unreadable."""
+def _hash_processor(processor: Path) -> str:
+    """Return a hex digest of the processor script, so that a processor that
+    has been edited or updated is run again on data that has not changed.
+
+    Line endings are left out of it: a checkout that turns LF into CRLF, or
+    back, has not changed the script."""
+    import hashlib
+
+    return hashlib.sha256(
+        processor.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
+def _read_stored_hash(data_dir: Path) -> tuple[str | None, str | None]:
+    """Return the hashes stored on the previous run, (data/, processor), each
+    None if absent or unreadable.
+
+    DATA_HASH_NAME holds the data/ hash on its first line and, on its second,
+    "processor <hash>". A file written before the processor was hashed has
+    only the first."""
     hp = data_dir / DATA_HASH_NAME
     if not hp.is_file():
-        return None
+        return None, None
     try:
-        return hp.read_text(encoding="utf-8").strip() or None
+        lines = hp.read_text(encoding="utf-8").split("\n")
     except OSError:
-        return None
+        return None, None
+    data = lines[0].strip() or None
+    processor = None
+    for line in lines[1:]:
+        key, _, value = line.strip().partition(" ")
+        if key == "processor" and value.strip():
+            processor = value.strip()
+    return data, processor
 
 
-def _write_stored_hash(data_dir: Path, digest: str) -> None:
-    """Persist `digest` into data/ as DATA_HASH_NAME (best-effort)."""
+def _write_stored_hash(data_dir: Path, digest: str,
+                       processor_digest: str) -> None:
+    """Persist the two hashes into data/ as DATA_HASH_NAME (best-effort)."""
     try:
         data_dir.mkdir(parents=True, exist_ok=True)
-        (data_dir / DATA_HASH_NAME).write_text(digest + "\n", encoding="utf-8")
+        (data_dir / DATA_HASH_NAME).write_text(
+            f"{digest}\nprocessor {processor_digest}\n", encoding="utf-8")
     except OSError as e:
         print(f"[make]   note: could not write data hash "
               f"({DATA_HASH_NAME}): {e}", flush=True)
@@ -758,15 +792,17 @@ def _build_one(subdir_name: str, force_download: bool, force_process: bool) -> "
     # ------------------------------------------------------------- 3. process
     # Decide whether we can skip the processor. We can skip when: FORCE_PROCESS
     # is off, the per-conference conference_data_<sub>.json already exists in the
-    # subdirectory, a hash was stored on a previous run, and a fresh hash of
-    # data/ matches it (i.e. the inputs are byte-for-byte unchanged). Otherwise
-    # we run the processor. In ALL cases we (re)store the data/ hash afterwards
-    # so the next run can use it.
+    # subdirectory, hashes were stored on a previous run, and fresh hashes of
+    # data/ and of the processor script match them (i.e. the inputs are
+    # byte-for-byte unchanged, and so is what reads them). Otherwise we run the
+    # processor. In ALL cases we (re)store the hashes afterwards so the next
+    # run can use them.
     print(f"[make] === Step 3/5: processing with {processor.name} ===",
           flush=True)
 
     current_hash = _hash_data_dir(data_dir)
-    stored_hash = _read_stored_hash(data_dir)
+    processor_hash = _hash_processor(processor)
+    stored_hash, stored_processor_hash = _read_stored_hash(data_dir)
 
     if FORCE_PROCESS:
         do_process = True
@@ -783,14 +819,21 @@ def _build_one(subdir_name: str, force_download: bool, force_process: bool) -> "
         do_process = True
         print("[make] data/ has changed since the last run — processing.",
               flush=True)
+    elif stored_processor_hash != processor_hash:
+        # Also the case when the stored file predates the processor's hash:
+        # whether the processor has changed since is then not known.
+        do_process = True
+        print(f"[make] {processor.name} has changed since the last run — "
+              "processing.", flush=True)
     elif _predates_nested_talks(conference_json):
         do_process = True
         print(f"[make] {conference_json_name} predates talks being nested "
               "under their sessions — processing.", flush=True)
     else:
         do_process = False
-        print(f"[make] data/ unchanged and {conference_json_name} present — "
-              "SKIPPING processing, reusing existing JSON.", flush=True)
+        print(f"[make] data/ and {processor.name} unchanged and "
+              f"{conference_json_name} present — SKIPPING processing, "
+              "reusing existing JSON.", flush=True)
 
     if do_process:
         _run_script(processor, cwd=subdir)
@@ -809,11 +852,11 @@ def _build_one(subdir_name: str, force_download: bool, force_process: bool) -> "
         # stored hash reflects the post-processing state of the inputs.
         current_hash = _hash_data_dir(data_dir)
 
-    # Store the hash either way: after a real run it captures the current inputs;
-    # after a skip it (re-)affirms the cache (e.g. if the hash file was missing
-    # for some other reason it gets written, though a missing hash forces a run
-    # above — this mainly normalizes the stored value).
-    _write_stored_hash(data_dir, current_hash)
+    # Store the hashes either way: after a real run they capture the current
+    # inputs and processor; after a skip they (re-)affirm the cache (e.g. if the
+    # hash file was missing for some other reason it gets written, though a
+    # missing hash forces a run above — this mainly normalizes the stored value).
+    _write_stored_hash(data_dir, current_hash, processor_hash)
 
     # --------------------------------------------- 4. stage JSON + build
     # The builder reads a plainly-named conference_data.json from SCRIPTS_DIR, so copy

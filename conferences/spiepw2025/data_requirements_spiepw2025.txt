@@ -27,6 +27,8 @@
 
 generated_for: spiepw2025
 manual_steps_written: 2026-05-29
+conference_name: Photonics West 2025
+conference_dates: 2025-01-25 to 2025-01-30
 
 [file: PW25-Technical-Program.pdf]
 required: yes

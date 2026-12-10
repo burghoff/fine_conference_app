@@ -118,6 +118,22 @@ def _clean(ring, eps: float = 1e-6):
     return out
 
 
+def _no_hairs(ring, eps: float):
+    """The ring without the points it runs out to and straight back from: a
+    point whose two neighbours are within eps of each other."""
+    ring = _clean(ring)
+    again = True
+    while again and len(ring) > 3:
+        again = False
+        for i in range(len(ring)):
+            a, c = ring[i - 1], ring[(i + 1) % len(ring)]
+            if math.hypot(a[0] - c[0], a[1] - c[1]) <= eps:
+                ring = _clean(ring[:i] + ring[i + 1:])
+                again = True
+                break
+    return ring
+
+
 def _thin(points, tol):
     """An open run of points without those nearer than tol to the line
     between the points kept on either side. The two ends are kept."""
@@ -616,10 +632,28 @@ def _fill_gaps(picks: dict, floor: list, reach: float) -> None:
     if rest:
         gaps = gaps.difference(unary_union(rest))
     edge = 0.05 * reach
+
+    def polygons(g):
+        return [q for q in getattr(g, "geoms", [g])
+                if q.geom_type == "Polygon" and q.area > edge * edge]
+
+    # A pocket may trail a hair-thin strip, where two walls that should meet
+    # just miss each other. Such a strip is a gap of its own: left on the
+    # pocket it would go to the pocket's neighbour, and show there as a spike
+    # running along a wall that is not that neighbour's.
+    pieces = []
+    for gap in polygons(gaps):
+        body = gap.buffer(-edge, join_style=2).buffer(edge, join_style=2)
+        strips = []
+        for s in polygons(gap.difference(body)):
+            x0, y0, x1, y1 = s.bounds
+            if math.hypot(x1 - x0, y1 - y0) > reach:
+                strips.append(s)
+        if strips:
+            gap = gap.difference(unary_union(strips))
+        pieces += polygons(gap) + strips
     grown = set()
-    for gap in sorted((g for g in getattr(gaps, "geoms", [gaps])
-                       if g.geom_type == "Polygon" and g.area > edge * edge),
-                      key=lambda g: -g.area):
+    for gap in sorted(pieces, key=lambda g: -g.area):
         near = gap.buffer(edge, join_style=2)
         beside = []
         for i, g in geoms.items():
@@ -637,11 +671,17 @@ def _fill_gaps(picks: dict, floor: list, reach: float) -> None:
             geoms[i] = max(parts, key=lambda q: q.area)
             grown.add(i)
     for i in grown:
+        # A strip that runs on past the area it went to is left sticking out
+        # of it, with no width to speak of. Those hairs come off.
         g = geoms[i]
+        bare = polygons(g.buffer(-edge, join_style=2).buffer(edge, join_style=2))
+        if bare:
+            g = max(bare, key=lambda q: q.area)
         keep = min((_area(h) for h in picks[i][1]), default=None)
         holes = [list(h.coords) for h in g.interiors
                  if keep is not None and _area(list(h.coords)) >= 0.5 * keep]
-        picks[i] = (list(g.exterior.coords), holes, picks[i][2])
+        picks[i] = (_no_hairs(list(g.exterior.coords), edge), holes,
+                    picks[i][2])
 
 
 def _strokes_at(plan, p):

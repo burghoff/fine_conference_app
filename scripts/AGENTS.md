@@ -179,7 +179,12 @@ identifiers.
    required input, with `required:`, `description:`, `produced_by:` (the
    fetcher script name, if any), and `manual:` (instructions for obtaining the
    file by hand) keys. `manual:` is what the user sees when a file is missing
-   — make it specific (URL, page, click path). See any existing conference's
+   — make it specific (URL, page, click path). Above the blocks, beside
+   `manual_steps_written:`, give `conference_name: <name>` (the same name as
+   the program's `conference_name`) and `conference_dates: <first day> to
+   <last day>` (ISO dates). They are what the builder's window lists a
+   conference by before it has been built, and how it knows that one is
+   still to come. See any existing conference's
    manifest, and `_parse_requirements()` in `make_app.py` for the
    canonical parser.
 
@@ -206,7 +211,7 @@ identifiers.
 5. **Verify with `make_app.py`.** From the repo root:
 
    ```bash
-   python make_app.py <slug>
+   python scripts/make_app.py <slug>
    ```
 
    This runs the full pipeline (fetch -> verify -> process -> build) and
@@ -463,7 +468,7 @@ Either way the processor writes `VENUE_MAPS` out unchanged as `maps` in
    with the direction the plans show; they are drawn with an arrow. Map each
    elevator on every floor it opens onto, in the same place: the app lists
    the floors an elevator stops at, which the builder takes from that.
-6. Build with `--force-process` (the processor changed, `data/` did not), and
+6. Build (the processor has changed, so it is run again), and
    read the `[map]` lines: every program location that is a room at the venue
    should be on the map.
 
@@ -525,7 +530,7 @@ Read these before writing code:
   processor's output MUST match this.
 - **`scripts/docs/VENUE_MAPS.md`** — How to map a venue's floors for the
   optional Map view (see "Optional: a venue map").
-- **`make_app.py`** (repo root) — The orchestration contract. The module docstring
+- **`scripts/make_app.py`** — The orchestration contract. The module docstring
   lays out the directory layout, the file-naming conventions, the step-by-step
   flow, and the cache rules. Skim it before you write a fetcher or processor
   so you understand what `make_app.py` will expect to find.
@@ -545,7 +550,7 @@ Other examples, in rough order of complexity:
 
 ## Checklist before declaring "done"
 
-- [ ] `python make_app.py <slug>` runs end-to-end without errors.
+- [ ] `python scripts/make_app.py <slug>` runs end-to-end without errors.
 - [ ] `<slug>_app.html` opens in a browser and renders the program correctly,
       including session/talk lists, search, and detail pages.
 - [ ] No paper titles, abstracts, author names, or session-specific content

@@ -11,6 +11,8 @@
 #
 # Format (line-oriented; see make_app.py::_parse_requirements):
 #   manual_steps_written: <date>           # top-level metadata (optional)
+#   conference_name: <its name>            # likewise; one line
+#   conference_dates: <first day> to <last day>   # likewise; ISO dates
 #   [file: <glob pattern>]                 # one block per input
 #   required:    yes | no                  # default yes
 #   produced_by: <script that creates it>
@@ -20,6 +22,8 @@
 #   Lines starting with '#' are comments; blank lines end a wrapped value.
 
 manual_steps_written: 08-Dec-2026
+conference_name: IRMMW-THz 2026
+conference_dates: 2026-10-11 to 2026-10-16
 
 [file: overview_by_days_and_halls.html]
 required: yes

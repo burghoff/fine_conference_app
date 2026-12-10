@@ -6,6 +6,8 @@
 #
 # Format (line-oriented; see make_app.py::_parse_requirements):
 #   manual_steps_written: <date>           # top-level metadata (optional)
+#   conference_name: <its name>            # likewise; one line
+#   conference_dates: <first day> to <last day>   # likewise; ISO dates
 #   [file: <glob pattern>]                 # one block per required input
 #     required:    yes | no                # default yes
 #     produced_by: <script that creates it>
@@ -14,6 +16,8 @@
 #   #  Lines starting with '#' are comments; blank lines end a wrapped value.
 
 manual_steps_written: 02-Jun-2026
+conference_name: OTST 2026
+conference_dates: 2026-04-12 to 2026-04-17
 
 [file: Full_Program_OTST_2026.pdf]
   required:    yes

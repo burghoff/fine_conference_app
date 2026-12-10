@@ -1,0 +1,165 @@
+name: Release
+
+# Packages the builder for people who do not have Python. For each system the
+# package is one folder holding
+#
+#   - a portable Python (with tkinter and pip), in python/,
+#   - scripts/ and conferences/ exactly as they are in the repository, and
+#   - a launcher that opens the window (scripts/make_app_gui.py).
+#
+# Nothing is compiled or frozen: the window runs make_app.py with that Python,
+# the downloaders install what they need into it, and the window's update
+# button replaces the scripts in place, all as they do in a checkout.
+#
+# Pushing a tag that starts with "v" publishes the packages as a release:
+#
+#     git tag v1.0 && git push origin v1.0
+#
+# Running the workflow by hand (Actions tab, "Run workflow") only builds them
+# and leaves them on the run's page as an artifact, to try before tagging.
+#
+# A package's file name does not carry the version, so that the newest one
+# always has the same address (.../releases/latest/download/<file>), which the
+# install line for macOS in the release notes relies on. There the package is fetched
+# with curl and not through a browser: macOS marks what a browser downloads
+# as quarantined, and refuses to run unsigned programs that carry the mark.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # The Python the packages carry: the newest build of this series.
+  PYTHON_SERIES: "3.12"
+  # The name of the folder a package unpacks to, and the start of its file name.
+  NAME: FineConferenceAppBuilder
+
+jobs:
+  package:
+    # One runner makes every system's package: each is only files put
+    # together, and the Python in it is downloaded ready-built.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Put the packages together
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+
+          # <label>:<the portable Python's name for that system>. The macOS
+          # labels end in what `uname -m` prints there, for the install line.
+          for target in \
+              windows-x64:x86_64-pc-windows-msvc \
+              macos-arm64:aarch64-apple-darwin \
+              macos-x86_64:x86_64-apple-darwin \
+              linux-x64:x86_64-unknown-linux-gnu; do
+            label="${target%%:*}"
+            triple="${target#*:}"
+            work="build/$label"
+            dir="$work/$NAME"
+            mkdir -p "$dir"
+
+            # The portable Python; its archive unpacks to python/.
+            gh release download --repo astral-sh/python-build-standalone \
+              --pattern "cpython-${PYTHON_SERIES}.*-${triple}-install_only.tar.gz" \
+              --dir "$work"
+            archives=("$work"/cpython-*.tar.gz)
+            if [[ ${#archives[@]} -ne 1 || ! -f "${archives[0]}" ]]; then
+              echo "expected one Python $PYTHON_SERIES for $triple, got: ${archives[*]}" >&2
+              exit 1
+            fi
+            tar -xzf "${archives[0]}" -C "$dir"
+            test -d "$dir/python"
+
+            # The builder, as committed. The tests and the documentation stay
+            # behind, as they do when the window updates a copy.
+            git archive HEAD README.md LICENSE scripts conferences | tar -x -C "$dir"
+            rm -rf "$dir/scripts/tests" "$dir/scripts/docs"
+
+            # The launcher, and the archive.
+            case "$label" in
+              windows-*)
+                printf '%s\r\n' \
+                  '@echo off' \
+                  'start "" "%~dp0python\pythonw.exe" "%~dp0scripts\make_app_gui.py"' \
+                  > "$dir/Fine Conference App Builder.bat"
+                (cd "$work" && zip -qr "$OLDPWD/dist/$NAME-$label.zip" "$NAME")
+                ;;
+              macos-*)
+                launcher="$dir/Fine Conference App Builder.command"
+                printf '%s\n' \
+                  '#!/bin/sh' \
+                  'cd "$(dirname "$0")" || exit 1' \
+                  'exec ./python/bin/python3 scripts/make_app_gui.py' \
+                  > "$launcher"
+                chmod +x "$launcher"
+                tar -czf "dist/$NAME-$label.tar.gz" -C "$work" "$NAME"
+                ;;
+              linux-*)
+                launcher="$dir/fine-conference-app-builder.sh"
+                printf '%s\n' \
+                  '#!/bin/sh' \
+                  'cd "$(dirname "$0")" || exit 1' \
+                  'exec ./python/bin/python3 scripts/make_app_gui.py' \
+                  > "$launcher"
+                chmod +x "$launcher"
+                tar -czf "dist/$NAME-$label.tar.gz" -C "$work" "$NAME"
+                ;;
+            esac
+          done
+          ls -l dist
+
+      - name: Check the Linux package starts
+        run: |
+          set -euo pipefail
+          mkdir try
+          tar -xzf dist/*-linux-x64.tar.gz -C try
+          cd "try/$NAME"
+          # The window's own modules load with the packaged Python, tkinter
+          # included, and the conferences are found.
+          ./python/bin/python3 -c "
+          import sys, tkinter
+          sys.path.insert(0, 'scripts')
+          import make_app_gui
+          found = make_app_gui.find_conferences()
+          print(len(found), 'conference(s), tk', tkinter.TkVersion)
+          assert found
+          "
+
+      - name: Keep the packages with the run
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: packages
+          path: dist/
+          retention-days: 7
+
+      - name: Publish the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<EOF
+          No Python is needed: each package carries its own.
+
+          **Windows and Linux.** Download the package for your system, unpack it, and open the launcher inside (*Fine Conference App Builder*).
+
+          **macOS.** Paste this into Terminal. It unpacks the builder into the folder Terminal is in and opens it:
+
+          \`\`\`bash
+          curl -L https://github.com/$GITHUB_REPOSITORY/releases/latest/download/$NAME-macos-\$(uname -m).tar.gz | tar -xz && open "$NAME/Fine Conference App Builder.command"
+          \`\`\`
+
+          A package downloaded with a browser instead is marked as quarantined by macOS, which then refuses to run it. Clear the mark once with \`xattr -dr com.apple.quarantine $NAME\` in the folder you unpacked it into.
+          EOF
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes \
+            --notes-file notes.md
