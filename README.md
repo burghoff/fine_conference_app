@@ -28,7 +28,7 @@ Conference organizers often ship a large app that requires an install, an accoun
 
 ## Usage
 
-Download the builder for your system from the [latest release](https://github.com/burghoff/fine_conference_app/releases/latest), unpack it, and open *Fine Conference App Builder*. Nothing needs to be installed. (On macOS, use the install line in the release notes instead of downloading with a browser.)
+Download the builder for your system from the [latest release](https://github.com/burghoff/fine_conference_app/releases/latest), unpack it, and open *Fine Conference App Builder*. Nothing needs to be installed. (On macOS, the first time you open it you have to allow it: click **Open Anyway** under System Settings, Privacy & Security.)
 
 Select your conference and press **Build**. This downloads the program, processes it, and builds the app. Then press **Open app**.
 

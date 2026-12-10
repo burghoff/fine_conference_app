@@ -24,10 +24,15 @@ name: Release
 # and leaves them on the run's page as an artifact, to try before tagging.
 #
 # A package's file name does not carry the version, so that the newest one
-# always has the same address (.../releases/latest/download/<file>), which the
-# install line for macOS in the release notes relies on. There the package is fetched
-# with curl and not through a browser: macOS marks what a browser downloads
-# as quarantined, and refuses to run unsigned programs that carry the mark.
+# always has the same address (.../releases/latest/download/<file>).
+#
+# The packages are not signed. macOS marks what a browser downloads as
+# quarantined and refuses to run unsigned programs that carry the mark, so on
+# a Mac the user has to allow the launcher once (Privacy & Security, "Open
+# Anyway"). The launcher then takes the mark off its own folder, saying so:
+# otherwise the Python inside, and each library it loads, would be refused
+# in turn. The Terminal line in the release notes is the other way in: what
+# curl downloads is not marked.
 
 on:
   push:
@@ -125,6 +130,12 @@ jobs:
                   'export PYTHONNOUSERSITE=1' \
                   'unset PYTHONPATH PYTHONHOME' \
                   'export PIP_NO_WARN_SCRIPT_LOCATION=0' \
+                  'if /usr/bin/xattr -p com.apple.quarantine python/bin/python3 > /dev/null 2>&1; then' \
+                  '  echo "Removing the mark that macOS puts on downloaded files (quarantine) from"' \
+                  '  echo "this folder, so that the Python inside it is allowed to run. This is"' \
+                  '  echo "done once."' \
+                  '  /usr/bin/xattr -dr com.apple.quarantine . 2> /dev/null' \
+                  'fi' \
                   'exec ./python/bin/python3 scripts/make_app_gui.py' \
                   > "$launcher"
                 chmod +x "$launcher"
@@ -178,17 +189,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cat > notes.md <<EOF
-          No Python is needed: each package carries its own.
-
           **Windows and Linux.** Download the package for your system, unpack it, and open the launcher inside (*Fine Conference App Builder*).
 
-          **macOS.** Paste this into Terminal. It unpacks the builder into the folder Terminal is in and opens it:
+          **macOS.** Download the package for your Mac (\`macos-arm64\` for Apple silicon, \`macos-x86_64\` for Intel), unpack it, and open *Fine Conference App Builder*. The first time, macOS refuses to open it, because the package is not signed: open System Settings, go to Privacy & Security, and click **Open Anyway**. The launcher then removes the mark macOS puts on downloaded files (quarantine) from its own folder, so that the Python inside is allowed to run.
+
+          To skip that step, paste this into Terminal instead. It unpacks the builder into the folder Terminal is in and opens it:
 
           \`\`\`bash
           curl -L https://github.com/$GITHUB_REPOSITORY/releases/latest/download/$NAME-macos-\$(uname -m).tar.gz | tar -xz && open "$NAME/Fine Conference App Builder.command"
           \`\`\`
-
-          A package downloaded with a browser instead is marked as quarantined by macOS, which then refuses to run it. Clear the mark once with \`xattr -dr com.apple.quarantine $NAME\` in the folder you unpacked it into.
           EOF
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             # The release was made on GitHub's own page, which is also what

@@ -10,6 +10,3 @@ Run fine-conference-app-builder.sh in this folder, from a terminal:
 
 or by double-clicking it, if your file manager runs scripts.
 
-No Python needs to be installed: the package carries its own, in the
-"python" folder.
-

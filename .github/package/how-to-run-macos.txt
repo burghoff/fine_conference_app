@@ -4,18 +4,24 @@ The Fine Conference App Builder
 Starting it
 -----------
 
-Double-click "Fine Conference App Builder.command" in this folder. A Terminal
-window opens along with the builder: leave it open while you use the builder.
+Double-click "Fine Conference App Builder.command" in this folder.
 
-If macOS refuses to open it, saying that it cannot be verified: the package
-was downloaded with a browser, and macOS marks what a browser downloads as
-quarantined. To clear the mark, open Terminal, type
+The first time, macOS refuses to open it, because the package is not signed.
+Open System Settings, go to Privacy & Security, scroll down to the message
+about the launcher, and click Open Anyway. (On macOS 14 and earlier,
+right-clicking the launcher and choosing Open does the same.) After that it
+opens with a double-click.
+
+A Terminal window opens along with the builder: leave it open while you use
+the builder. The first time, the launcher removes the mark that macOS puts on
+downloaded files (quarantine) from this folder, so that the Python inside it
+is allowed to run, and says so in that window.
+
+If macOS still refuses to run something in this folder, remove the mark
+yourself: open Terminal, type
 
     xattr -dr com.apple.quarantine
 
 followed by a space, drag this folder onto the Terminal window, and press
-Return. Then double-click the launcher again.
-
-No Python needs to be installed: the package carries its own, in the
-"python" folder.
+Return.
 

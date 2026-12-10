@@ -9,6 +9,3 @@ Double-click "Fine Conference App Builder.bat" in this folder.
 Windows may warn that the publisher could not be verified, because the
 package is not signed. Choose Run.
 
-No Python needs to be installed: the package carries its own, in the
-"python" folder.
-
