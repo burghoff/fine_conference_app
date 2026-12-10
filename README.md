@@ -51,18 +51,16 @@ Curation only has to be done once. After that, anyone who has access to the prog
 
 ### Downloader
 
-The downloader is responsible for getting the conference's raw source material onto disk and saving it into the subdirectory's `data/` directory. This is the only script that should use the network.
-
-There is no prescribed way to get the files, since conferences distribute their programs in different ways. You may even find it easier to download them by hand. That is fine too; just put them in `data/`, where the processor expects to find them.
+The downloader is responsible for getting the conference's raw source material onto disk and saving it into the subdirectory's `data/` directory. This is the only script that should use the network. Conferences distribute their program data in different ways, so each conference's downloader is different. It may even be easier to download them by hand. That is fine too; just put them in `data/`, where the processor expects to find them.
 
 ### Processor
 
-The processor reads the downloaded files and converts them into `conference_data.json`, without accessing the network. The required format is described in [`scripts/docs/CONFERENCE_JSON.md`](scripts/docs/CONFERENCE_JSON.md). The builder reads this JSON, not the original source files. As long as your processor produces the required structure, the builder can handle your conference without modification. The processor should also clean up the data and fill in missing information where possible. For example:
+The processor reads the downloaded files and converts them into `conference_data.json`, whose required format is described in [`scripts/docs/CONFERENCE_JSON.md`](scripts/docs/CONFERENCE_JSON.md). The builder reads this file, not the original source files. As long as your processor produces the required structure, the builder can handle your conference without modification. The processor should also clean up the data and fill in missing information where possible. For example, it can:
 
-- recovering the full names of authors and speakers
-- deciding what type each session and talk is
-- attaching presiders (and other metadata)
-- normalizing affiliations
+- recover the full names of authors and speakers
+- decide what type each session and talk is
+- attach presiders (and other metadata)
+- normalize affiliations
 
 ## Requirements
 
