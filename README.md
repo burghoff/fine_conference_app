@@ -55,7 +55,7 @@ The downloader is responsible for getting the conference's raw source material o
 
 ### Processor
 
-The processor reads the downloaded files and converts them into `conference_data.json`, whose required format is described in [`scripts/docs/CONFERENCE_JSON.md`](scripts/docs/CONFERENCE_JSON.md). The builder reads this file, not the original source files. As long as your processor produces the required structure, the builder can handle your conference without modification. The processor should also clean up the data and fill in missing information where possible. For example, it can:
+The processor reads the downloaded files and converts them into `conference_data.json`, whose required format is described in [`scripts/docs/CONFERENCE_JSON.md`](scripts/docs/CONFERENCE_JSON.md). The app builder reads this file and converts its data into the final HTML app. The processor should also clean up the data and fill in missing information where possible. For example, it may:
 
 - recover the full names of authors and speakers
 - decide what type each session and talk is
