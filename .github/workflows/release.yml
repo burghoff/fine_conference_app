@@ -4,8 +4,9 @@ name: Release
 # package is one folder holding
 #
 #   - a portable Python (with tkinter and pip), in python/,
-#   - scripts/ and conferences/ exactly as they are in the repository, and
-#   - a launcher that opens the window (scripts/make_app_gui.py).
+#   - scripts/ and conferences/ exactly as they are in the repository,
+#   - a launcher that opens the window (scripts/make_app_gui.py), and
+#   - "How to run.txt", put together from the texts in .github/package/.
 #
 # Nothing is compiled or frozen: the window runs make_app.py with that Python,
 # the downloaders install what they need into it, and the window's update
@@ -16,7 +17,8 @@ name: Release
 #     git tag v1.0 && git push origin v1.0
 #
 # So does making a release with a new "v" tag on GitHub's Releases page: that
-# makes the tag, and the packages are then added to the release made there.
+# makes the tag, and the packages are then added to the release made there,
+# and how to run them to the end of its notes.
 #
 # Running the workflow by hand (Actions tab, "Run workflow") only builds them
 # and leaves them on the run's page as an artifact, to try before tagging.
@@ -47,7 +49,7 @@ jobs:
     # together, and the Python in it is downloaded ready-built.
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Put the packages together
         env:
@@ -86,13 +88,28 @@ jobs:
             git archive HEAD README.md LICENSE scripts conferences | tar -x -C "$dir"
             rm -rf "$dir/scripts/tests" "$dir/scripts/docs"
 
-            # The launcher, and the archive.
+            # How to run it, in words: the part for this system, then what
+            # is the same on all of them.
+            cat ".github/package/how-to-run-${label%%-*}.txt" \
+                .github/package/how-to-run-common.txt \
+              | tr -d '\r' > "$dir/How to run.txt"
+
+            # The launcher, and the archive. The launcher keeps the packaged
+            # Python to itself: without PYTHONNOUSERSITE it would also load
+            # the packages another Python of the same series has installed
+            # for the user, ahead of its own, and PYTHONPATH and PYTHONHOME
+            # may point at another installation altogether. What the window
+            # starts inherits all three.
             case "$label" in
               windows-*)
                 printf '%s\r\n' \
                   '@echo off' \
+                  'set PYTHONNOUSERSITE=1' \
+                  'set PYTHONPATH=' \
+                  'set PYTHONHOME=' \
                   'start "" "%~dp0python\pythonw.exe" "%~dp0scripts\make_app_gui.py"' \
                   > "$dir/Fine Conference App Builder.bat"
+                sed -i 's/$/\r/' "$dir/How to run.txt"
                 (cd "$work" && zip -qr "$OLDPWD/dist/$NAME-$label.zip" "$NAME")
                 ;;
               macos-*)
@@ -100,6 +117,8 @@ jobs:
                 printf '%s\n' \
                   '#!/bin/sh' \
                   'cd "$(dirname "$0")" || exit 1' \
+                  'export PYTHONNOUSERSITE=1' \
+                  'unset PYTHONPATH PYTHONHOME' \
                   'exec ./python/bin/python3 scripts/make_app_gui.py' \
                   > "$launcher"
                 chmod +x "$launcher"
@@ -110,6 +129,8 @@ jobs:
                 printf '%s\n' \
                   '#!/bin/sh' \
                   'cd "$(dirname "$0")" || exit 1' \
+                  'export PYTHONNOUSERSITE=1' \
+                  'unset PYTHONPATH PYTHONHOME' \
                   'exec ./python/bin/python3 scripts/make_app_gui.py' \
                   > "$launcher"
                 chmod +x "$launcher"
@@ -138,7 +159,7 @@ jobs:
 
       - name: Keep the packages with the run
         if: github.event_name == 'workflow_dispatch'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: packages
           path: dist/
@@ -164,9 +185,16 @@ jobs:
           EOF
           if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
             # The release was made on GitHub's own page, which is also what
-            # made the tag: it has its notes already, so only the packages
-            # are added to it.
+            # made the tag. The packages are added to it, and how to run
+            # them to the end of the notes it has, unless they are there
+            # already (this run may not be the first for the tag).
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release view "$GITHUB_REF_NAME" --json body --jq .body > body.md
+            if ! grep -qF "releases/latest/download/$NAME-macos" body.md; then
+              printf '\n\n' >> body.md
+              cat notes.md >> body.md
+              gh release edit "$GITHUB_REF_NAME" --notes-file body.md
+            fi
           else
             gh release create "$GITHUB_REF_NAME" dist/* \
               --title "$GITHUB_REF_NAME" \

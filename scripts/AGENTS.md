@@ -156,6 +156,28 @@ identifiers.
 
    When unsure which path applies to a given file, ask the user explicitly.
 
+   **Where the same content can be had more than one way, take the simpler
+   source.** A program is often published several times over: as one program
+   or abstract book PDF, as an export, and as a page per session or per talk,
+   some of it open to anyone and some of it behind a login. Look at what is
+   on offer before settling on one, and where two sources carry the same
+   content:
+
+   - **Prefer the one that takes fewer files.** One large PDF or export is
+     better than hundreds of small pages. It is one request, not hundreds, so
+     it is quicker, asks less of the site, and cannot stop halfway; and if
+     the download ever breaks, it is one file for the user to save by hand.
+   - **Prefer the one that needs no login.** A public source builds for
+     anyone, with no account and no browser window to sign in through. Go to
+     the login section below only for what cannot be had without one.
+
+   Both are preferences between sources that are equally complete, not
+   reasons to leave content out. If only the per-talk pages carry the
+   abstracts, or only the signed-in schedule carries the rooms, use them, for
+   those parts alone, and take the rest from the simpler source. When the
+   choice costs something (a field only the heavier source has, say), tell
+   the user what each source would give and let them choose.
+
    **Leave only inputs in `data/`.** When the fetcher finishes, `data/` holds
    the files the processor (or the builder, for attached papers) actually
    reads, and nothing else. Everything the fetcher needed only on the way
@@ -480,6 +502,9 @@ to plans of the venue. If no usable plan exists, say so and leave the map out.
 Do not guess at geometry.
 
 ## Login-required sources
+
+Look for a public source first (step 2 of the workflow): a login is for
+content that cannot be had without one.
 
 If the program lives behind a login, the fetcher can use Playwright with the
 Chromium browser launched **headed** (i.e. `headless=False`) so the user can

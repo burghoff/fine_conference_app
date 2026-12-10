@@ -1,0 +1,24 @@
+Using it
+--------
+
+The window lists the conferences that are still to come. Tick "Show past
+conferences" to see the others.
+
+1. Select a conference and press Build. The first build downloads the
+   conference's program and installs what it needs for that, so it needs the
+   internet and can take a few minutes. The box below the buttons shows what
+   it is doing.
+
+2. When it has finished, press Open app. The app is a single file,
+   conferences/<conference>/<conference>_app.html in this folder. It opens
+   in any browser and needs nothing else, so it can be copied to another
+   device as it is.
+
+To get a program that has changed since, tick "Update downloaded program"
+and build again.
+
+The button with the two arrows, at the top right of the window, fetches the
+conferences that have been added since this package was made, and newer
+versions of the ones in it.
+
+More about the project: https://github.com/burghoff/fine_conference_app
