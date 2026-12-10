@@ -15,6 +15,9 @@ name: Release
 #
 #     git tag v1.0 && git push origin v1.0
 #
+# So does making a release with a new "v" tag on GitHub's Releases page: that
+# makes the tag, and the packages are then added to the release made there.
+#
 # Running the workflow by hand (Actions tab, "Run workflow") only builds them
 # and leaves them on the run's page as an artifact, to try before tagging.
 #
@@ -159,7 +162,14 @@ jobs:
 
           A package downloaded with a browser instead is marked as quarantined by macOS, which then refuses to run it. Clear the mark once with \`xattr -dr com.apple.quarantine $NAME\` in the folder you unpacked it into.
           EOF
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --title "$GITHUB_REF_NAME" \
-            --generate-notes \
-            --notes-file notes.md
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            # The release was made on GitHub's own page, which is also what
+            # made the tag: it has its notes already, so only the packages
+            # are added to it.
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --title "$GITHUB_REF_NAME" \
+              --generate-notes \
+              --notes-file notes.md
+          fi
