@@ -2939,7 +2939,8 @@ body[data-active-view="session-detail"] .date-header,
 .bubble {
   position: relative;
   background: var(--c-neutral-bg);
-  border-left: calc(4px * var(--sp)) solid var(--c-neutral-fg);
+  --bar: 4px;
+  border-left: calc(var(--bar) * var(--sp)) solid var(--c-neutral-fg);
   border-radius: var(--radius);
   /* All inner spacing and the inter-bubble gap scale with --sp (shrink with
      small text, capped at default for large text). The RIGHT inset reserves
@@ -3034,7 +3035,7 @@ body.me-resizing .bubble {
    Sessions are the structurally bigger unit: a thicker 6px accent bar, a
    touch more vertical presence, and a slightly larger title. */
 .bubble[data-kind="session"] {
-  border-left-width: calc(6px * var(--sp));
+  --bar: 6px;
   padding-top: calc(9px * var(--sp)); padding-bottom: calc(9px * var(--sp));
 }
 .bubble[data-kind="session"] .bubble-title {
@@ -3070,8 +3071,8 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
    disclosure chevron — a positive "this is a leaf, nothing to open here" marker
    rather than a dimmed, still-chevron-shaped control that invites a tap and then
    disappoints. It reuses the chevron's centered gutter slot, so every title in
-   the list keeps the same left edge. (A tap flashes a "no talks" notice; a
-   long-press opens the session detail — see bubblePressAction.) */
+   the list keeps the same left edge. (A press goes to the session's detail —
+   see bubblePressAction.) */
 body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-kind="session"].empty-session::before {
   width: calc(5px * var(--sp)); height: calc(5px * var(--sp));
   border-radius: 50%;
@@ -3082,8 +3083,51 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
 body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-kind="session"].expanded::before {
   transform: translate(-50%, -50%) rotate(90deg);
 }
-/* Static gesture hint at the bottom of the Sessions and Talks lists (see
-   appendListHint): a hold on an item opens its detail, a hold on its + a menu. */
+/* Where a session's talks can be opened under it (the Sessions list, and a
+   scheduled session on the Me schedule), the session has a handle
+   (.has-handle and its .sess-handle child, both set by makeBubble): a strip
+   after the colour bar, tinted with the bar's colour, holding an arrow that
+   turns down while the talks are open. A press on it (or anywhere left of the
+   title) opens and closes the talks; the rest of the row goes to the
+   session's detail, as a talk's row does (see bubblePressAction).
+
+   A session without talks, in those same two places, has the strip too, so
+   that the sessions look alike, but no arrow: there is nothing to open, and
+   a press anywhere on it goes to its detail.
+
+   The strip is 21px wide, after the session's own 6px bar. The session's
+   text starts 34px from its left edge, which is where the text of a talk
+   opened under it starts (a talk is indented 17px, its bar is 3px and its
+   text 14px after that), so the two share one left edge. Nothing about the
+   talks changes, and the connector still drops from the session's bar. */
+.bubble[data-kind="session"].has-handle,
+body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-kind="session"] {
+  padding-left: calc(28px * var(--sp));
+}
+.sess-handle {
+  position: absolute; left: 0; top: 0; bottom: 0;
+  width: calc(21px * var(--sp));
+  display: flex; align-items: center; justify-content: center;
+  /* The tint is the bubble's own bar colour, which only its border carries:
+     inherit it down to the layer that paints it. */
+  border: 0 solid; border-left-color: inherit;
+  color: var(--text);
+  pointer-events: none;
+}
+.sess-handle::before {
+  content: ""; position: absolute; inset: 0;
+  border-left: calc(21px * var(--sp)) solid; border-left-color: inherit;
+  opacity: .24;
+}
+.sess-handle svg {
+  position: relative;
+  width: calc(15px * var(--sp)); height: calc(15px * var(--sp));
+  opacity: .75;
+  transition: transform .18s ease;
+}
+.bubble.expanded > .sess-handle svg { transform: rotate(90deg); }
+/* Static hint at the bottom of the Sessions and Talks lists (see
+   appendListHint). */
 .sess-list-hint {
   text-align: center; margin: 22px auto 16px; padding: 0 16px;
   font-size: calc(12px * var(--fs)); color: var(--muted); opacity: .8;
@@ -3094,7 +3138,7 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
    text (border + padding = 6+11 = 3+14) — they share a left edge in mixed
    lists. (The slight opacity dim is on the base .bubble, shared by both.) */
 .bubble[data-kind="talk"] {
-  border-left-width: calc(3px * var(--sp));
+  --bar: 3px;
   padding-left: calc(14px * var(--sp));
 }
 
@@ -3112,9 +3156,9 @@ body[data-active-view="session-detail"] .bubble[data-kind="talk"],
      up with its parent's title text rather than sitting further right. */
   margin-left: calc(17px * var(--sp));
 }
-/* In a session detail, the "Details" blurb sits with the (indented) talk
-   bubbles; give its heading and body the SAME indent so they line up with the
-   talk bubbles' left edge rather than the wider head card. The z-index lift is
+/* In a session detail, the "Details" heading and body keep the indent they
+   have in a talk's detail (under the head card's left edge), not the indent
+   of the talk bubbles listed above them. The z-index lift is
    essential: the session-detail connector SVG overlay (position:absolute,
    z-index:0) paints a blurred page-colored layer OVER static content, dimming
    anything beneath it — so without this the Details heading/body looked muted
@@ -3122,16 +3166,28 @@ body[data-active-view="session-detail"] .bubble[data-kind="talk"],
    .date-header / .section-title--bright. */
 body[data-active-view="session-detail"] .section-title,
 body[data-active-view="session-detail"] .abstract-body {
-  margin-left: calc(17px * var(--sp));
   position: relative;
   z-index: 1;
 }
-.bubble.added { box-shadow: inset 0 0 0 1.5px var(--accent); }
+/* The schedule rings ("added", "partial", "implicit", "conflict") go around
+   the whole bubble, its colour bar included. An inset shadow on the bubble
+   itself stops at the bar (the bar is its border), so the ring is drawn by a
+   layer that covers the bar as well; being a layer on top, it also stays
+   clear of a session's handle. The classes below only pick the ring
+   (--ring); the bubble keeps its size. */
+.bubble::after {
+  content: ""; position: absolute;
+  top: 0; right: 0; bottom: 0; left: calc(-1 * var(--bar) * var(--sp));
+  border-radius: inherit;
+  box-shadow: var(--ring, none);
+  pointer-events: none;
+}
+.bubble.added { --ring: inset 0 0 0 1.5px var(--accent); }
 
 /* "Partial" — session is not in schedule, but at least one of its talks is.
    A thinner, lower-opacity outline so it sits between unscheduled and fully
    added. */
-.bubble.partial { box-shadow: inset 0 0 0 1px var(--accent-faint); }
+.bubble.partial { --ring: inset 0 0 0 1px var(--accent-faint); }
 
 /* Keyboard-navigation cursor (two-pane / wide layouts only): a cool-blue ring
    just outside the bubble, plus a faint blue lift. Deliberately blue (not the
@@ -3203,12 +3259,19 @@ body[data-active-view="session-detail"] .abstract-body {
    session (see isOnSchedule). It keeps the − (it can be taken off), but is
    not shown as added in its own right: the same thin outline as a .partial
    session, and the plain, unfilled circle. */
-.bubble.added.implicit { box-shadow: inset 0 0 0 1px var(--accent-faint); }
+.bubble.added.implicit { --ring: inset 0 0 0 1px var(--accent-faint); }
 /* A scheduled item that overlaps another one (meConflictGroups sets the class):
    the ring turns red, in place of the orange "added" ring, listed-through-a-
-   session or not. An inset ring, so the bubble keeps its size. */
+   session or not. */
 .bubble.added.conflict,
-.bubble.added.implicit.conflict { box-shadow: inset 0 0 0 1.5px var(--conflict-line); }
+.bubble.added.implicit.conflict { --ring: inset 0 0 0 1.5px var(--conflict-line); }
+/* On the Me schedule (the Me tab's list, and the wide layout's Me pane)
+   everything listed is on the schedule, so a ring saying so adds nothing:
+   only the conflict ring is drawn there. */
+#me-content .bubble:not(.conflict),
+body[data-active-view="schedule"] #content .bubble:not(.conflict) {
+  --ring: none;
+}
 .bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.55); color: var(--text); }
 @media (prefers-color-scheme: dark) {
   .bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.12); }
@@ -4190,10 +4253,8 @@ body[data-active-view="session-detail"] .detail-head {
   align-items: center;
   gap: 8px;
   margin-top: 22px;
-  /* Indent to line up with the talk TEXT above: the bubbles carry a
-     calc(17px * var(--sp)) margin in a session-detail view, plus a ~17px inner
-     text inset — so ~34px lands the label under the talk titles. */
-  margin-left: calc(34px * var(--sp));
+  /* The same left edge as a section heading (see .section-title). */
+  margin-left: 2px;
   font-size: calc(12px * var(--fs));
   color: var(--muted);
 }
@@ -5445,6 +5506,7 @@ const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="non
 
 const EYE_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.500 6.500 9.500 6.500-3.500 6.500-9.500 6.500S2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></svg>';
 const PIN_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s-6.5-5.9-6.5-11.3a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11.3-6.5 11.3z"/><circle cx="12" cy="10.2" r="2.4"/></svg>';
+const HANDLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const PLUS_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>';
 const MINUS_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
 
@@ -6291,31 +6353,18 @@ function partialSessionIds() {
 }
 
 /* Resolve a press on a bubble to "expand" or "detail".
-     gutter — was the press left of the title (the chevron zone)?
-     isLong — a long-press / hold (vs a quick tap)?
-   The Sessions-list gesture is FIXED (no per-device setting): a quick tap on a
-   talk-bearing session expands it inline, a hold opens its standalone detail —
-   the gesture the footer hint spells out. The chevron GUTTER (anything left of
-   the title) expands on either press. Talks — and sessions shown outside the
-   Sessions list, where inline expansion isn't offered (`expandable` is false) —
-   always open their detail. An EMPTY (talk-less) session in the list has nothing
-   to expand, so a quick press flashes a "no talks" notice ("notalks") and a
-   long-press opens its detail — matching the leaf-dot it shows and the hint in
-   the notice. Applies uniformly to mouse/touch and keyboard. */
-function bubblePressAction(isTalk, expandable, emptySession, gutter, isLong) {
-  if (isTalk || !expandable) return "detail";                       // talk, or not in the list
-  if (emptySession) return isLong ? "detail" : "notalks";           // leaf: tap = notice, hold = detail
-  if (gutter) return "expand";                                      // chevron gutter always expands
-  return isLong ? "detail" : "expand";                              // body: tap = expand, hold = detail
-}
-
-/* Flash the transient "this session has no talks" notice fired by a quick press
-   on an unexpandable (leaf-dot) session — see bubblePressAction. Names the
-   session's type and points at the long-press that does reach its detail. */
-function flashNoTalksNotice(id) {
-  const s = sessionMap[id];
-  const label = s ? labelForType(s.color, "sessions") : "This session";
-  flashToast(`Session has no talks. Long-press for details.`);
+     gutter — was the press left of the title (on the handle)?
+   A session whose talks can be opened under it has a handle after its colour
+   bar: a press on it, short or long, opens and closes the talks inline. A press on
+   the rest of the row opens the session's detail, as on a talk. Talks,
+   sessions shown outside the Sessions list (where inline expansion isn't
+   offered and `expandable` is false) and sessions without talks have nothing
+   to open and always go to their detail. The keyboard has no position: there
+   a quick press stands for the handle and a held one for the row (see the
+   Space/Enter handlers). */
+function bubblePressAction(isTalk, expandable, emptySession, gutter) {
+  if (isTalk || !expandable || emptySession) return "detail";
+  return gutter ? "expand" : "detail";
 }
 
 function makeBubble(item, opts = {}) {
@@ -6331,8 +6380,8 @@ function makeBubble(item, opts = {}) {
   // talks is in the schedule but the session itself isn't.
   const partial = !isTalk && !added && partialSessionIds().has(item.id);
 
-  // In the Sessions list, tapping a session expands it inline (full detail +
-  // talks under the bubble) rather than navigating to a separate Session
+  // In the Sessions list, a session's handle expands it inline (its
+  // talks under the bubble); the rest of the bubble navigates to the Session
   // detail view. `expandable` is set by the Sessions list, and by the Me
   // schedule for its scheduled sessions — there the open/closed state and the
   // tap handler are the caller's (`opts.expanded` / `opts.onExpand`), since
@@ -6349,6 +6398,9 @@ function makeBubble(item, opts = {}) {
   // standalone event). Hatch it so it reads as "nothing to open here" and
   // isn't mistaken for an expandable, talk-bearing session.
   const emptySession = !isTalk && !isExpandableSession(item.id);
+  // The handle's strip is drawn on every session of the Sessions list and
+  // (opts.well) of the Me schedule, with or without talks (see .sess-handle).
+  const well = expandable || (!!opts.well && !isTalk);
 
   const cls = [
     "bubble",
@@ -6357,6 +6409,7 @@ function makeBubble(item, opts = {}) {
     implicit ? "implicit" : "",
     partial  ? "partial"  : "",
     expanded ? "expanded" : "",
+    well ? "has-handle" : "",
     emptySession ? "empty-session" : "",
     isHidden(item) ? "hidden-item" : "",
   ].filter(Boolean).join(" ");
@@ -6384,12 +6437,11 @@ function makeBubble(item, opts = {}) {
       // small circle and land on the bubble. The +/- circle itself has its
       // own handler (stopPropagation), so this only catches the surround.
       if (inAddZone(e.clientX, e.clientY)) { onToggle(); return; }
-      // A quick press: the chevron gutter and the body both expand (a hold opens
-      // detail instead — see bubblePressAction).
+      // The handle opens the talks; the rest of the row goes to detail
+      // (see bubblePressAction).
       const act = bubblePressAction(isTalk, expandable, emptySession,
-                                    inExpandZone(e.clientX), false);
+                                    inExpandZone(e.clientX));
       if (act === "expand")  { doExpand(); return; }
-      if (act === "notalks") { flashNoTalksNotice(item.id); return; }
       navigate(isTalk ? `talk:${item.id}` : `session:${item.id}`);
     },
   });
@@ -6410,24 +6462,21 @@ function makeBubble(item, opts = {}) {
   }
 
   // The "expand" gutter: the strip to the LEFT of the title text (the colored
-  // bar plus the chevron). A click here toggles the inline expand/collapse under
-  // the chevron model. Measured live so it tracks --sp scaling and title wrap.
+  // bar, the handle and the gap after it). A click here toggles the inline
+  // expand/collapse.
+  // Measured live so it tracks --sp scaling and title wrap.
   function inExpandZone(x) {
-    if (opts.noGutter) return false;       // no chevron drawn (Me schedule)
     const t = wrap.querySelector(".bubble-title");
     if (!t) return false;
     return x < t.getBoundingClientRect().left;
   }
 
-  // Press-and-hold opens a standalone detail view. For an expandable session
-  // bubble a quick tap expands it inline while a hold opens Session detail;
-  // for a talk both tap AND hold open Talk detail (the hold path mainly
-  // matters on touch, where it lets us suppress the OS callout/selection and
-  // navigate cleanly, matching how sessions behave). We use pointer events so
-  // it works for touch and mouse; a small move threshold means a scroll/drag
-  // doesn't count as a press. The "press to expand, hold for detail"
-  // affordance is shown once in the scroll indicator (see
-  // updateScrollIndicatorIn), not per-bubble.
+  // Press-and-hold does what a tap in the same place does: on a session's
+  // handle it opens the talks, anywhere else it opens the standalone
+  // detail view (the hold path mainly matters on touch, where it lets us
+  // suppress the OS callout/selection and navigate cleanly). We use pointer
+  // events so it works for touch and mouse; a small move threshold means a
+  // scroll/drag doesn't count as a press.
   if (expandable || isTalk) {
     const detailView = isTalk ? `talk:${item.id}` : `session:${item.id}`;
     let lpTimer = null, sx = 0, sy = 0, pdGutter = false;
@@ -6463,9 +6512,8 @@ function makeBubble(item, opts = {}) {
       lpTimer = setTimeout(() => {
         lpTimer = null;
         wrap._lpFired = true;        // suppress the click that follows on release
-        const act = bubblePressAction(isTalk, expandable, emptySession, pdGutter, true);
+        const act = bubblePressAction(isTalk, expandable, emptySession, pdGutter);
         if (act === "expand") doExpand();
-        else if (act === "notalks") flashNoTalksNotice(item.id);
         else navigate(detailView);
       }, LP_MS);
     });
@@ -6506,6 +6554,16 @@ function makeBubble(item, opts = {}) {
   // on the element as the data-bubble-id attribute for connector lookups and
   // click handling.
   const titleHTML = titleHtml(displayTitle(item));
+  // The handle that opens a session's talks (see .sess-handle), with its
+  // arrow only when there are talks to open. It is only drawn: which part of
+  // the bubble a press landed on is worked out from where the title starts
+  // (inExpandZone).
+  if (well) {
+    wrap.appendChild(el("span", {
+      class: "sess-handle",
+      html: expandable && !emptySession ? HANDLE_SVG : "",
+    }));
+  }
   wrap.appendChild(el("div", {
     class: "bubble-title",
     html: titleHTML,
@@ -7408,20 +7466,18 @@ function renderTimeGrouped(container, items, opts = {}) {
 
 function renderSessionsList(c) {
   renderTimeGrouped(c, DATA.sessions, { expandable: true });
-  appendListHint(c, "session");
+  appendListHint(c);
 }
 function renderTalksList(c) {
   renderTimeGrouped(c, DATA.talks);
-  appendListHint(c, "talk");
+  appendListHint(c);
 }
 
 /* Static footer note at the bottom of the Sessions and Talks lists naming the
-   two holds: on an item, which opens its detail (see bubblePressAction), and
-   on its +, which opens a small menu (see openAddMenu). `noun` is what the
-   list holds: "session" or "talk". */
-function appendListHint(c, noun) {
-  c.appendChild(el("div", { class: "sess-list-hint" },
-    `Hold ${noun} for details · Hold + for more`));
+   one press a person may not find alone: a hold on a +, which opens a small
+   menu (see openAddMenu). */
+function appendListHint(c) {
+  c.appendChild(el("div", { class: "sess-list-hint" }, "Hold + for more"));
 }
 
 /* =============================================================== */
@@ -8635,11 +8691,13 @@ function renderMe(c) {
       ignoreTypes: true,
       ignoreHidden: true,
       // A talk-less session (a meal, a reception) has nothing to open: a tap
-      // goes straight to its detail, as before.
-      bubbleOpts: (it) => (!it.session_id && isExpandableSession(it.id))
-        ? { expandable: true, expanded: isOpen(it.id), noGutter: true,
-            onExpand: () => toggleMeSessionExpanded(it.id, conflicts.expanded.has(it.id)) }
-        : null,
+      // goes straight to its detail. It keeps the handle's strip, without
+      // the arrow, so that it looks like the other sessions.
+      bubbleOpts: (it) => it.session_id ? null
+        : isExpandableSession(it.id)
+          ? { expandable: true, expanded: isOpen(it.id),
+              onExpand: () => toggleMeSessionExpanded(it.id, conflicts.expanded.has(it.id)) }
+          : { well: true },
     });
   }
 
@@ -14050,13 +14108,9 @@ document.addEventListener("keydown", (e) => {
       _spaceHold.timer = setTimeout(() => {
         if (!_spaceHold) return;
         _spaceHold.fired = true;
-        // Keyboard has no position → gutter=false; a hold opens detail
-        // (see bubblePressAction).
-        const act = bubblePressAction(_spaceHold.kind === "talk", _spaceHold.exp,
-                                      _spaceHold.empty, false, true);
-        if (act === "expand") toggleSessionExpanded(_spaceHold.id);
-        else if (act === "notalks") flashNoTalksNotice(_spaceHold.id);
-        else navigate(_spaceHold.detailView);
+        // Keyboard has no position: a held key stands for a press on the
+        // row, so it opens detail (see bubblePressAction).
+        navigate(_spaceHold.detailView);
       }, _KEY_LP_MS);
       return;
     }
@@ -14118,10 +14172,11 @@ document.addEventListener("keyup", (e) => {
   clearTimeout(hold.timer);
   _spaceHold = null;
   if (hold.fired) return;                  // the hold already acted
-  // A quick tap: gutter=false → expands a session (see bubblePressAction).
-  const act = bubblePressAction(hold.kind === "talk", hold.exp, hold.empty, false, false);
+  // A quick tap stands for a press on the handle: it opens a session's
+  // talks, and goes to detail where there is nothing to open (see
+  // bubblePressAction).
+  const act = bubblePressAction(hold.kind === "talk", hold.exp, hold.empty, true);
   if (act === "expand") toggleSessionExpanded(hold.id);
-  else if (act === "notalks") flashNoTalksNotice(hold.id);
   else navigate(hold.detailView);
 });
 
