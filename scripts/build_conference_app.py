@@ -2494,6 +2494,36 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
      own radii. */
   --radius-base: 8px;
   --radius: calc(var(--radius-base) * var(--sp));
+  /* The geometry of a bubble, one variable per number, so that the tuning
+     window (see TUNE_VARS and openTuner) can change each on a live page.
+     Where they are used they are multiplied by --sp (lengths) or --fs (type
+     sizes), like the plain numbers they replaced. */
+  --g-sess-bar: 5px;      /* a session's colour bar */
+  --g-talk-bar: 3px;      /* a talk's colour bar */
+  --g-well: 20px;         /* the handle after a session's bar */
+  --g-well-op: .24;       /* how strongly the handle is tinted */
+  --g-arrow: 15px;        /* the handle's arrow */
+  --g-arrow-op: .75;
+  --g-sess-text: 29px;    /* from a session's bar to its text, with a handle */
+  --g-text: 13px;         /* the same without a handle: with the bar, where a talk's text starts */
+  --g-talk-text: 15px;    /* from a talk's bar to its text */
+  --g-indent: 23px;       /* how far a talk under a session is moved right */
+  --g-nested-text: 8px;   /* from that talk's bar to its text */
+  --g-pad-y: 7px;         /* top and bottom padding of a talk */
+  --g-sess-pad-y: 9px;    /* and of a session */
+  --g-pad-r: 50px;        /* right padding, the room for the + */
+  --g-gap: 5px;           /* between bubbles */
+  --g-min-h: 44px;
+  --g-plus: 36px;         /* the + circle */
+  --g-plus-r: 6px;        /* from the + to the bubble's right edge */
+  --g-ring: 1.5px;        /* the "added" and conflict rings */
+  --g-ring-thin: 1px;     /* the "partial" and "implicit" rings */
+  --g-sess-title: 14.5px;
+  --g-title: 14px;
+  --g-sub: 12px;          /* a bubble's second line */
+  --g-sub-gap: 2px;       /* above the second line */
+  --g-spine: 13.5px;      /* the connector, in from the bar's outer edge */
+  --g-spine-detail: 11px; /* the same in a session's own view, whose head card has no handle */
   --bg:        #f6f6f4;
   --surface:   #ffffff;
   --surface-2: #f0efeb;
@@ -2946,11 +2976,11 @@ body[data-active-view="session-detail"] .date-header,
      small text, capped at default for large text). The RIGHT inset reserves
      room for the +/− circle (which also shrink-scales). The LEFT inset and
      the colored border BOTH scale by --sp so they shrink together — and
-     because session (6+11) and talk (3+14) left-edges each total 17px, they
+     because session (6+12) and talk (3+15) left-edges each total 18px, they
      stay aligned at every scale. */
-  margin: calc(5px * var(--sp)) 0;
-  padding: calc(7px * var(--sp)) calc(50px * var(--sp)) calc(7px * var(--sp)) calc(11px * var(--sp));
-  min-height: calc(44px * var(--sp));
+  margin: calc(var(--g-gap) * var(--sp)) 0;
+  padding: calc(var(--g-pad-y) * var(--sp)) calc(var(--g-pad-r) * var(--sp)) calc(var(--g-pad-y) * var(--sp)) calc(var(--g-text) * var(--sp));
+  min-height: calc(var(--g-min-h) * var(--sp));
   display: flex; flex-direction: column; justify-content: center;
   cursor: pointer;
   -webkit-user-select: none; user-select: none;
@@ -2999,14 +3029,14 @@ body.me-resizing .bubble {
    visible through it. Dimming just the title + subtitle keeps the look while
    the bubble's background stays fully opaque and cleanly hides the line. */
 .bubble-title {
-  font-size: calc(14px * var(--fs)); line-height: 1.25; font-weight: 600;
+  font-size: calc(var(--g-title) * var(--fs)); line-height: 1.25; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   opacity: .92;
 }
 .bubble-sub {
-  font-size: calc(12px * var(--fs)); color: var(--muted);
-  margin-top: 2px;
+  font-size: calc(var(--g-sub) * var(--fs)); color: var(--muted);
+  margin-top: var(--g-sub-gap);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   opacity: .92;
 }
@@ -3035,11 +3065,11 @@ body.me-resizing .bubble {
    Sessions are the structurally bigger unit: a thicker 6px accent bar, a
    touch more vertical presence, and a slightly larger title. */
 .bubble[data-kind="session"] {
-  --bar: 6px;
-  padding-top: calc(9px * var(--sp)); padding-bottom: calc(9px * var(--sp));
+  --bar: var(--g-sess-bar);
+  padding-top: calc(var(--g-sess-pad-y) * var(--sp)); padding-bottom: calc(var(--g-sess-pad-y) * var(--sp));
 }
 .bubble[data-kind="session"] .bubble-title {
-  font-size: calc(14.5px * var(--fs));
+  font-size: calc(var(--g-sess-title) * var(--fs));
 }
 
 /* Sessions-list disclosure chevron. Sits in the gap between the colored bar and
@@ -3095,18 +3125,18 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
    that the sessions look alike, but no arrow: there is nothing to open, and
    a press anywhere on it goes to its detail.
 
-   The strip is 21px wide, after the session's own 6px bar. The session's
-   text starts 34px from its left edge, which is where the text of a talk
-   opened under it starts (a talk is indented 17px, its bar is 3px and its
-   text 14px after that), so the two share one left edge. Nothing about the
+   The strip is 20px wide, after the session's own 5px bar. The session's
+   text starts 35px from its left edge, which is where the text of a talk
+   opened under it starts (a talk is indented 23px, its bar is 3px and its
+   text 8px after that), so the two share one left edge. Nothing about the
    talks changes, and the connector still drops from the session's bar. */
 .bubble[data-kind="session"].has-handle,
 body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-kind="session"] {
-  padding-left: calc(28px * var(--sp));
+  padding-left: calc(var(--g-sess-text) * var(--sp));
 }
 .sess-handle {
   position: absolute; left: 0; top: 0; bottom: 0;
-  width: calc(21px * var(--sp));
+  width: calc(var(--g-well) * var(--sp));
   display: flex; align-items: center; justify-content: center;
   /* The tint is the bubble's own bar colour, which only its border carries:
      inherit it down to the layer that paints it. */
@@ -3116,16 +3146,24 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
 }
 .sess-handle::before {
   content: ""; position: absolute; inset: 0;
-  border-left: calc(21px * var(--sp)) solid; border-left-color: inherit;
-  opacity: .24;
+  border-left: calc(var(--g-well) * var(--sp)) solid; border-left-color: inherit;
+  opacity: var(--g-well-op);
 }
 .sess-handle svg {
   position: relative;
-  width: calc(15px * var(--sp)); height: calc(15px * var(--sp));
-  opacity: .75;
+  width: calc(var(--g-arrow) * var(--sp)); height: calc(var(--g-arrow) * var(--sp));
+  opacity: var(--g-arrow-op);
   transition: transform .18s ease;
 }
 .bubble.expanded > .sess-handle svg { transform: rotate(90deg); }
+/* The tuning panel, when the browser would not open it as a window of its
+   own (see openTuner): docked in a corner of the page. */
+#tuner-frame {
+  position: fixed; right: 8px; bottom: 8px; z-index: 9999;
+  width: min(350px, calc(100vw - 16px)); height: 58vh;
+  border: 1px solid var(--line); border-radius: var(--radius-base);
+  background: #16161a; box-shadow: 0 6px 24px rgba(0,0,0,.45);
+}
 /* Static hint at the bottom of the Sessions and Talks lists (see
    appendListHint). */
 .sess-list-hint {
@@ -3138,8 +3176,8 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
    text (border + padding = 6+11 = 3+14) — they share a left edge in mixed
    lists. (The slight opacity dim is on the base .bubble, shared by both.) */
 .bubble[data-kind="talk"] {
-  --bar: 3px;
-  padding-left: calc(14px * var(--sp));
+  --bar: var(--g-talk-bar);
+  padding-left: calc(var(--g-talk-text) * var(--sp));
 }
 
 /* The ONE genuinely view-specific difference: indent talks so they nest
@@ -3152,9 +3190,12 @@ body[data-active-view="session-detail"] .bubble[data-kind="talk"],
 #me-content                              .bubble[data-kind="talk"] {
   /* Nesting indent is whitespace, so it shrinks with small text (via --sp)
      but never grows past its default — matching the vertical-margin rule.
-     17px (kept in sync with .session-expansion above) lines a talk's left edge
-     up with its parent's title text rather than sitting further right. */
-  margin-left: calc(17px * var(--sp));
+     The same indent as .session-expansion. A nested talk sits further right
+     than its session's bar and handle begin, and has that much less left
+     padding than a talk in a flat list, so that its text stays under the
+     session's text. */
+  margin-left: calc(var(--g-indent) * var(--sp));
+  padding-left: calc(var(--g-nested-text) * var(--sp));
 }
 /* In a session detail, the "Details" heading and body keep the indent they
    have in a talk's detail (under the head card's left edge), not the indent
@@ -3182,12 +3223,12 @@ body[data-active-view="session-detail"] .abstract-body {
   box-shadow: var(--ring, none);
   pointer-events: none;
 }
-.bubble.added { --ring: inset 0 0 0 1.5px var(--accent); }
+.bubble.added { --ring: inset 0 0 0 var(--g-ring) var(--accent); }
 
 /* "Partial" — session is not in schedule, but at least one of its talks is.
    A thinner, lower-opacity outline so it sits between unscheduled and fully
    added. */
-.bubble.partial { --ring: inset 0 0 0 1px var(--accent-faint); }
+.bubble.partial { --ring: inset 0 0 0 var(--g-ring-thin) var(--accent-faint); }
 
 /* Keyboard-navigation cursor (two-pane / wide layouts only): a cool-blue ring
    just outside the bubble, plus a faint blue lift. Deliberately blue (not the
@@ -3220,8 +3261,8 @@ body[data-active-view="session-detail"] .abstract-body {
      horizontal, ::after vertical) that are absolutely centered, so the +/-
      is always dead-center regardless of font metrics. --sb-d is the circle
      diameter; bars are sized from it. */
-  --sb-d: calc(36px * var(--sp));
-  position: absolute; top: 50%; right: calc(6px * var(--sp));
+  --sb-d: calc(var(--g-plus) * var(--sp));
+  position: absolute; top: 50%; right: calc(var(--g-plus-r) * var(--sp));
   transform: translateY(-50%);
   width: var(--sb-d); height: var(--sb-d);
   border-radius: 50%;
@@ -3259,12 +3300,12 @@ body[data-active-view="session-detail"] .abstract-body {
    session (see isOnSchedule). It keeps the − (it can be taken off), but is
    not shown as added in its own right: the same thin outline as a .partial
    session, and the plain, unfilled circle. */
-.bubble.added.implicit { --ring: inset 0 0 0 1px var(--accent-faint); }
+.bubble.added.implicit { --ring: inset 0 0 0 var(--g-ring-thin) var(--accent-faint); }
 /* A scheduled item that overlaps another one (meConflictGroups sets the class):
    the ring turns red, in place of the orange "added" ring, listed-through-a-
    session or not. */
 .bubble.added.conflict,
-.bubble.added.implicit.conflict { --ring: inset 0 0 0 1.5px var(--conflict-line); }
+.bubble.added.implicit.conflict { --ring: inset 0 0 0 var(--g-ring) var(--conflict-line); }
 /* On the Me schedule (the Me tab's list, and the wide layout's Me pane)
    everything listed is on the schedule, so a ring saying so adds nothing:
    only the conflict ring is drawn there. */
@@ -3999,15 +4040,17 @@ body[data-active-view="session-detail"] .detail-head {
 /* The expansion container holds only the talk bubbles for one open session.
    The left padding is the single source of the nesting indent (and the
    gutter the connector spine drops through) — talks must NOT also carry a
-   margin-left or they'd be double-indented. The 17px indent puts a talk
-   bubble's left edge on the session TITLE's left edge (session bar 6px + the
-   title's 11px gutter), so the open talks line up under the title text rather
-   than sitting further right. Kept in sync with the talk margin-left used in
-   the detail / Me views below. */
+   margin-left or they'd be double-indented. A talk in it has less left
+   padding than a talk in a flat list, so that its text stays under the
+   session's text (see .sess-handle). Kept in sync with
+   the talk margin-left used in the detail / Me views. */
 .session-expansion {
-  margin: 0 0 calc(5px * var(--sp)) 0;
-  padding-left: calc(17px * var(--sp));
+  margin: 0 0 calc(var(--g-gap) * var(--sp)) 0;
+  padding-left: calc(var(--g-indent) * var(--sp));
   position: relative;
+}
+.session-expansion .bubble[data-kind="talk"] {
+  padding-left: calc(var(--g-nested-text) * var(--sp));
 }
 
 .author-line {
@@ -4244,27 +4287,46 @@ body[data-active-view="session-detail"] .detail-head {
    the box starts at four lines. */
 .notes-textarea--tall { min-height: 104px; }
 
-/* ── Session delay control (bottom of a Session detail view) ──────────
-   A quiet single row: a muted label, a small minutes input, and a unit.
-   Deliberately understated — it's a power-user nudge for when a session is
-   running behind, not a primary action, so it reads like fine print. */
-.session-delay {
+/* ── Delay row (in the head card of a Session or Talk view) ───────────
+   The time line of the head card is a link (see appendWhereWhen); tapping it
+   opens this row under it: a muted label, a small minutes input, and a unit.
+   Deliberately understated — it's for when a session is running behind, not
+   a primary action, so it reads like fine print. */
+.dh-time.clickable {
+  cursor: pointer;
+  text-decoration: underline solid var(--link-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  -webkit-tap-highlight-color: var(--accent-soft);
+}
+.dh-time.clickable:hover,
+.dh-time.clickable:active,
+.dh-time.clickable[aria-expanded="true"] {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+/* How far the time has been moved from the program's, after the time. */
+.dh-shift { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.dh-delay {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 22px;
-  /* The same left edge as a section heading (see .section-title). */
-  margin-left: 2px;
+  gap: 4px 8px;
+  margin-top: 8px;
   font-size: calc(12px * var(--fs));
   color: var(--muted);
+  cursor: default;          /* the card around it is a Back control; this is not */
 }
-.session-delay-label { white-space: nowrap; }
+.dh-delay[hidden] { display: none; }
+.dh-delay label { white-space: nowrap; }
 
 /* A hidden item that is listed all the same (on the Me schedule, in its
    session's agenda) is dimmed; on the page of hidden items it is not. */
 .bubble.hidden-item { opacity: .45; }
 .hidden-list .bubble.hidden-item { opacity: 1; }
-.session-delay-input {
+.delay-input {
+  /* The head card switches text selection off; a field needs it. */
+  -webkit-user-select: text; user-select: text;
   width: 3em;
   padding: 4px 6px;
   font: inherit;
@@ -4278,19 +4340,19 @@ body[data-active-view="session-detail"] .detail-head {
   box-sizing: border-box;
   transition: border-color .15s ease, background .15s ease;
 }
-.session-delay-input:focus {
+.delay-input:focus {
   border-color: var(--accent);
   background: var(--surface);
 }
 /* Hide the native number-spinner arrows — the value is typed (or set via the
    step keys), so the up/down stepper buttons are just visual clutter. */
-.session-delay-input::-webkit-outer-spin-button,
-.session-delay-input::-webkit-inner-spin-button {
+.delay-input::-webkit-outer-spin-button,
+.delay-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-.session-delay-input { -moz-appearance: textfield; appearance: textfield; }
-.session-delay-unit { white-space: nowrap; }
+.delay-input { -moz-appearance: textfield; appearance: textfield; }
+.delay-unit { white-space: nowrap; }
 
 /* ── Sticky scroll indicator (current date + time) ─────────────────── */
 #scroll-indicator {
@@ -5070,14 +5132,18 @@ function defaultState() {
     },
     searchQuery: "",
     // Per-session running-delay, in minutes: { sessionId: <int minutes> }.
-    // Set from the input at the bottom of a Session detail view to account for
+    // Set from the time line of a Session view's head card to account for
     // a session running behind (or ahead). The delay shifts that session's
     // start/end AND every one of its talks by the same amount — applied to the
-    // in-memory item timestamps by applySessionDelays(), so it flows through
+    // in-memory item timestamps by applyDelays(), so it flows through
     // every view (lists, schedule, time headers, past/now grouping) uniformly.
     // Persisted locally and carried in the sync payload so the shift travels
     // between devices with the schedule.
     sessionDelays: {},
+    // Per-talk delay, in minutes: { talkId: <int minutes> }, set the same way
+    // from a Talk view. It moves that talk and every talk of its session that
+    // the program starts later, on top of the session's own delay.
+    talkDelays: {},
     hiddenTypes: [],          // color tokens to hide globally
     // Sessions and talks the user has hidden from the lists: { id: ±seconds }.
     // A positive value means hidden at that time, a negative one shown again
@@ -5206,6 +5272,7 @@ function loadState() {
     // Validate per-session delays: keep only finite, whole-minute, non-zero
     // entries (a 0 means "no shift", so it's dropped to keep the map lean).
     s.sessionDelays = sanitizeDelays(s.sessionDelays);
+    s.talkDelays = sanitizeDelays(s.talkDelays);
     s.hidden = sanitizeHidden(s.hidden);
     return s;
   } catch (_) { return defaultState(); }
@@ -5228,10 +5295,11 @@ let state = loadState();
 const sessionMap = Object.fromEntries(DATA.sessions.map(s => [s.id, s]));
 const talkMap    = Object.fromEntries(DATA.talks.map(t => [t.id, t]));
 
-// Fold any persisted per-session delays into the in-memory item timestamps so
-// every subsequent read (sorting, time headers, past/now grouping, displayed
-// ranges) sees the shifted times. Idempotent — recomputes from cached bases.
-applySessionDelays();
+// Fold any persisted session and talk delays into the in-memory item
+// timestamps so every subsequent read (sorting, time headers, past/now
+// grouping, displayed ranges) sees the shifted times. Idempotent — recomputes
+// from cached bases.
+applyDelays();
 
 // An item's location, falling back to its parent session's location when the
 // item is a talk whose own location is UNSPECIFIED. The two empty cases are
@@ -5744,22 +5812,57 @@ function shiftTs(ts, minutes) {
        + `T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-/* Re-apply state.sessionDelays to the in-memory item timestamps. Each item
-   keeps an immutable copy of its ORIGINAL start/end (cached on first run as
-   _baseStart/_baseEnd) so this is idempotent — it always recomputes from the
-   base, never compounds. A session is shifted by its own delay; a talk by its
-   parent session's delay. Call after loadState, after any import, and whenever
-   a delay is edited, then re-render so the new times surface everywhere. */
-function applySessionDelays() {
-  const delays = state.sessionDelays || {};
-  const shiftItem = (item, mins) => {
+/* Re-apply state.sessionDelays and state.talkDelays to the in-memory item
+   timestamps. Each item keeps an immutable copy of its ORIGINAL start/end
+   (cached on first run as _baseStart/_baseEnd) so this is idempotent — it
+   always recomputes from the base, never compounds.
+
+   A session's delay moves the session and all its talks. A talk's delay moves
+   that talk and every talk of its session that the program starts later (so a
+   talk starting at the same time, as posters do, stays put); the delays of
+   several talks add up. The session then ends later by what its talks were
+   delayed in all, and starts when it did.
+
+   Each item is left with _shift, the minutes its start has moved from the
+   program's. Call after loadState, after any import, and whenever a delay is
+   edited, then re-render so the new times surface everywhere. */
+function applyDelays() {
+  const sDelays = state.sessionDelays || {};
+  const tDelays = state.talkDelays || {};
+  const base = (item) => {
     if (item._baseStart === undefined) item._baseStart = item.start_ts || null;
     if (item._baseEnd === undefined)   item._baseEnd   = item.end_ts   || null;
-    item.start_ts = shiftTs(item._baseStart, mins);
-    item.end_ts   = shiftTs(item._baseEnd,   mins);
   };
-  for (const s of DATA.sessions) shiftItem(s, delays[s.id] || 0);
-  for (const t of DATA.talks)    shiftItem(t, delays[t.session_id] || 0);
+  const shiftItem = (item, startBy, endBy) => {
+    item.start_ts = shiftTs(item._baseStart, startBy);
+    item.end_ts   = shiftTs(item._baseEnd,   endBy);
+    item._shift   = startBy;
+  };
+  const anyTalkDelay = Object.keys(tDelays).length > 0;
+  // By session: its delayed talks, each with the program's start.
+  const delayedIn = new Map();
+  for (const t of DATA.talks) {
+    base(t);
+    if (anyTalkDelay && tDelays[t.id] && t._baseStart) {
+      let a = delayedIn.get(t.session_id);
+      if (!a) delayedIn.set(t.session_id, a = []);
+      a.push(t);
+    }
+  }
+  for (const t of DATA.talks) {
+    let by = sDelays[t.session_id] || 0;
+    for (const d of (delayedIn.get(t.session_id) || [])) {
+      if (d === t || (t._baseStart && t._baseStart > d._baseStart)) by += tDelays[d.id];
+    }
+    shiftItem(t, by, by);
+  }
+  for (const s of DATA.sessions) {
+    base(s);
+    const own = sDelays[s.id] || 0;
+    let talks = 0;
+    for (const d of (delayedIn.get(s.id) || [])) talks += tDelays[d.id];
+    shiftItem(s, own, own + talks);
+  }
 }
 
 function isPast(item) {
@@ -7481,6 +7584,289 @@ function appendListHint(c) {
 }
 
 /* =============================================================== */
+/* graphics tuning                                                  */
+/* =============================================================== */
+/* A tool for whoever is adjusting the look of the bubbles, not for attendees.
+   Typing TUNE_CODE into Find opens a small window with a slider for each of
+   the bubble's numbers (the --g-* variables in the stylesheet); moving one
+   changes the page behind it at once. The values are kept in this browser
+   (TUNE_KEY, shared by every conference's app opened from the same place)
+   until "Reset all", so they survive a reload and can be looked at on every
+   page; the window's text box lists what differs from the built-in values,
+   to be copied into the builder.
+
+   Each entry: [group, variable, label, min, max, step, unit]. */
+const TUNE_CODE = "/tune";
+const TUNE_KEY  = "conference.tune.v1";
+const TUNE_VARS = [
+  ["Bar and handle", "--g-sess-bar", "Session bar", 0, 16, 0.5, "px"],
+  ["Bar and handle", "--g-talk-bar", "Talk bar", 0, 12, 0.5, "px"],
+  ["Bar and handle", "--g-well", "Handle width", 0, 44, 0.5, "px"],
+  ["Bar and handle", "--g-well-op", "Handle tint", 0, 1, 0.01, ""],
+  ["Bar and handle", "--g-arrow", "Arrow size", 6, 26, 0.5, "px"],
+  ["Bar and handle", "--g-arrow-op", "Arrow strength", 0, 1, 0.05, ""],
+  ["Where text starts", "--g-sess-text", "Session: bar to text", 0, 50, 0.5, "px"],
+  ["Where text starts", "--g-text", "Session with no handle: bar to text", 0, 40, 0.5, "px"],
+  ["Where text starts", "--g-talk-text", "Talk: bar to text", 0, 40, 0.5, "px"],
+  ["Talks under a session", "--g-indent", "Indent", 0, 50, 0.5, "px"],
+  ["Talks under a session", "--g-nested-text", "Bar to text", 0, 40, 0.5, "px"],
+  ["Talks under a session", "--g-spine", "Connector: in from the bar's edge", 0, 40, 0.5, "px"],
+  ["Talks under a session", "--g-spine-detail", "Connector in Session view: in from the card's edge", 0, 40, 0.5, "px"],
+  ["Bubble", "--radius-base", "Corner radius", 0, 22, 0.5, "px"],
+  ["Bubble", "--g-gap", "Gap between bubbles", 0, 18, 0.5, "px"],
+  ["Bubble", "--g-sess-pad-y", "Session: padding above and below", 0, 22, 0.5, "px"],
+  ["Bubble", "--g-pad-y", "Talk: padding above and below", 0, 22, 0.5, "px"],
+  ["Bubble", "--g-min-h", "Least height", 20, 80, 1, "px"],
+  ["Bubble", "--g-pad-r", "Room kept for the +", 30, 90, 1, "px"],
+  ["Plus button", "--g-plus", "Size", 20, 56, 0.5, "px"],
+  ["Plus button", "--g-plus-r", "From the right edge", 0, 24, 0.5, "px"],
+  ["Rings", "--g-ring", "Ring", 0, 4, 0.25, "px"],
+  ["Rings", "--g-ring-thin", "Thin ring", 0, 4, 0.25, "px"],
+  ["Type", "--g-sess-title", "Session title", 10, 22, 0.25, "px"],
+  ["Type", "--g-title", "Talk title", 10, 22, 0.25, "px"],
+  ["Type", "--g-sub", "Second line", 8, 18, 0.25, "px"],
+  ["Type", "--g-sub-gap", "Gap above the second line", 0, 10, 0.5, "px"],
+];
+// The built-in values, read from the stylesheet before anything is changed.
+const TUNE_DEFAULTS = {};
+let tuneValues = {};
+// The connectors' own copy of --g-spine (see the connector drawing).
+let SPINE_INSET = 13.5;
+// And of --g-spine-detail, for a session's own view.
+let SPINE_INSET_DETAIL = 11;
+let _tuneRelayout = null;
+
+function applyTune() {
+  const root = document.documentElement;
+  for (const v of TUNE_VARS) {
+    const k = v[1];
+    if (k in tuneValues) root.style.setProperty(k, tuneValues[k] + v[6]);
+    else root.style.removeProperty(k);
+  }
+  SPINE_INSET = ("--g-spine" in tuneValues) ? tuneValues["--g-spine"] : TUNE_DEFAULTS["--g-spine"];
+  SPINE_INSET_DETAIL = ("--g-spine-detail" in tuneValues) ? tuneValues["--g-spine-detail"] : TUNE_DEFAULTS["--g-spine-detail"];
+}
+function saveTune() {
+  try {
+    if (Object.keys(tuneValues).length) localStorage.setItem(TUNE_KEY, JSON.stringify(tuneValues));
+    else localStorage.removeItem(TUNE_KEY);
+  } catch (_) {}
+  applyTune();
+  // What the page measured (connectors, fitted names, the bottom bar) is redone
+  // the way it is after the window changes size.
+  clearTimeout(_tuneRelayout);
+  _tuneRelayout = setTimeout(() => window.dispatchEvent(new Event("resize")), 40);
+}
+(function initTune() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const v of TUNE_VARS) TUNE_DEFAULTS[v[1]] = parseFloat(cs.getPropertyValue(v[1]));
+  try {
+    const saved = JSON.parse(localStorage.getItem(TUNE_KEY) || "{}");
+    for (const v of TUNE_VARS) {
+      const n = saved ? saved[v[1]] : undefined;
+      if (typeof n === "number" && isFinite(n) && n !== TUNE_DEFAULTS[v[1]]) tuneValues[v[1]] = n;
+    }
+  } catch (_) {}
+  applyTune();
+})();
+// What the tuning window asks for. The window and this page talk by messages
+// (see the listener below): a page opened from a file is a different origin
+// after every reload, so the window could not reach into it for long.
+window.__tune = {
+  defaults: TUNE_DEFAULTS,
+  values: () => tuneValues,
+  set(k, n) {
+    const v = TUNE_VARS.find(x => x[1] === k);
+    if (!v) return;
+    if (n === null || !isFinite(n)) n = null;
+    else n = Math.min(v[4], Math.max(v[3], n));
+    if (n === null || n === TUNE_DEFAULTS[k]) delete tuneValues[k];
+    else tuneValues[k] = n;
+    saveTune();
+  },
+  reset() { tuneValues = {}; saveTune(); },
+};
+window.addEventListener("message", (e) => {
+  const m = e.data;
+  if (!m || m.conferenceTune !== 1) return;
+  // Only this app's own tuning window: it is this page's origin, which for a
+  // page opened from a file reads "null".
+  if (e.origin !== "null" && e.origin !== location.origin) return;
+  if (m.op === "set") window.__tune.set(String(m.k), m.n === null ? null : Number(m.n));
+  else if (m.op === "reset") window.__tune.reset();
+  try { e.source.postMessage({ conferenceTuneState: 1, values: tuneValues }, "*"); } catch (_) {}
+});
+
+function openTuner() {
+  let w = null;
+  try { w = window.open("", "conference_tuner", "width=400,height=820"); } catch (_) {}
+  if (!w) {
+    // The browser opens no window: dock the panel in this page instead.
+    let f = document.getElementById("tuner-frame");
+    if (!f) {
+      f = el("iframe", { id: "tuner-frame", title: "Graphics tuning" });
+      document.body.appendChild(f);
+    }
+    w = f.contentWindow;
+  }
+  const doc = w.document;
+  doc.open();
+  doc.write('<!DOCTYPE html><html><head><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    + '<title>Graphics tuning</title></head><body></body></html>');
+  doc.close();
+  // The panel's code runs in the window itself, not here, so that it outlives
+  // a reload of this page. It is handed what it needs to draw itself.
+  const init = { vars: TUNE_VARS, defaults: TUNE_DEFAULTS, values: tuneValues };
+  const s = doc.createElement("script");
+  s.textContent = "(" + tunerMain.toString() + ")(" + JSON.stringify(init).replace(/</g, "\\u003c") + ");";
+  doc.body.appendChild(s);
+  try { w.focus(); } catch (_) {}
+}
+
+/* The whole of the tuning window. It is run inside that window (openTuner
+   passes its source over), so it uses nothing from this page: it is given
+   the variables and their values, and sends each change back as a message to
+   the window that opened it. */
+function tunerMain(init) {
+  const d = document;
+  const docked = !window.opener && window.parent !== window;
+  const host = window.opener || (docked ? window.parent : null);
+  const alive = () => !!host && !host.closed;
+  const mk = (tag, cls, text) => {
+    const e = d.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const st = mk("style");
+  st.textContent = [
+    "html,body{margin:0;background:#16161a;color:#e9e9ee;font:13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}",
+    "body{padding:10px 12px 14px}",
+    "h1{font-size:15px;margin:0 0 2px}",
+    ".note{color:#9a9aa6;font-size:12px;margin:0 0 8px;line-height:1.35}",
+    "h2{font-size:12px;margin:14px 0 4px;color:#ffa37a;font-weight:700}",
+    ".row{display:grid;grid-template-columns:1fr 62px 26px;gap:2px 6px;align-items:center;padding:3px 0}",
+    ".row label{grid-column:1/4;color:#c9c9d2;font-size:12px}",
+    ".row.changed label{color:#ffa37a}",
+    ".row .was{color:#8a8a96;font-size:11px}",
+    "input[type=range]{width:100%;margin:0;accent-color:#ff8c5c}",
+    "input[type=number]{width:100%;box-sizing:border-box;background:#24242b;color:inherit;border:1px solid #3a3a44;border-radius:5px;padding:3px 4px;font:inherit}",
+    "button{background:#24242b;color:inherit;border:1px solid #3a3a44;border-radius:5px;padding:4px 9px;font:inherit;cursor:pointer}",
+    "button:hover{background:#2e2e37}",
+    ".row button{padding:2px 0;visibility:hidden}",
+    ".row.changed button{visibility:visible}",
+    ".bar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}",
+    ".edge{background:#1f1f25;border-radius:5px;padding:6px 8px;margin:8px 0;font-size:12px;line-height:1.45}",
+    ".edge b.off{color:#ff6b81}",
+    "textarea{width:100%;box-sizing:border-box;height:120px;background:#101014;color:#d6d6de;border:1px solid #3a3a44;border-radius:5px;font:12px ui-monospace,Consolas,monospace;padding:6px;margin-top:4px}",
+    "#gone{display:none;background:#5a1f2a;border-radius:5px;padding:6px 8px;margin:6px 0}",
+  ].join("");
+  d.head.appendChild(st);
+
+  const vars = init.vars, defaults = init.defaults;
+  let cur = Object.assign({}, init.values);
+  const val = k => (k in cur ? cur[k] : defaults[k]);
+  const fmt = n => String(Math.round(n * 1000) / 1000);
+
+  d.body.appendChild(mk("h1", "", "Graphics tuning"));
+  d.body.appendChild(mk("p", "note", "Each slider changes the app's page at once. Values stay in this browser until Reset all."));
+  const gone = mk("div", "", "The app's page is closed. Open it again and type the code in Find.");
+  gone.id = "gone";
+  d.body.appendChild(gone);
+  const send = (m) => {
+    gone.style.display = alive() ? "none" : "block";
+    if (!alive()) return;
+    m.conferenceTune = 1;
+    host.postMessage(m, "*");
+  };
+  const bar = mk("div", "bar");
+  const bReset = mk("button", "", "Reset all");
+  const bCopy = mk("button", "", "Copy changes");
+  bar.appendChild(bReset); bar.appendChild(bCopy);
+  if (docked) {
+    const bClose = mk("button", "", "Close");
+    bClose.onclick = () => { if (window.frameElement) window.frameElement.remove(); };
+    bar.appendChild(bClose);
+  }
+  d.body.appendChild(bar);
+  const edge = mk("div", "edge");
+  d.body.appendChild(edge);
+
+  const rows = {};
+  let group = null;
+  for (const v of vars) {
+    if (v[0] !== group) { group = v[0]; d.body.appendChild(mk("h2", "", group)); }
+    const k = v[1];
+    const row = mk("div", "row");
+    const lab = mk("label");
+    lab.appendChild(d.createTextNode(v[2] + " "));
+    const was = mk("span", "was", "");
+    lab.appendChild(was);
+    const range = mk("input"); range.type = "range";
+    const num = mk("input"); num.type = "number";
+    for (const inp of [range, num]) { inp.min = v[3]; inp.max = v[4]; inp.step = v[5]; }
+    const back = mk("button", "", String.fromCharCode(8634));
+    back.title = "Back to " + fmt(defaults[k]) + v[6];
+    row.appendChild(lab); row.appendChild(range); row.appendChild(num); row.appendChild(back);
+    d.body.appendChild(row);
+    rows[k] = { row, range, num, was, unit: v[6] };
+    // Kept in step with what the page does with the same message.
+    const push = (n) => {
+      if (n !== null && !isFinite(n)) return;
+      if (n !== null) n = Math.min(v[4], Math.max(v[3], n));
+      if (n === null || n === defaults[k]) delete cur[k]; else cur[k] = n;
+      send({ op: "set", k, n });
+      refresh();
+    };
+    range.oninput = () => push(parseFloat(range.value));
+    num.oninput = () => { if (num.value !== "") push(parseFloat(num.value)); };
+    back.onclick = () => push(null);
+  }
+
+  d.body.appendChild(mk("h2", "", "Changes"));
+  const out = mk("textarea"); out.readOnly = true;
+  d.body.appendChild(out);
+
+  function refresh() {
+    const lines = [];
+    for (const v of vars) {
+      const k = v[1], r = rows[k], n = val(k), changed = k in cur;
+      if (d.activeElement !== r.num) r.num.value = fmt(n);
+      r.range.value = n;
+      r.row.classList.toggle("changed", changed);
+      r.was.textContent = changed ? "(was " + fmt(defaults[k]) + r.unit + ")" : "";
+      if (changed) lines.push(k + ": " + fmt(n) + r.unit + ";   was " + fmt(defaults[k]) + r.unit + "   (" + v[0] + " - " + v[2] + ")");
+    }
+    out.value = lines.length ? lines.join("\n") : "Nothing changed.";
+    // Where text starts, measured from the session's left edge: the two are
+    // meant to be the same.
+    const s = val("--g-sess-bar") + val("--g-sess-text");
+    const t = val("--g-indent") + val("--g-talk-bar") + val("--g-nested-text");
+    edge.textContent = "";
+    edge.appendChild(d.createTextNode("Text starts at: session " + fmt(s) + "px, talk under it " + fmt(t) + "px. "));
+    edge.appendChild(mk("b", s === t ? "" : "off", s === t ? "Aligned." : "Off by " + fmt(Math.abs(s - t)) + "px."));
+    edge.appendChild(mk("br"));
+    edge.appendChild(d.createTextNode("Handle ends at " + fmt(val("--g-sess-bar") + val("--g-well")) + "px; a talk's bar ends at " + fmt(val("--g-indent") + val("--g-talk-bar")) + "px."));
+  }
+  bReset.onclick = () => { cur = {}; send({ op: "reset" }); refresh(); };
+  bCopy.onclick = () => {
+    out.focus(); out.select();
+    try { d.execCommand("copy"); bCopy.textContent = "Copied"; } catch (_) { bCopy.textContent = "Select and copy below"; }
+    setTimeout(() => { bCopy.textContent = "Copy changes"; }, 1400);
+  };
+  // The page answers every message with the values it now has.
+  window.addEventListener("message", (e) => {
+    if (e.source !== host || !e.data || e.data.conferenceTuneState !== 1) return;
+    cur = Object.assign({}, e.data.values || {});
+    refresh();
+  });
+  window.addEventListener("focus", () => send({ op: "hello" }));
+  refresh();
+}
+
+
+/* =============================================================== */
 /* detail views                                                     */
 /* =============================================================== */
 
@@ -7494,6 +7880,97 @@ function appendListHint(c) {
    in-bubble inline expansion so they stay identical. The session id is
    intentionally not rendered here — it's already the page title in the top
    bar for session-detail views (see pageTitleFor). */
+/* The "where" and "when" lines of a detail head: the location on one line
+   (a link to the map when the map has it), the date and time on the next.
+
+   The time is a link too: it opens a row under it for delaying the start, to
+   cope with a session running behind (a negative number moves it earlier).
+   For a session the delay moves the session and all its talks; for a talk it
+   moves that talk and the session's later ones (see applyDelays). Once a
+   start has been moved, the minutes it moved by follow the time.
+
+   The value is committed on change/Enter — not per keystroke — so applying
+   the shift and re-rendering doesn't fight the field for focus. It persists
+   (saveState) and travels in the sync payload (see exportState/importState). */
+function appendWhereWhen(container, item, loc, isTalk) {
+  const sd = tsToDate(item.start_ts);
+  if (!sd) return;
+  if (loc) container.appendChild(el("div", { class: "dh-meta" }, [locationNode(loc)]));
+
+  const key = isTalk ? "talkDelays" : "sessionDelays";
+  if (!state[key]) state[key] = {};
+  const current = state[key][item.id] || 0;
+  const what = isTalk
+    ? "Delay this talk and the session's later talks by this many minutes"
+    : "Delay this session and all its talks by this many minutes";
+
+  const time = el("span", {
+    class: "dh-time clickable",
+    role: "button",
+    tabindex: "0",
+    title: "Delay the start",
+    "aria-expanded": "false",
+  }, `${dateLabel(sd)} · ${timeRange(item)}`);
+  const line = el("div", { class: "dh-meta" }, [time]);
+  if (item._shift) {
+    line.appendChild(el("span", { class: "dh-shift" },
+      ` ${item._shift > 0 ? "+" : "\u2212"}${Math.abs(item._shift)} min`));
+  }
+  container.appendChild(line);
+
+  const inputId = `delay-${item.id}`;
+  const input = el("input", {
+    class: "delay-input",
+    id: inputId,
+    type: "number",
+    step: "5",
+    inputmode: "numeric",
+    placeholder: "0",
+    title: what,
+  });
+  if (current) input.value = String(current);
+  const row = el("div", {
+    class: "dh-delay",
+    hidden: "",
+    onclick: (e) => e.stopPropagation(),
+  }, [
+    el("label", { for: inputId }, isTalk ? "Delay this and later talks by" : "Delay this session by"),
+    input,
+    el("span", { class: "delay-unit" }, "min"),
+  ]);
+  container.appendChild(row);
+
+  const toggle = (e) => {
+    e.stopPropagation();
+    row.hidden = !row.hidden;
+    time.setAttribute("aria-expanded", row.hidden ? "false" : "true");
+    if (!row.hidden) { input.focus(); input.select(); }
+  };
+  time.addEventListener("click", toggle);
+  time.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); }
+  });
+
+  const commit = () => {
+    const n = Math.round(Number(input.value));
+    const next = (isFinite(n) && n !== 0) ? n : 0;
+    const prev = state[key][item.id] || 0;
+    if (next === prev) return;            // nothing changed — leave the view be
+    if (next === 0) delete state[key][item.id];
+    else state[key][item.id] = next;
+    saveState();
+    applyDelays();
+    // Repaint so the head's time, the talk bubbles, and any other view of
+    // these items pick up the shifted times; keep the scroll position.
+    rerenderPreservingAnchor();
+  };
+  input.addEventListener("change", commit);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); input.blur(); }
+    else if (e.key === "Escape") { e.stopPropagation(); input.value = current ? String(current) : ""; toggle(e); }
+  });
+}
+
 function appendSessionMetaLines(s, container) {
   // Presider FIRST, so it sits on the line immediately after the title (in
   // both the standalone detail head and the in-bubble inline expansion). The
@@ -7552,10 +8029,7 @@ function appendSessionMetaLines(s, container) {
     container.appendChild(meta);
   }
 
-  const sd = tsToDate(s.start_ts);
-  if (sd) container.appendChild(el("div", { class: "dh-meta" },
-    [`${dateLabel(sd)} · ${timeRange(s)}${s.location ? " · " : ""}`,
-     s.location ? locationNode(s.location) : null]));
+  appendWhereWhen(container, s, s.location, false);
 
   // Tags line. Each tag is an ordered { key, value } pair (e.g.
   // { key: "Format", value: "FS Oral" }), rendered as "Key: Value" and
@@ -7602,7 +8076,7 @@ function buildSessionHead(s) {
     // The header doubles as a Back control: clicking it (off the +/- circle and
     // the tappable presider bits, which stopPropagation) returns to where you
     // came from — in addition to the top-bar Back button.
-    onclick: (e) => { if (e.target.closest(".dh-add, .clickable")) return; triggerBack(false); },
+    onclick: (e) => { if (e.target.closest(".dh-add, .clickable, .dh-delay")) return; triggerBack(false); },
   });
   // The session id is NOT shown in the head — it's already the page title
   // in the top bar for session-detail views (see pageTitleFor), so putting
@@ -7642,61 +8116,6 @@ function renderSessionDetail(c, sid) {
   if (!talks.length && !hasDetails) {
     c.appendChild(el("p", { class: "empty" }, "No talks listed for this session."));
   }
-
-  // Bottom of the view: the quiet "shift this session" control.
-  appendSessionDelayControl(c, s);
-}
-
-/* The running-delay input at the very bottom of a Session detail. Entering a
-   number of minutes shifts this session AND all its talks by that amount (a
-   negative value moves them earlier), to cope with a session running behind.
-   Committed on change/Enter — not per keystroke — so applying the shift and
-   re-rendering doesn't fight the field for focus. The value persists (saveState)
-   and travels in the sync payload (see exportState/importState). */
-function appendSessionDelayControl(container, s) {
-  if (!state.sessionDelays) state.sessionDelays = {};
-  const current = state.sessionDelays[s.id];
-
-  const row = el("div", { class: "session-delay" });
-  const inputId = `session-delay-${s.id}`;
-  row.appendChild(el("label", {
-    class: "session-delay-label",
-    for: inputId,
-  }, "Shift this session by"));
-
-  const input = el("input", {
-    class: "session-delay-input",
-    id: inputId,
-    type: "number",
-    step: "5",
-    inputmode: "numeric",
-    placeholder: "0",
-    title: "Shift this session and all its talks by this many minutes",
-  });
-  if (current) input.value = String(current);
-
-  const commit = () => {
-    const n = Math.round(Number(input.value));
-    const next = (isFinite(n) && n !== 0) ? n : 0;
-    const prev = state.sessionDelays[s.id] || 0;
-    if (next === prev) return;            // nothing changed — leave the view be
-    if (next === 0) delete state.sessionDelays[s.id];
-    else state.sessionDelays[s.id] = next;
-    saveState();
-    applySessionDelays();
-    // Repaint so the head meta time, the talk bubbles, and any other view of
-    // these items pick up the shifted times; keep the scroll position so the
-    // user stays on the control they just used.
-    rerenderPreservingAnchor();
-  };
-  input.addEventListener("change", commit);
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); input.blur(); }
-  });
-
-  row.appendChild(input);
-  row.appendChild(el("span", { class: "session-delay-unit" }, "min"));
-  container.appendChild(row);
 }
 
 /* Sessions list inline expansion: the talk bubbles rendered directly
@@ -7751,19 +8170,13 @@ function renderTalkDetail(c, tid) {
     // The header doubles as a Back control: clicking it (off the +/- circle and
     // any tappable bits, which stopPropagation) returns to where you came from —
     // in addition to the top-bar Back button.
-    onclick: (e) => { if (e.target.closest(".dh-add, .clickable")) return; triggerBack(false); },
+    onclick: (e) => { if (e.target.closest(".dh-add, .clickable, .dh-delay")) return; triggerBack(false); },
   });
   // The talk id is NOT shown here — it's already the page title in the top
   // bar for talk-detail views (see pageTitleFor), so repeating it on a meta
   // row inside the detail head was pure duplication.
   head.appendChild(el("h2", { class: "dh-title", html: titleHtml(displayTitle(t) || "(untitled)") }));
-  const sd = tsToDate(t.start_ts);
-  if (sd) {
-    const loc = effectiveLocation(t);
-    head.appendChild(el("div", { class: "dh-meta" },
-      [`${dateLabel(sd)} · ${timeRange(t)}${loc ? " · " : ""}`,
-       loc ? locationNode(loc) : null]));
-  }
+  appendWhereWhen(head, t, effectiveLocation(t), true);
   if (t.status && t.status.toLowerCase() !== "sessioned")
     head.appendChild(el("div", { class: "dh-meta" }, `Status: ${t.status}`));
   head.appendChild(hiddenTag(t) || document.createTextNode(""));
@@ -8312,6 +8725,11 @@ function renderSearch(c) {
   let _searchDebounce = null;
   const SEARCH_DEBOUNCE_MS = 300;
   input.addEventListener("input", () => {
+    // Not a search: the code that opens the graphics tuning window.
+    if (input.value.trim().toLowerCase() === TUNE_CODE) {
+      input.value = "";
+      openTuner();
+    }
     state.searchQuery = input.value;
     saveState();
     clearTimeout(_searchDebounce);
@@ -8981,7 +9399,8 @@ const SPINE_W       = 1.5;   // line stroke width, px
    MIDDLE and runs down, so it appears to emerge from within the bubble
    (which keeps its rounded corners). It likewise butts against each
    child's strip in the middle when the elbow turns right. */
-const SPINE_INSET   = 2;
+// SPINE_INSET (how far in from the bar's outer edge the spine runs) is
+// declared with the graphics tuning, which sets it from --g-spine.
 
 /* ─────────────────────────────────────────────────────────────────
    Blurred "fade chip" helpers — the connector spine passes BEHIND
@@ -9562,7 +9981,7 @@ function drawMeConnectorTree(content) {
    from the head's bottom-left down to the last talk's midpoint, with a
    horizontal elbow turning right into each talk's colored strip.
 
-   The talks are already indented 17px under the head (see the
+   The talks are already indented under the head (see the
    body[data-active-view="session-detail"] rule), which leaves a clean
    gutter for the spine + elbows. Painted as an SVG overlay inside
    #content (z-index 0) so it sits BEHIND the head and bubbles, exactly
@@ -9609,10 +10028,10 @@ function drawSessionDetailConnectors() {
     return { left: r.left, midY: (r.top + r.bottom) / 2 };
   });
 
-  // Spine X: 2 px inside the head's colored left strip, mirroring the
-  // SPINE_INSET the Me view uses so the line butts cleanly against the
-  // strip the head paints on top of it.
-  const xS     = hr.left + SPINE_INSET;
+  // Spine X: a little in from the head card's left edge, the card being
+  // painted on top of the line's upper end. The card has no handle or arrow,
+  // so this is its own distance (--g-spine-detail), not the one the lists use.
+  const xS     = hr.left + SPINE_INSET_DETAIL;
   // Start the spine at the header card's VERTICAL MIDDLE rather than its
   // bottom edge. The card's opaque fill paints over the SVG, so the part
   // of the line inside the card is hidden — it appears to run up into the
@@ -10004,6 +10423,8 @@ function exportState() {
     // Per-session running-delays (minutes). Old clients ignore this field;
     // new clients merge it (see importState).
     sessionDelays: state.sessionDelays,
+    // Per-talk delays (minutes), the same way.
+    talkDelays: state.talkDelays,
     // What is hidden and what was shown again, each with its time.
     hidden: state.hidden,
     // Wide-screen Me-pane width preference (CSS px; null = default 1/3).
@@ -10078,6 +10499,7 @@ function packSyncPayload(p) {
   if (filled(p.selectedTimes)) rest.t = p.selectedTimes;
   if (filled(p.notes)) rest.n = p.notes;
   if (filled(p.sessionDelays)) rest.s = p.sessionDelays;
+  if (filled(p.talkDelays)) rest.td = p.talkDelays;
   if (filled(p.hidden)) rest.x = p.hidden;
   if (typeof p.meWidth === "number" && isFinite(p.meWidth)) rest.w = p.meWidth;
   if (filled(rest)) {
@@ -10137,6 +10559,7 @@ function unpackSyncPayload(text) {
     selectedTimes: rest.t || {},
     notes: rest.n || {},
     sessionDelays: rest.s || {},
+    talkDelays: rest.td || {},
     hidden: rest.x || {},
     meWidth: (typeof rest.w === "number") ? rest.w : null,
   };
@@ -10285,6 +10708,10 @@ function importState(code) {
   const mergedDelays = sanitizeDelays(state.sessionDelays);
   const incomingDelays = sanitizeDelays(data.sessionDelays);
   for (const id in incomingDelays) mergedDelays[id] = incomingDelays[id];
+  // TALK DELAYS: the same.
+  const mergedTalkDelays = sanitizeDelays(state.talkDelays);
+  const incomingTalkDelays = sanitizeDelays(data.talkDelays);
+  for (const id in incomingTalkDelays) mergedTalkDelays[id] = incomingTalkDelays[id];
 
   // HIDDEN ITEMS: per item, whichever device acted last wins, whether that
   // was hiding it or showing it again (the value's size is the time).
@@ -10313,6 +10740,7 @@ function importState(code) {
     selectedTimes:  sanitizeSelectedTimes(data.selectedTimes, contiguousDays(selDates)),
     notes:          mergedNotes,
     sessionDelays:  mergedDelays,
+    talkDelays:     mergedTalkDelays,
     hidden:         mergedHidden,
     // Adopt the incoming pane width if it's a sane number; otherwise keep
     // whatever this device already had. applyMeWidth() (called below)
@@ -10326,7 +10754,7 @@ function importState(code) {
   applyMeWidth();
   // Re-fold the merged delays into the item timestamps before painting so the
   // imported shifts take effect immediately across every view.
-  applySessionDelays();
+  applyDelays();
   render();
   return { added, removed };
 }
@@ -10504,7 +10932,7 @@ function resetConference() {
   _selIds = new Set(); _selCursorId = null; _selAnchorId = null;
   _selPillIdx = -1; _selActive = false;
 
-  applySessionDelays();     // the item times go back to the program's
+  applyDelays();     // the item times go back to the program's
   applyFontScale();
   applyMeWidth();
   document.querySelectorAll(".sheet-overlay").forEach(o => o.remove());
@@ -13014,6 +13442,19 @@ function talkStep(dir) {
     else if (dy > 0 && s.top && atTop()) talkStep(-1);     // swipe down: previous
   }, { passive: true });
 })();
+/* The same from the keyboard: in a talk's detail, Page Down goes on to the
+   session's next talk and Page Up back to the previous one, wherever the page
+   is scrolled to (the arrow keys and the wheel scroll it). At the first and
+   the last talk the key is left to scroll the page as it otherwise would. */
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "PageDown" && e.key !== "PageUp") return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT"
+            || t.isContentEditable)) return;
+  if (document.querySelector(".sheet-overlay, .add-menu")) return;
+  if (talkStep(e.key === "PageDown" ? +1 : -1)) e.preventDefault();
+});
 
 function canGoBack() {
   const stack = state.tabStacks[state.activeTab];

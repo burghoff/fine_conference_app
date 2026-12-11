@@ -43,6 +43,33 @@
   
   --radius-base: 8px;
   --radius: calc(var(--radius-base) * var(--sp));
+  
+  --g-sess-bar: 5px;      
+  --g-talk-bar: 3px;      
+  --g-well: 20px;         
+  --g-well-op: .24;       
+  --g-arrow: 15px;        
+  --g-arrow-op: .75;
+  --g-sess-text: 29px;    
+  --g-text: 13px;         
+  --g-talk-text: 15px;    
+  --g-indent: 23px;       
+  --g-nested-text: 8px;   
+  --g-pad-y: 7px;         
+  --g-sess-pad-y: 9px;    
+  --g-pad-r: 50px;        
+  --g-gap: 5px;           
+  --g-min-h: 44px;
+  --g-plus: 36px;         
+  --g-plus-r: 6px;        
+  --g-ring: 1.5px;        
+  --g-ring-thin: 1px;     
+  --g-sess-title: 14.5px;
+  --g-title: 14px;
+  --g-sub: 12px;          
+  --g-sub-gap: 2px;       
+  --g-spine: 13.5px;      
+  --g-spine-detail: 11px; 
   --bg:        #f6f6f4;
   --surface:   #ffffff;
   --surface-2: #f0efeb;
@@ -365,9 +392,9 @@ body[data-active-view="session-detail"] .date-header,
   border-left: calc(var(--bar) * var(--sp)) solid var(--c-neutral-fg);
   border-radius: var(--radius);
   
-  margin: calc(5px * var(--sp)) 0;
-  padding: calc(7px * var(--sp)) calc(50px * var(--sp)) calc(7px * var(--sp)) calc(11px * var(--sp));
-  min-height: calc(44px * var(--sp));
+  margin: calc(var(--g-gap) * var(--sp)) 0;
+  padding: calc(var(--g-pad-y) * var(--sp)) calc(var(--g-pad-r) * var(--sp)) calc(var(--g-pad-y) * var(--sp)) calc(var(--g-text) * var(--sp));
+  min-height: calc(var(--g-min-h) * var(--sp));
   display: flex; flex-direction: column; justify-content: center;
   cursor: pointer;
   -webkit-user-select: none; user-select: none;
@@ -399,14 +426,14 @@ body.me-resizing .bubble {
 }
 
 .bubble-title {
-  font-size: calc(14px * var(--fs)); line-height: 1.25; font-weight: 600;
+  font-size: calc(var(--g-title) * var(--fs)); line-height: 1.25; font-weight: 600;
   overflow: hidden; text-overflow: ellipsis;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   opacity: .92;
 }
 .bubble-sub {
-  font-size: calc(12px * var(--fs)); color: var(--muted);
-  margin-top: 2px;
+  font-size: calc(var(--g-sub) * var(--fs)); color: var(--muted);
+  margin-top: var(--g-sub-gap);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   opacity: .92;
 }
@@ -422,11 +449,11 @@ body.me-resizing .bubble {
 }
 
 .bubble[data-kind="session"] {
-  --bar: 6px;
-  padding-top: calc(9px * var(--sp)); padding-bottom: calc(9px * var(--sp));
+  --bar: var(--g-sess-bar);
+  padding-top: calc(var(--g-sess-pad-y) * var(--sp)); padding-bottom: calc(var(--g-sess-pad-y) * var(--sp));
 }
 .bubble[data-kind="session"] .bubble-title {
-  font-size: calc(14.5px * var(--fs));
+  font-size: calc(var(--g-sess-title) * var(--fs));
 }
 
 body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-kind="session"] {
@@ -459,11 +486,11 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
 
 .bubble[data-kind="session"].has-handle,
 body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-kind="session"] {
-  padding-left: calc(28px * var(--sp));
+  padding-left: calc(var(--g-sess-text) * var(--sp));
 }
 .sess-handle {
   position: absolute; left: 0; top: 0; bottom: 0;
-  width: calc(21px * var(--sp));
+  width: calc(var(--g-well) * var(--sp));
   display: flex; align-items: center; justify-content: center;
   
   border: 0 solid; border-left-color: inherit;
@@ -472,16 +499,23 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
 }
 .sess-handle::before {
   content: ""; position: absolute; inset: 0;
-  border-left: calc(21px * var(--sp)) solid; border-left-color: inherit;
-  opacity: .24;
+  border-left: calc(var(--g-well) * var(--sp)) solid; border-left-color: inherit;
+  opacity: var(--g-well-op);
 }
 .sess-handle svg {
   position: relative;
-  width: calc(15px * var(--sp)); height: calc(15px * var(--sp));
-  opacity: .75;
+  width: calc(var(--g-arrow) * var(--sp)); height: calc(var(--g-arrow) * var(--sp));
+  opacity: var(--g-arrow-op);
   transition: transform .18s ease;
 }
 .bubble.expanded > .sess-handle svg { transform: rotate(90deg); }
+
+#tuner-frame {
+  position: fixed; right: 8px; bottom: 8px; z-index: 9999;
+  width: min(350px, calc(100vw - 16px)); height: 58vh;
+  border: 1px solid var(--line); border-radius: var(--radius-base);
+  background: #16161a; box-shadow: 0 6px 24px rgba(0,0,0,.45);
+}
 
 .sess-list-hint {
   text-align: center; margin: 22px auto 16px; padding: 0 16px;
@@ -489,15 +523,16 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
 }
 
 .bubble[data-kind="talk"] {
-  --bar: 3px;
-  padding-left: calc(14px * var(--sp));
+  --bar: var(--g-talk-bar);
+  padding-left: calc(var(--g-talk-text) * var(--sp));
 }
 
 body[data-active-view="schedule"]       .bubble[data-kind="talk"],
 body[data-active-view="session-detail"] .bubble[data-kind="talk"],
 #me-content                              .bubble[data-kind="talk"] {
   
-  margin-left: calc(17px * var(--sp));
+  margin-left: calc(var(--g-indent) * var(--sp));
+  padding-left: calc(var(--g-nested-text) * var(--sp));
 }
 
 body[data-active-view="session-detail"] .section-title,
@@ -513,9 +548,9 @@ body[data-active-view="session-detail"] .abstract-body {
   box-shadow: var(--ring, none);
   pointer-events: none;
 }
-.bubble.added { --ring: inset 0 0 0 1.5px var(--accent); }
+.bubble.added { --ring: inset 0 0 0 var(--g-ring) var(--accent); }
 
-.bubble.partial { --ring: inset 0 0 0 1px var(--accent-faint); }
+.bubble.partial { --ring: inset 0 0 0 var(--g-ring-thin) var(--accent-faint); }
 
 .bubble.selected {
   outline: 1.5px solid var(--sel-ring);
@@ -537,8 +572,8 @@ body[data-active-view="session-detail"] .abstract-body {
 
 .schedule-btn {
   
-  --sb-d: calc(36px * var(--sp));
-  position: absolute; top: 50%; right: calc(6px * var(--sp));
+  --sb-d: calc(var(--g-plus) * var(--sp));
+  position: absolute; top: 50%; right: calc(var(--g-plus-r) * var(--sp));
   transform: translateY(-50%);
   width: var(--sb-d); height: var(--sb-d);
   border-radius: 50%;
@@ -571,10 +606,10 @@ body[data-active-view="session-detail"] .abstract-body {
   background: var(--accent); color: white;
 }
 
-.bubble.added.implicit { --ring: inset 0 0 0 1px var(--accent-faint); }
+.bubble.added.implicit { --ring: inset 0 0 0 var(--g-ring-thin) var(--accent-faint); }
 
 .bubble.added.conflict,
-.bubble.added.implicit.conflict { --ring: inset 0 0 0 1.5px var(--conflict-line); }
+.bubble.added.implicit.conflict { --ring: inset 0 0 0 var(--g-ring) var(--conflict-line); }
 
 #me-content .bubble:not(.conflict),
 body[data-active-view="schedule"] #content .bubble:not(.conflict) {
@@ -1210,9 +1245,12 @@ body[data-active-view="session-detail"] .detail-head {
 }
 
 .session-expansion {
-  margin: 0 0 calc(5px * var(--sp)) 0;
-  padding-left: calc(17px * var(--sp));
+  margin: 0 0 calc(var(--g-gap) * var(--sp)) 0;
+  padding-left: calc(var(--g-indent) * var(--sp));
   position: relative;
+}
+.session-expansion .bubble[data-kind="talk"] {
+  padding-left: calc(var(--g-nested-text) * var(--sp));
 }
 
 .author-line {
@@ -1408,21 +1446,39 @@ body[data-active-view="session-detail"] .detail-head {
 
 .notes-textarea--tall { min-height: 104px; }
 
-.session-delay {
+.dh-time.clickable {
+  cursor: pointer;
+  text-decoration: underline solid var(--link-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  -webkit-tap-highlight-color: var(--accent-soft);
+}
+.dh-time.clickable:hover,
+.dh-time.clickable:active,
+.dh-time.clickable[aria-expanded="true"] {
+  color: var(--accent);
+  text-decoration-color: var(--accent);
+}
+
+.dh-shift { color: var(--accent); font-weight: 600; white-space: nowrap; }
+.dh-delay {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-top: 22px;
-  
-  margin-left: 2px;
+  gap: 4px 8px;
+  margin-top: 8px;
   font-size: calc(12px * var(--fs));
   color: var(--muted);
+  cursor: default;          
 }
-.session-delay-label { white-space: nowrap; }
+.dh-delay[hidden] { display: none; }
+.dh-delay label { white-space: nowrap; }
 
 .bubble.hidden-item { opacity: .45; }
 .hidden-list .bubble.hidden-item { opacity: 1; }
-.session-delay-input {
+.delay-input {
+  
+  -webkit-user-select: text; user-select: text;
   width: 3em;
   padding: 4px 6px;
   font: inherit;
@@ -1436,18 +1492,18 @@ body[data-active-view="session-detail"] .detail-head {
   box-sizing: border-box;
   transition: border-color .15s ease, background .15s ease;
 }
-.session-delay-input:focus {
+.delay-input:focus {
   border-color: var(--accent);
   background: var(--surface);
 }
 
-.session-delay-input::-webkit-outer-spin-button,
-.session-delay-input::-webkit-inner-spin-button {
+.delay-input::-webkit-outer-spin-button,
+.delay-input::-webkit-inner-spin-button {
   -webkit-appearance: none;
   margin: 0;
 }
-.session-delay-input { -moz-appearance: textfield; appearance: textfield; }
-.session-delay-unit { white-space: nowrap; }
+.delay-input { -moz-appearance: textfield; appearance: textfield; }
+.delay-unit { white-space: nowrap; }
 
 #scroll-indicator {
   
@@ -2388,6 +2444,8 @@ function defaultState() {
     searchQuery: "",
 
     sessionDelays: {},
+
+    talkDelays: {},
     hiddenTypes: [],          
 
     hidden: {},
@@ -2474,6 +2532,7 @@ function loadState() {
     if (!["copy", "share"].includes(s.exportMethod)) s.exportMethod = "copy";
 
     s.sessionDelays = sanitizeDelays(s.sessionDelays);
+    s.talkDelays = sanitizeDelays(s.talkDelays);
     s.hidden = sanitizeHidden(s.hidden);
     return s;
   } catch (_) { return defaultState(); }
@@ -2491,7 +2550,7 @@ let state = loadState();
 const sessionMap = Object.fromEntries(DATA.sessions.map(s => [s.id, s]));
 const talkMap    = Object.fromEntries(DATA.talks.map(t => [t.id, t]));
 
-applySessionDelays();
+applyDelays();
 
 function effectiveLocation(item) {
   if (item.location != null) return item.location;   
@@ -2896,16 +2955,43 @@ function shiftTs(ts, minutes) {
        + `T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
 }
 
-function applySessionDelays() {
-  const delays = state.sessionDelays || {};
-  const shiftItem = (item, mins) => {
+function applyDelays() {
+  const sDelays = state.sessionDelays || {};
+  const tDelays = state.talkDelays || {};
+  const base = (item) => {
     if (item._baseStart === undefined) item._baseStart = item.start_ts || null;
     if (item._baseEnd === undefined)   item._baseEnd   = item.end_ts   || null;
-    item.start_ts = shiftTs(item._baseStart, mins);
-    item.end_ts   = shiftTs(item._baseEnd,   mins);
   };
-  for (const s of DATA.sessions) shiftItem(s, delays[s.id] || 0);
-  for (const t of DATA.talks)    shiftItem(t, delays[t.session_id] || 0);
+  const shiftItem = (item, startBy, endBy) => {
+    item.start_ts = shiftTs(item._baseStart, startBy);
+    item.end_ts   = shiftTs(item._baseEnd,   endBy);
+    item._shift   = startBy;
+  };
+  const anyTalkDelay = Object.keys(tDelays).length > 0;
+  
+  const delayedIn = new Map();
+  for (const t of DATA.talks) {
+    base(t);
+    if (anyTalkDelay && tDelays[t.id] && t._baseStart) {
+      let a = delayedIn.get(t.session_id);
+      if (!a) delayedIn.set(t.session_id, a = []);
+      a.push(t);
+    }
+  }
+  for (const t of DATA.talks) {
+    let by = sDelays[t.session_id] || 0;
+    for (const d of (delayedIn.get(t.session_id) || [])) {
+      if (d === t || (t._baseStart && t._baseStart > d._baseStart)) by += tDelays[d.id];
+    }
+    shiftItem(t, by, by);
+  }
+  for (const s of DATA.sessions) {
+    base(s);
+    const own = sDelays[s.id] || 0;
+    let talks = 0;
+    for (const d of (delayedIn.get(s.id) || [])) talks += tDelays[d.id];
+    shiftItem(s, own, own + talks);
+  }
 }
 
 function isPast(item) {
@@ -4099,6 +4185,343 @@ function appendListHint(c) {
   c.appendChild(el("div", { class: "sess-list-hint" }, "Hold + for more"));
 }
 
+const TUNE_CODE = "/tune";
+const TUNE_KEY  = "conference.tune.v1";
+const TUNE_VARS = [
+  ["Bar and handle", "--g-sess-bar", "Session bar", 0, 16, 0.5, "px"],
+  ["Bar and handle", "--g-talk-bar", "Talk bar", 0, 12, 0.5, "px"],
+  ["Bar and handle", "--g-well", "Handle width", 0, 44, 0.5, "px"],
+  ["Bar and handle", "--g-well-op", "Handle tint", 0, 1, 0.01, ""],
+  ["Bar and handle", "--g-arrow", "Arrow size", 6, 26, 0.5, "px"],
+  ["Bar and handle", "--g-arrow-op", "Arrow strength", 0, 1, 0.05, ""],
+  ["Where text starts", "--g-sess-text", "Session: bar to text", 0, 50, 0.5, "px"],
+  ["Where text starts", "--g-text", "Session with no handle: bar to text", 0, 40, 0.5, "px"],
+  ["Where text starts", "--g-talk-text", "Talk: bar to text", 0, 40, 0.5, "px"],
+  ["Talks under a session", "--g-indent", "Indent", 0, 50, 0.5, "px"],
+  ["Talks under a session", "--g-nested-text", "Bar to text", 0, 40, 0.5, "px"],
+  ["Talks under a session", "--g-spine", "Connector: in from the bar's edge", 0, 40, 0.5, "px"],
+  ["Talks under a session", "--g-spine-detail", "Connector in Session view: in from the card's edge", 0, 40, 0.5, "px"],
+  ["Bubble", "--radius-base", "Corner radius", 0, 22, 0.5, "px"],
+  ["Bubble", "--g-gap", "Gap between bubbles", 0, 18, 0.5, "px"],
+  ["Bubble", "--g-sess-pad-y", "Session: padding above and below", 0, 22, 0.5, "px"],
+  ["Bubble", "--g-pad-y", "Talk: padding above and below", 0, 22, 0.5, "px"],
+  ["Bubble", "--g-min-h", "Least height", 20, 80, 1, "px"],
+  ["Bubble", "--g-pad-r", "Room kept for the +", 30, 90, 1, "px"],
+  ["Plus button", "--g-plus", "Size", 20, 56, 0.5, "px"],
+  ["Plus button", "--g-plus-r", "From the right edge", 0, 24, 0.5, "px"],
+  ["Rings", "--g-ring", "Ring", 0, 4, 0.25, "px"],
+  ["Rings", "--g-ring-thin", "Thin ring", 0, 4, 0.25, "px"],
+  ["Type", "--g-sess-title", "Session title", 10, 22, 0.25, "px"],
+  ["Type", "--g-title", "Talk title", 10, 22, 0.25, "px"],
+  ["Type", "--g-sub", "Second line", 8, 18, 0.25, "px"],
+  ["Type", "--g-sub-gap", "Gap above the second line", 0, 10, 0.5, "px"],
+];
+
+const TUNE_DEFAULTS = {};
+let tuneValues = {};
+
+let SPINE_INSET = 13.5;
+
+let SPINE_INSET_DETAIL = 11;
+let _tuneRelayout = null;
+
+function applyTune() {
+  const root = document.documentElement;
+  for (const v of TUNE_VARS) {
+    const k = v[1];
+    if (k in tuneValues) root.style.setProperty(k, tuneValues[k] + v[6]);
+    else root.style.removeProperty(k);
+  }
+  SPINE_INSET = ("--g-spine" in tuneValues) ? tuneValues["--g-spine"] : TUNE_DEFAULTS["--g-spine"];
+  SPINE_INSET_DETAIL = ("--g-spine-detail" in tuneValues) ? tuneValues["--g-spine-detail"] : TUNE_DEFAULTS["--g-spine-detail"];
+}
+function saveTune() {
+  try {
+    if (Object.keys(tuneValues).length) localStorage.setItem(TUNE_KEY, JSON.stringify(tuneValues));
+    else localStorage.removeItem(TUNE_KEY);
+  } catch (_) {}
+  applyTune();
+
+  clearTimeout(_tuneRelayout);
+  _tuneRelayout = setTimeout(() => window.dispatchEvent(new Event("resize")), 40);
+}
+(function initTune() {
+  const cs = getComputedStyle(document.documentElement);
+  for (const v of TUNE_VARS) TUNE_DEFAULTS[v[1]] = parseFloat(cs.getPropertyValue(v[1]));
+  try {
+    const saved = JSON.parse(localStorage.getItem(TUNE_KEY) || "{}");
+    for (const v of TUNE_VARS) {
+      const n = saved ? saved[v[1]] : undefined;
+      if (typeof n === "number" && isFinite(n) && n !== TUNE_DEFAULTS[v[1]]) tuneValues[v[1]] = n;
+    }
+  } catch (_) {}
+  applyTune();
+})();
+
+window.__tune = {
+  defaults: TUNE_DEFAULTS,
+  values: () => tuneValues,
+  set(k, n) {
+    const v = TUNE_VARS.find(x => x[1] === k);
+    if (!v) return;
+    if (n === null || !isFinite(n)) n = null;
+    else n = Math.min(v[4], Math.max(v[3], n));
+    if (n === null || n === TUNE_DEFAULTS[k]) delete tuneValues[k];
+    else tuneValues[k] = n;
+    saveTune();
+  },
+  reset() { tuneValues = {}; saveTune(); },
+};
+window.addEventListener("message", (e) => {
+  const m = e.data;
+  if (!m || m.conferenceTune !== 1) return;
+
+  if (e.origin !== "null" && e.origin !== location.origin) return;
+  if (m.op === "set") window.__tune.set(String(m.k), m.n === null ? null : Number(m.n));
+  else if (m.op === "reset") window.__tune.reset();
+  try { e.source.postMessage({ conferenceTuneState: 1, values: tuneValues }, "*"); } catch (_) {}
+});
+
+function openTuner() {
+  let w = null;
+  try { w = window.open("", "conference_tuner", "width=400,height=820"); } catch (_) {}
+  if (!w) {
+    
+    let f = document.getElementById("tuner-frame");
+    if (!f) {
+      f = el("iframe", { id: "tuner-frame", title: "Graphics tuning" });
+      document.body.appendChild(f);
+    }
+    w = f.contentWindow;
+  }
+  const doc = w.document;
+  doc.open();
+  doc.write('<!DOCTYPE html><html><head><meta charset="utf-8">'
+    + '<meta name="viewport" content="width=device-width, initial-scale=1">'
+    + '<title>Graphics tuning</title></head><body></body></html>');
+  doc.close();
+
+  const init = { vars: TUNE_VARS, defaults: TUNE_DEFAULTS, values: tuneValues };
+  const s = doc.createElement("script");
+  s.textContent = "(" + tunerMain.toString() + ")(" + JSON.stringify(init).replace(/</g, "\\u003c") + ");";
+  doc.body.appendChild(s);
+  try { w.focus(); } catch (_) {}
+}
+
+function tunerMain(init) {
+  const d = document;
+  const docked = !window.opener && window.parent !== window;
+  const host = window.opener || (docked ? window.parent : null);
+  const alive = () => !!host && !host.closed;
+  const mk = (tag, cls, text) => {
+    const e = d.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const st = mk("style");
+  st.textContent = [
+    "html,body{margin:0;background:#16161a;color:#e9e9ee;font:13px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}",
+    "body{padding:10px 12px 14px}",
+    "h1{font-size:15px;margin:0 0 2px}",
+    ".note{color:#9a9aa6;font-size:12px;margin:0 0 8px;line-height:1.35}",
+    "h2{font-size:12px;margin:14px 0 4px;color:#ffa37a;font-weight:700}",
+    ".row{display:grid;grid-template-columns:1fr 62px 26px;gap:2px 6px;align-items:center;padding:3px 0}",
+    ".row label{grid-column:1/4;color:#c9c9d2;font-size:12px}",
+    ".row.changed label{color:#ffa37a}",
+    ".row .was{color:#8a8a96;font-size:11px}",
+    "input[type=range]{width:100%;margin:0;accent-color:#ff8c5c}",
+    "input[type=number]{width:100%;box-sizing:border-box;background:#24242b;color:inherit;border:1px solid #3a3a44;border-radius:5px;padding:3px 4px;font:inherit}",
+    "button{background:#24242b;color:inherit;border:1px solid #3a3a44;border-radius:5px;padding:4px 9px;font:inherit;cursor:pointer}",
+    "button:hover{background:#2e2e37}",
+    ".row button{padding:2px 0;visibility:hidden}",
+    ".row.changed button{visibility:visible}",
+    ".bar{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}",
+    ".edge{background:#1f1f25;border-radius:5px;padding:6px 8px;margin:8px 0;font-size:12px;line-height:1.45}",
+    ".edge b.off{color:#ff6b81}",
+    "textarea{width:100%;box-sizing:border-box;height:120px;background:#101014;color:#d6d6de;border:1px solid #3a3a44;border-radius:5px;font:12px ui-monospace,Consolas,monospace;padding:6px;margin-top:4px}",
+    "#gone{display:none;background:#5a1f2a;border-radius:5px;padding:6px 8px;margin:6px 0}",
+  ].join("");
+  d.head.appendChild(st);
+
+  const vars = init.vars, defaults = init.defaults;
+  let cur = Object.assign({}, init.values);
+  const val = k => (k in cur ? cur[k] : defaults[k]);
+  const fmt = n => String(Math.round(n * 1000) / 1000);
+
+  d.body.appendChild(mk("h1", "", "Graphics tuning"));
+  d.body.appendChild(mk("p", "note", "Each slider changes the app's page at once. Values stay in this browser until Reset all."));
+  const gone = mk("div", "", "The app's page is closed. Open it again and type the code in Find.");
+  gone.id = "gone";
+  d.body.appendChild(gone);
+  const send = (m) => {
+    gone.style.display = alive() ? "none" : "block";
+    if (!alive()) return;
+    m.conferenceTune = 1;
+    host.postMessage(m, "*");
+  };
+  const bar = mk("div", "bar");
+  const bReset = mk("button", "", "Reset all");
+  const bCopy = mk("button", "", "Copy changes");
+  bar.appendChild(bReset); bar.appendChild(bCopy);
+  if (docked) {
+    const bClose = mk("button", "", "Close");
+    bClose.onclick = () => { if (window.frameElement) window.frameElement.remove(); };
+    bar.appendChild(bClose);
+  }
+  d.body.appendChild(bar);
+  const edge = mk("div", "edge");
+  d.body.appendChild(edge);
+
+  const rows = {};
+  let group = null;
+  for (const v of vars) {
+    if (v[0] !== group) { group = v[0]; d.body.appendChild(mk("h2", "", group)); }
+    const k = v[1];
+    const row = mk("div", "row");
+    const lab = mk("label");
+    lab.appendChild(d.createTextNode(v[2] + " "));
+    const was = mk("span", "was", "");
+    lab.appendChild(was);
+    const range = mk("input"); range.type = "range";
+    const num = mk("input"); num.type = "number";
+    for (const inp of [range, num]) { inp.min = v[3]; inp.max = v[4]; inp.step = v[5]; }
+    const back = mk("button", "", String.fromCharCode(8634));
+    back.title = "Back to " + fmt(defaults[k]) + v[6];
+    row.appendChild(lab); row.appendChild(range); row.appendChild(num); row.appendChild(back);
+    d.body.appendChild(row);
+    rows[k] = { row, range, num, was, unit: v[6] };
+    
+    const push = (n) => {
+      if (n !== null && !isFinite(n)) return;
+      if (n !== null) n = Math.min(v[4], Math.max(v[3], n));
+      if (n === null || n === defaults[k]) delete cur[k]; else cur[k] = n;
+      send({ op: "set", k, n });
+      refresh();
+    };
+    range.oninput = () => push(parseFloat(range.value));
+    num.oninput = () => { if (num.value !== "") push(parseFloat(num.value)); };
+    back.onclick = () => push(null);
+  }
+
+  d.body.appendChild(mk("h2", "", "Changes"));
+  const out = mk("textarea"); out.readOnly = true;
+  d.body.appendChild(out);
+
+  function refresh() {
+    const lines = [];
+    for (const v of vars) {
+      const k = v[1], r = rows[k], n = val(k), changed = k in cur;
+      if (d.activeElement !== r.num) r.num.value = fmt(n);
+      r.range.value = n;
+      r.row.classList.toggle("changed", changed);
+      r.was.textContent = changed ? "(was " + fmt(defaults[k]) + r.unit + ")" : "";
+      if (changed) lines.push(k + ": " + fmt(n) + r.unit + ";   was " + fmt(defaults[k]) + r.unit + "   (" + v[0] + " - " + v[2] + ")");
+    }
+    out.value = lines.length ? lines.join("\n") : "Nothing changed.";
+
+    const s = val("--g-sess-bar") + val("--g-sess-text");
+    const t = val("--g-indent") + val("--g-talk-bar") + val("--g-nested-text");
+    edge.textContent = "";
+    edge.appendChild(d.createTextNode("Text starts at: session " + fmt(s) + "px, talk under it " + fmt(t) + "px. "));
+    edge.appendChild(mk("b", s === t ? "" : "off", s === t ? "Aligned." : "Off by " + fmt(Math.abs(s - t)) + "px."));
+    edge.appendChild(mk("br"));
+    edge.appendChild(d.createTextNode("Handle ends at " + fmt(val("--g-sess-bar") + val("--g-well")) + "px; a talk's bar ends at " + fmt(val("--g-indent") + val("--g-talk-bar")) + "px."));
+  }
+  bReset.onclick = () => { cur = {}; send({ op: "reset" }); refresh(); };
+  bCopy.onclick = () => {
+    out.focus(); out.select();
+    try { d.execCommand("copy"); bCopy.textContent = "Copied"; } catch (_) { bCopy.textContent = "Select and copy below"; }
+    setTimeout(() => { bCopy.textContent = "Copy changes"; }, 1400);
+  };
+  
+  window.addEventListener("message", (e) => {
+    if (e.source !== host || !e.data || e.data.conferenceTuneState !== 1) return;
+    cur = Object.assign({}, e.data.values || {});
+    refresh();
+  });
+  window.addEventListener("focus", () => send({ op: "hello" }));
+  refresh();
+}
+
+function appendWhereWhen(container, item, loc, isTalk) {
+  const sd = tsToDate(item.start_ts);
+  if (!sd) return;
+  if (loc) container.appendChild(el("div", { class: "dh-meta" }, [locationNode(loc)]));
+
+  const key = isTalk ? "talkDelays" : "sessionDelays";
+  if (!state[key]) state[key] = {};
+  const current = state[key][item.id] || 0;
+  const what = isTalk
+    ? "Delay this talk and the session's later talks by this many minutes"
+    : "Delay this session and all its talks by this many minutes";
+
+  const time = el("span", {
+    class: "dh-time clickable",
+    role: "button",
+    tabindex: "0",
+    title: "Delay the start",
+    "aria-expanded": "false",
+  }, `${dateLabel(sd)} · ${timeRange(item)}`);
+  const line = el("div", { class: "dh-meta" }, [time]);
+  if (item._shift) {
+    line.appendChild(el("span", { class: "dh-shift" },
+      ` ${item._shift > 0 ? "+" : "\u2212"}${Math.abs(item._shift)} min`));
+  }
+  container.appendChild(line);
+
+  const inputId = `delay-${item.id}`;
+  const input = el("input", {
+    class: "delay-input",
+    id: inputId,
+    type: "number",
+    step: "5",
+    inputmode: "numeric",
+    placeholder: "0",
+    title: what,
+  });
+  if (current) input.value = String(current);
+  const row = el("div", {
+    class: "dh-delay",
+    hidden: "",
+    onclick: (e) => e.stopPropagation(),
+  }, [
+    el("label", { for: inputId }, isTalk ? "Delay this and later talks by" : "Delay this session by"),
+    input,
+    el("span", { class: "delay-unit" }, "min"),
+  ]);
+  container.appendChild(row);
+
+  const toggle = (e) => {
+    e.stopPropagation();
+    row.hidden = !row.hidden;
+    time.setAttribute("aria-expanded", row.hidden ? "false" : "true");
+    if (!row.hidden) { input.focus(); input.select(); }
+  };
+  time.addEventListener("click", toggle);
+  time.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(e); }
+  });
+
+  const commit = () => {
+    const n = Math.round(Number(input.value));
+    const next = (isFinite(n) && n !== 0) ? n : 0;
+    const prev = state[key][item.id] || 0;
+    if (next === prev) return;            
+    if (next === 0) delete state[key][item.id];
+    else state[key][item.id] = next;
+    saveState();
+    applyDelays();
+
+    rerenderPreservingAnchor();
+  };
+  input.addEventListener("change", commit);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); input.blur(); }
+    else if (e.key === "Escape") { e.stopPropagation(); input.value = current ? String(current) : ""; toggle(e); }
+  });
+}
+
 function appendSessionMetaLines(s, container) {
 
   if (s.presider) {
@@ -4151,10 +4574,7 @@ function appendSessionMetaLines(s, container) {
     container.appendChild(meta);
   }
 
-  const sd = tsToDate(s.start_ts);
-  if (sd) container.appendChild(el("div", { class: "dh-meta" },
-    [`${dateLabel(sd)} · ${timeRange(s)}${s.location ? " · " : ""}`,
-     s.location ? locationNode(s.location) : null]));
+  appendWhereWhen(container, s, s.location, false);
 
   const tagText = Array.isArray(s.tags)
     ? s.tags
@@ -4184,7 +4604,7 @@ function buildSessionHead(s) {
     class: `detail-head clr-${s.color}`,
     "data-detail-id": s.id,
 
-    onclick: (e) => { if (e.target.closest(".dh-add, .clickable")) return; triggerBack(false); },
+    onclick: (e) => { if (e.target.closest(".dh-add, .clickable, .dh-delay")) return; triggerBack(false); },
   });
 
   head.appendChild(el("h2", { class: "dh-title", html: titleHtml(s.title || "(untitled)") }));
@@ -4215,52 +4635,6 @@ function renderSessionDetail(c, sid) {
   if (!talks.length && !hasDetails) {
     c.appendChild(el("p", { class: "empty" }, "No talks listed for this session."));
   }
-
-  appendSessionDelayControl(c, s);
-}
-
-function appendSessionDelayControl(container, s) {
-  if (!state.sessionDelays) state.sessionDelays = {};
-  const current = state.sessionDelays[s.id];
-
-  const row = el("div", { class: "session-delay" });
-  const inputId = `session-delay-${s.id}`;
-  row.appendChild(el("label", {
-    class: "session-delay-label",
-    for: inputId,
-  }, "Shift this session by"));
-
-  const input = el("input", {
-    class: "session-delay-input",
-    id: inputId,
-    type: "number",
-    step: "5",
-    inputmode: "numeric",
-    placeholder: "0",
-    title: "Shift this session and all its talks by this many minutes",
-  });
-  if (current) input.value = String(current);
-
-  const commit = () => {
-    const n = Math.round(Number(input.value));
-    const next = (isFinite(n) && n !== 0) ? n : 0;
-    const prev = state.sessionDelays[s.id] || 0;
-    if (next === prev) return;            
-    if (next === 0) delete state.sessionDelays[s.id];
-    else state.sessionDelays[s.id] = next;
-    saveState();
-    applySessionDelays();
-
-    rerenderPreservingAnchor();
-  };
-  input.addEventListener("change", commit);
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") { e.preventDefault(); input.blur(); }
-  });
-
-  row.appendChild(input);
-  row.appendChild(el("span", { class: "session-delay-unit" }, "min"));
-  container.appendChild(row);
 }
 
 function buildSessionExpansion(s) {
@@ -4294,17 +4668,11 @@ function renderTalkDetail(c, tid) {
     class: `detail-head clr-${t.color}`,
     "data-detail-id": t.id,
 
-    onclick: (e) => { if (e.target.closest(".dh-add, .clickable")) return; triggerBack(false); },
+    onclick: (e) => { if (e.target.closest(".dh-add, .clickable, .dh-delay")) return; triggerBack(false); },
   });
 
   head.appendChild(el("h2", { class: "dh-title", html: titleHtml(displayTitle(t) || "(untitled)") }));
-  const sd = tsToDate(t.start_ts);
-  if (sd) {
-    const loc = effectiveLocation(t);
-    head.appendChild(el("div", { class: "dh-meta" },
-      [`${dateLabel(sd)} · ${timeRange(t)}${loc ? " · " : ""}`,
-       loc ? locationNode(loc) : null]));
-  }
+  appendWhereWhen(head, t, effectiveLocation(t), true);
   if (t.status && t.status.toLowerCase() !== "sessioned")
     head.appendChild(el("div", { class: "dh-meta" }, `Status: ${t.status}`));
   head.appendChild(hiddenTag(t) || document.createTextNode(""));
@@ -4700,6 +5068,11 @@ function renderSearch(c) {
   let _searchDebounce = null;
   const SEARCH_DEBOUNCE_MS = 300;
   input.addEventListener("input", () => {
+    
+    if (input.value.trim().toLowerCase() === TUNE_CODE) {
+      input.value = "";
+      openTuner();
+    }
     state.searchQuery = input.value;
     saveState();
     clearTimeout(_searchDebounce);
@@ -5208,8 +5581,6 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 const SPINE_W       = 1.5;   
 
-const SPINE_INSET   = 2;
-
 const FADE_BLUR_STD = 3.2;   
 const FADE_OPACITY  = 0.78;  
 
@@ -5603,7 +5974,7 @@ function drawSessionDetailConnectors() {
     return { left: r.left, midY: (r.top + r.bottom) / 2 };
   });
 
-  const xS     = hr.left + SPINE_INSET;
+  const xS     = hr.left + SPINE_INSET_DETAIL;
 
   const yStart = (hr.top + hr.bottom) / 2;
   const yEnd   = kids[kids.length - 1].midY;
@@ -5886,6 +6257,8 @@ function exportState() {
 
     sessionDelays: state.sessionDelays,
     
+    talkDelays: state.talkDelays,
+    
     hidden: state.hidden,
     
     meWidth: state.meWidth,
@@ -5941,6 +6314,7 @@ function packSyncPayload(p) {
   if (filled(p.selectedTimes)) rest.t = p.selectedTimes;
   if (filled(p.notes)) rest.n = p.notes;
   if (filled(p.sessionDelays)) rest.s = p.sessionDelays;
+  if (filled(p.talkDelays)) rest.td = p.talkDelays;
   if (filled(p.hidden)) rest.x = p.hidden;
   if (typeof p.meWidth === "number" && isFinite(p.meWidth)) rest.w = p.meWidth;
   if (filled(rest)) {
@@ -6000,6 +6374,7 @@ function unpackSyncPayload(text) {
     selectedTimes: rest.t || {},
     notes: rest.n || {},
     sessionDelays: rest.s || {},
+    talkDelays: rest.td || {},
     hidden: rest.x || {},
     meWidth: (typeof rest.w === "number") ? rest.w : null,
   };
@@ -6105,6 +6480,10 @@ function importState(code) {
   const mergedDelays = sanitizeDelays(state.sessionDelays);
   const incomingDelays = sanitizeDelays(data.sessionDelays);
   for (const id in incomingDelays) mergedDelays[id] = incomingDelays[id];
+  
+  const mergedTalkDelays = sanitizeDelays(state.talkDelays);
+  const incomingTalkDelays = sanitizeDelays(data.talkDelays);
+  for (const id in incomingTalkDelays) mergedTalkDelays[id] = incomingTalkDelays[id];
 
   const mergedHidden = sanitizeHidden(state.hidden);
   const incomingHidden = sanitizeHidden(data.hidden);
@@ -6125,6 +6504,7 @@ function importState(code) {
     selectedTimes:  sanitizeSelectedTimes(data.selectedTimes, contiguousDays(selDates)),
     notes:          mergedNotes,
     sessionDelays:  mergedDelays,
+    talkDelays:     mergedTalkDelays,
     hidden:         mergedHidden,
 
     meWidth:        (typeof data.meWidth === "number" && isFinite(data.meWidth))
@@ -6135,7 +6515,7 @@ function importState(code) {
   saveState();
   applyMeWidth();
 
-  applySessionDelays();
+  applyDelays();
   render();
   return { added, removed };
 }
@@ -6295,7 +6675,7 @@ function resetConference() {
   _selIds = new Set(); _selCursorId = null; _selAnchorId = null;
   _selPillIdx = -1; _selActive = false;
 
-  applySessionDelays();     
+  applyDelays();     
   applyFontScale();
   applyMeWidth();
   document.querySelectorAll(".sheet-overlay").forEach(o => o.remove());
@@ -8260,6 +8640,16 @@ function talkStep(dir) {
     else if (dy > 0 && s.top && atTop()) talkStep(-1);     
   }, { passive: true });
 })();
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "PageDown" && e.key !== "PageUp") return;
+  if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+  const t = e.target;
+  if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT"
+            || t.isContentEditable)) return;
+  if (document.querySelector(".sheet-overlay, .add-menu")) return;
+  if (talkStep(e.key === "PageDown" ? +1 : -1)) e.preventDefault();
+});
 
 function canGoBack() {
   const stack = state.tabStacks[state.activeTab];
