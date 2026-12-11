@@ -64,6 +64,4 @@ The latest release carries it own dependencies, and you just need a modern web b
 
 ## License and Copyright
 
-MIT licensed. Conference content belongs to its respective owners, and you are responsible for ensuring that your use and sharing comply with applicable copyright law and the source's terms. Note that a built app contains the program data—you must have the right to share it to distribute the HTML. This repository never contains built apps.
-
-Conference names are used for identification only. Unless explicitly stated otherwise, this project is not affiliated with or endorsed by the organizers, publishers, sponsors, or societies involved.
+MIT licensed. Please note that conference content belongs to its owners, and this repository never contains built apps. You are responsible for ensuring that use and sharing comply with the source's terms. Becacuse a built app contains program data, you must have the right to share it to distribute it. Conference names are used for identification only. Unless explicitly stated otherwise, this project is not affiliated with or endorsed by the organizers, publishers, sponsors, or societies involved.
