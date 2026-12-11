@@ -1,0 +1,89 @@
+# data_requirements.txt
+#
+# Manifest of the input files the scripts in this directory need in data/.
+# Read by make_app.py to decide whether the downloader must run and to print
+# manual-download instructions if anything required is missing.
+#
+# THE FIRST INPUT IS SUPPLIED BY HAND. After the conference the site stopped
+# serving the program, so the fetcher never downloads that page: a download
+# would replace the saved program with an empty one. The copy in data/ is the
+# only one; keep a backup of it. The other inputs are still downloaded.
+#
+# Format (line-oriented; see make_app.py::_parse_requirements):
+#   manual_steps_written: <date>           # top-level metadata (optional)
+#   conference_name: <its name>            # likewise; one line
+#   conference_dates: <first day> to <last day>   # likewise; ISO dates
+#   [file: <glob pattern>]                 # one block per input
+#   required:    yes | no                  # default yes
+#   produced_by: <script that creates it>
+#   description: <what it is>              # may wrap onto indented lines
+#   manual:      <how to fetch by hand>    # may wrap onto indented lines
+#   Key lines start at column 0; only continuation lines are indented.
+#   Lines starting with '#' are comments; blank lines end a wrapped value.
+
+manual_steps_written: 08-Dec-2026
+conference_name: IRMMW-THz 2026
+conference_dates: 2026-10-11 to 2026-10-16
+
+[file: overview_by_days_and_halls.html]
+required: yes
+description: The conference's "Overview By Days And Halls" program page,
+  saved as HTML. This is the SOURCE OF RECORD: one tab per weekday, each
+  holding the time slots, the parallel sessions per hall (session number
+  and title, session chair, keynote and oral talks with speaker and
+  affiliation), and the evening poster sessions with their board lists. The
+  processor parses it offline (with lxml).
+manual: THIS PAGE CAN NO LONGER BE DOWNLOADED. Its address,
+  https://www.irmmw-thz.org/overview-by-days-and-halls/ , still answers but
+  serves an empty page now that the conference is over (checked December
+  2026). Use a copy of the page
+  saved while the program was up (the conference ran 11 to 16 October 2026),
+  as HTML, at data/overview_by_days_and_halls.html . A saved copy holds one
+  tab per weekday and is roughly 290 KB; the empty page is roughly 90 KB.
+  Without such a copy this conference cannot be built.
+
+[file: social_program.html]
+required: no
+produced_by: fetch_program.py
+description: The "Social Program" page, saved as HTML. Supplies the social
+  events (welcome reception, dinner, banquet) with their day, start time,
+  venue, and address. OPTIONAL: if absent, the app simply has no social
+  events.
+manual: Open https://www.irmmw-thz.org/social-program/ in a browser
+  and save the page as HTML to data/social_program.html .
+
+[file: student_workshop.html]
+required: no
+produced_by: fetch_program.py
+description: The "Student Workshop" page, saved as HTML. Supplies the
+  pre-conference workshop day: its venue and the hour-by-hour lectures
+  (speaker, affiliation, title) plus the lunch break. OPTIONAL: if absent,
+  the workshop is simply not included.
+manual: Open https://www.irmmw-thz.org/student-workshop/ in a browser
+  and save the page as HTML to data/student_workshop.html .
+
+[file: reviewers_reception.html]
+required: no
+produced_by: fetch_program.py
+description: The journal reviewers' reception page (under the social
+  program menu), saved as HTML. Supplies that reception's date, time, hall,
+  and admission note. OPTIONAL: if absent, the reception is simply not
+  included.
+manual: Open the "IEEE Reviewer Reception" entry under Social Program
+  on https://www.irmmw-thz.org/ (currently
+  https://www.irmmw-thz.org/social-program/ieee-transactions-on-terahertz-science-and-technology-reviewers-reception/ )
+  in a browser and save the page as HTML to data/reviewers_reception.html .
+
+[file: agenda.json]
+required: no
+produced_by: fetch_program.py
+description: The conference's public agenda, as the JSON document its page
+  loads to draw itself: every entry with its day, time and room. Only the
+  rooms are used, for the sessions the overview page lists without a hall
+  (the plenary and poster sessions). OPTIONAL: if absent, those sessions
+  simply show no room, and the venue map shows only the floors that the
+  remaining sessions use.
+manual: Open
+  https://whova.com/xems/apis/event_webpage/agenda/public/get_agendas/?event_id=3Sm0WNEppTvXEdm9g11FWJOWb0pXDFk9gCkAtRhReRM%3D
+  in a browser (it shows raw JSON) and save it, unchanged, to
+  data/agenda.json .

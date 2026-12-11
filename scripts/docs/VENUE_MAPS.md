@@ -327,7 +327,7 @@ does nothing when tapped.
 ## First: the rooms and the plan
 
 1. **List the rooms.** Build the app once without a map and collect the
-   distinct `location` strings from `conference_data_<slug>.json`. That list
+   distinct `location` strings from `conferences/<slug>/builder/conference_data.json`. That list
    decides which rooms, and so which floors, are mapped.
 2. **Find the best plan.** Prefer the venue's own floor plan, and prefer a
    vector PDF over an image. A plan that zooms without blurring is vector.
@@ -551,7 +551,7 @@ map it as a `room` with that name, in addition to the hallway.
    list, counting from 0.
 
    ```bash
-   python scripts/venue_map_overlay.py conferences/<slug>/data/venue_floor_plan.pdf --floor 0 --map conferences/<slug>/process_program_<slug>.py
+   python scripts/venue_map_overlay.py conferences/<slug>/data/venue_floor_plan.pdf --floor 0 --map conferences/<slug>/builder/process_program.py
    ```
 
    For a floor with a `plan`, the tool works the outlines out from the plan

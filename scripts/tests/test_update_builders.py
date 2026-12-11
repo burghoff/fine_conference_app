@@ -59,8 +59,8 @@ def test_wanted():
     assert up.wanted("scripts/make_app.py")
     assert up.wanted("scripts/update_builders.py")
     assert up.wanted("scripts/build_conference_app.py")
-    assert up.wanted("conferences/x2027/fetch_program_x2027.py")
-    assert up.wanted("conferences/x2027/data_requirements_x2027.txt")
+    assert up.wanted("conferences/x2027/builder/fetch_program.py")
+    assert up.wanted("conferences/x2027/builder/data_requirements.txt")
     assert not up.wanted("README.md")
     assert not up.wanted("scripts/tests/test_item_ids.py")
     assert not up.wanted("scripts/docs/VENUE_MAPS.md")
@@ -76,21 +76,21 @@ def test_update_adds_replaces_and_keeps(tmp_path):
     hub = FakeHub({
         "scripts/make_app.py": new,                                 # older copy here
         "scripts/item_ids.py": b"same\nlines\n",            # same, CRLF here
-        "conferences/a2027/process_program_a2027.py": new,  # edited here
-        "conferences/b2027/fetch_program_b2027.py": b"b\n",   # not here yet
+        "conferences/a2027/builder/process_program.py": new,  # edited here
+        "conferences/b2027/builder/fetch_program.py": b"b\n",   # not here yet
         "conferences/a2027/a2027_app.html": b"<html>",      # not a builder
         "README.md": b"readme\n",                           # nor this
     }, history=[old])
     put(tmp_path, "scripts/make_app.py", old)
     put(tmp_path, "scripts/item_ids.py", b"same\r\nlines\r\n")
-    put(tmp_path, "conferences/a2027/process_program_a2027.py", b"my own\n")
+    put(tmp_path, "conferences/a2027/builder/process_program.py", b"my own\n")
     put(tmp_path, "conferences/a2027/data/program.pdf", b"%PDF")
-    put(tmp_path, "conferences/private/c2027/fetch_program_c2027.py", b"c\n")
+    put(tmp_path, "conferences/private/c2027/builder/fetch_program.py", b"c\n")
 
     plan = up.check(tmp_path, hub)
-    assert plan.new == ["conferences/b2027/fetch_program_b2027.py"]
+    assert plan.new == ["conferences/b2027/builder/fetch_program.py"]
     assert plan.changed == ["scripts/make_app.py"]
-    assert plan.kept == ["conferences/a2027/process_program_a2027.py"]
+    assert plan.kept == ["conferences/a2027/builder/process_program.py"]
     assert plan.same == 1
     assert hub.downloads == []          # looking changes and fetches nothing
     assert (tmp_path / "scripts/make_app.py").read_bytes() == old
@@ -99,12 +99,12 @@ def test_update_adds_replaces_and_keeps(tmp_path):
     up.apply(plan, tmp_path, hub, say=said.append)
     assert sorted(hub.downloads) == sorted(plan.todo)
     assert (tmp_path / "scripts/make_app.py").read_bytes() == new
-    assert (tmp_path / "conferences/b2027/fetch_program_b2027.py").read_bytes() == b"b\n"
+    assert (tmp_path / "conferences/b2027/builder/fetch_program.py").read_bytes() == b"b\n"
     # What was changed here, and what is no builder, is as it was.
-    assert (tmp_path / "conferences/a2027/process_program_a2027.py").read_bytes() == b"my own\n"
+    assert (tmp_path / "conferences/a2027/builder/process_program.py").read_bytes() == b"my own\n"
     assert (tmp_path / "scripts/item_ids.py").read_bytes() == b"same\r\nlines\r\n"
     assert (tmp_path / "conferences/a2027/data/program.pdf").read_bytes() == b"%PDF"
-    assert (tmp_path / "conferences/private/c2027/fetch_program_c2027.py").exists()
+    assert (tmp_path / "conferences/private/c2027/builder/fetch_program.py").exists()
     assert not (tmp_path / "README.md").exists()
     assert not (tmp_path / "conferences/a2027/a2027_app.html").exists()
     assert not list(tmp_path.rglob("*.new"))
@@ -112,7 +112,7 @@ def test_update_adds_replaces_and_keeps(tmp_path):
     # A second look finds nothing left to do.
     again = up.check(tmp_path, hub)
     assert (again.new, again.changed) == ([], [])
-    assert again.kept == ["conferences/a2027/process_program_a2027.py"]
+    assert again.kept == ["conferences/a2027/builder/process_program.py"]
 
 
 def test_older_copy_with_crlf_is_still_untouched(tmp_path):
@@ -123,7 +123,7 @@ def test_older_copy_with_crlf_is_still_untouched(tmp_path):
 
 def test_no_more_lookups_than_allowed(tmp_path, monkeypatch):
     monkeypatch.setattr(up, "MAX_LOOKUPS", 2)
-    files = {f"conferences/c{i}/fetch_program_c{i}.py": b"new\n" for i in range(5)}
+    files = {f"conferences/c{i}/builder/fetch_program.py": b"new\n" for i in range(5)}
     hub = FakeHub(files, history=[b"old\n"])
     for path in files:
         put(tmp_path, path, b"old\n")
@@ -181,15 +181,15 @@ def test_when_it_was_last_updated_is_remembered(tmp_path):
 
 
 def test_github_refusing_keeps_the_rest_for_later(tmp_path):
-    files = {f"conferences/c{i}/fetch_program_c{i}.py": b"new\n" for i in range(4)}
-    files["conferences/d/fetch_program_d.py"] = b"d\n"
+    files = {f"conferences/c{i}/builder/fetch_program.py": b"new\n" for i in range(4)}
+    files["conferences/d/builder/fetch_program.py"] = b"d\n"
     hub = FakeHub(files, history=[b"old\n"])
     hub.allowed = 1
     for path in list(files)[:4]:
         put(tmp_path, path, b"old\n")
     plan = up.check(tmp_path, hub)
     assert len(plan.changed) == 1 and len(plan.unasked) == 3
-    assert plan.new == ["conferences/d/fetch_program_d.py"]
+    assert plan.new == ["conferences/d/builder/fetch_program.py"]
     lines = []
     up.report(plan, lines.append)
     assert any("could not be asked about 3 file(s)" in line for line in lines)

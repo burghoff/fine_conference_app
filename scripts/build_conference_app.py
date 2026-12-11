@@ -247,7 +247,7 @@ PAPERS_DATA_DIR = (
     if os.environ.get("FCA_PAPERS_DATA_DIR") else None)
 
 # Where this conference's ids are remembered between builds (see item_ids.py).
-# make_app.py sets it to a file in the conference's own directory. Unset — this
+# make_app.py sets it to ids.json in the conference's builder/ directory. Unset — this
 # script run by itself — nothing is remembered and every id is derived afresh.
 IDS_FILE = (
     Path(os.environ["FCA_IDS_FILE"])
@@ -3082,8 +3082,8 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
 body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-kind="session"].expanded::before {
   transform: translate(-50%, -50%) rotate(90deg);
 }
-/* Static gesture hint at the bottom of the Sessions list: a tap expands a
-   session inline, a hold opens its standalone detail (see bubblePressAction). */
+/* Static gesture hint at the bottom of the Sessions and Talks lists (see
+   appendListHint): a hold on an item opens its detail, a hold on its + a menu. */
 .sess-list-hint {
   text-align: center; margin: 22px auto 16px; padding: 0 16px;
   font-size: calc(12px * var(--fs)); color: var(--muted); opacity: .8;
@@ -3897,8 +3897,13 @@ body[data-active-view="session-detail"] .abstract-body {
 .add-menu button svg { font-size: calc(17px * var(--fs)); flex: 0 0 auto; color: var(--muted); }
 .add-menu button:hover, .add-menu button:active { background: var(--accent-soft); }
 .add-menu button.off { color: var(--muted); }
-/* No text to select and no callout on the circles a hold acts on. */
-.schedule-btn, .dh-add { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* No text to select and no callout on the circles a hold acts on, nor on the
+   menu and the backdrop that are under the finger once the hold has opened
+   them: a touch browser's own long press comes at about the same moment, and
+   on anything selectable it selects the nearest text it can find. */
+.schedule-btn, .dh-add, .add-menu-backdrop, .add-menu, .add-menu button {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
 /* The line under the list of hidden items that says how to show one again. */
 .hidden-hint {
   margin: 18px 4px 0;
@@ -5599,6 +5604,12 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 window.addEventListener("resize", closeAddMenu);
+// A press on a + is never the start of a text selection, whatever the
+// browser's own long press finds under the finger: not while the + is held,
+// not while its menu is open, and not on the release that follows.
+document.addEventListener("selectstart", (e) => {
+  if (_addHold || _addMenu || _addHoldSwallow) e.preventDefault();
+}, true);
 
 /* The page behind the Me page's "Hidden" button: everything hidden, in the
    order of the program, whatever the Concluded, Days and Types filters say.
@@ -7397,17 +7408,20 @@ function renderTimeGrouped(container, items, opts = {}) {
 
 function renderSessionsList(c) {
   renderTimeGrouped(c, DATA.sessions, { expandable: true });
-  appendSessionsListHint(c);
+  appendListHint(c, "session");
 }
 function renderTalksList(c) {
   renderTimeGrouped(c, DATA.talks);
+  appendListHint(c, "talk");
 }
 
-/* Static footer note at the bottom of the Sessions list spelling out the
-   (now fixed) tap/hold gesture — see bubblePressAction. */
-function appendSessionsListHint(c) {
+/* Static footer note at the bottom of the Sessions and Talks lists naming the
+   two holds: on an item, which opens its detail (see bubblePressAction), and
+   on its +, which opens a small menu (see openAddMenu). `noun` is what the
+   list holds: "session" or "talk". */
+function appendListHint(c, noun) {
   c.appendChild(el("div", { class: "sess-list-hint" },
-    "Long-press sessions to see details"));
+    `Hold ${noun} for details · Hold + for more`));
 }
 
 /* =============================================================== */

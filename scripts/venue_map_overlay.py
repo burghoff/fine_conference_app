@@ -13,7 +13,7 @@ checked against the plan it was made from.
     # 2. check: the mapped floor drawn over the plan
     python scripts/venue_map_overlay.py plan.pdf --page 2 --map <processor>
 
---map takes the conference's processor (process_program_<slug>.py) and reads
+--map takes the conference's processor (its builder/process_program.py) and reads
 its VENUE_MAPS constant straight from the source, without running the
 processor, so a mapping can be checked while it is being written. It also
 takes a JSON file that holds the same list, bare or under a "maps" key.

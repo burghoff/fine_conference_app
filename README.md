@@ -15,22 +15,20 @@ The Fine Conference App is a free, lightweight planner that can replace clunky c
 
 ## Why
 
-Conference organizers often ship a large app that requires an install, an account, and a network connection just to browse a program. This is somewhat excessive if all you want to do is decide which talks to attend. The Fine Conference App takes program data you already have access to and puts it in a single interactive HTML file, allowing you to browse the conference without installing anything. Organizers can also host that file on an existing web server and give attendees a free planner, without any bloat.
+Conferences often ship a large app that requires an install, an account, and a network connection just to browse a program. This is somewhat excessive if all you want to do is decide which talks to attend. The Fine Conference App takes program data you already have access to and puts it in a single interactive HTML file, allowing you to browse the conference without installing anything. Organizers can also host that file themselves and give attendees a clean planner without any bloat.
 
 ## Features
 
-- **One file.** Everything needed to run the app is included in `conference_app.html`, including the program itself. No external scripts or fonts need to be downloaded, and the app makes no network calls. Once you have the file, the conference Wi-Fi is irrelevant.
+- **One file.** Everything needed to run the app is included in `conference_app.html`, including the program itself. The app makes no network calls and loads instantly.
 - **Your schedule.** Add the sessions you want to attend to *My Schedule*, or pick individual talks if only part of a session interests you. You can also save notes on each talk, which can be exported.
 - **Browsing and search.** You can browse by session or by talk using separate tabs. Search covers the full text, including abstracts. Authors and affiliations are searchable as well.
 - **Filters.** If you are only attending on certain days, you can restrict the program to those days. You can also select which types of sessions and talks to show, or hide anything that has already finished.
 - **Storage and sync.** The schedule is stored in your browser, along with your notes and preferences. If you would like to send it to another device, just copy the sync code and share it to your other device. 
-- **Phone and desktop layouts.** On a wide screen, you can keep your schedule open next to the program and adjust its width. On a phone, your schedule gets its own tab instead.
+- **Phone and desktop layouts.** On a wide screen, your schedule opens next to the program. On a phone, your schedule gets its own tab instead.
 
 ## Usage
 
-Download the builder for your system from the [latest release](https://github.com/burghoff/fine_conference_app/releases/latest), unpack it, and open *Fine Conference App Builder*. Nothing needs to be installed. (On macOS, the first time you open it you have to allow it: click **Open Anyway** under System Settings, Privacy & Security.)
-
-Select your conference and press **Build**. This downloads the program, processes it, and builds the app. Then press **Open app**.
+Download the builder for your system from the [latest release](https://github.com/burghoff/fine_conference_app/releases/latest), unpack it, and open *Fine Conference App Builder*. Nothing needs to be installed. Select your conference and press **Build**. This downloads the program, processes it, and builds the app. Then press **Open app**.
 
 If you have Python, you can skip the download: `python scripts/make_app_gui.py` opens the same window, and `python scripts/make_app.py <conference_name>` builds from the command line.
 
@@ -40,14 +38,14 @@ If your conference does **not** yet have a subdirectory, it will need to be set 
 
 ## Curation: Adding a new conference
 
-If your conference doesn't have a subdirectory yet, you will need to create one. This is called curation, and you are credited for curating the conference in the generated app.
+If your conference doesn't have a subdirectory yet, you will need to create one. This is called curation, and you are credited for curating the conference in the generated app. Curation can be done fairly easily with AI, as the builder contains an AGENTS.md file to guide agents. Even if you do this, you will still want to make certain high-level calls about which program data to include.
 
 A curated conference consists of two scripts:
 
-1. **A downloader** (`fetch_program_<conf>.py`), which gets hold of the program data
-2. **A processor** (`process_program_<conf>.py`), which converts that data into something the app can read
+1. **A downloader** (`fetch_program.py`), which fetches the program data
+2. **A processor** (`process_program.py`), which converts that data into something the app can read
 
-Curation only has to be done once. After that, anyone who has access to the program data can run the two scripts and get the app. If you would like to use AI to assist with curation, an AGENTS.md file is available. 
+Curation only has to be done once. After that, anyone who has access to the program data can run the two scripts and get the app. 
 
 ### Downloader
 

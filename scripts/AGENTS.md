@@ -11,8 +11,8 @@ Before you do anything else, internalize the rule below.
 ## The rule that matters most: no hardcoded conference content
 
 **Conference content must never be hardcoded into any tracked source file.**
-That includes the fetcher (`fetch_program_<slug>.py`), the processor
-(`process_program_<slug>.py`), the requirements manifest, and any helper you
+That includes the fetcher (`builder/fetch_program.py`), the processor
+(`builder/process_program.py`), the requirements manifest, and any helper you
 add. Specifically forbidden in source code:
 
 - Paper titles and abstracts.
@@ -52,8 +52,8 @@ What IS fine in source code:
   is preferable to a hand-authored `data/` file the user must supply and keep in
   sync. Store only the hashes (never the titles), the processor re-hashes parsed
   titles at runtime to look them up, and it should fall back gracefully when the
-  table no longer matches. See `process_program_iqclsw2026.py`
-  (`POSTER_BOARD_ORDER` / `_poster_title_hash`) for the pattern.
+  table no longer matches. See
+  `conferences/iqclsw2026/builder/process_program.py` (`POSTER_BOARD_ORDER` / `_poster_title_hash`) for the pattern.
 - **The venue map.** A processor may carry the curator's mapping of the venue
   in a `VENUE_MAPS` constant: the venue's own names for its building, floors
   and rooms, and for each area either one point on the venue's floor plan (the
@@ -112,8 +112,23 @@ identifiers.
 ## Workflow for a new conference
 
 1. **Pick a slug.** Lowercase conventional acronym plus year, e.g. `cleo2026`,
-   `iqclsw2026`, `ecio2026`. The slug names the directory and is reused in
-   every file name inside it.
+   `iqclsw2026`, `ecio2026`. The slug names the conference's directory and
+   the app built into it, and nothing else:
+
+   ```
+   conferences/<slug>/
+   |-- <slug>_app.html           the built app: the only file here
+   |-- data/                     the downloaded program
+   `-- builder/
+       |-- fetch_program.py
+       |-- process_program.py
+       |-- data_requirements.txt
+       `-- conference_data.json  written by the processor
+   ```
+
+   Everything you write goes in `builder/`, under these same names for every
+   conference. `data/` and the app stay one level up, so that the app is the
+   only file a person finds in the conference's directory.
 
    A conference the user wants kept out of the repository goes in
    `conferences/private/<slug>/` instead of `conferences/<slug>/`. That
@@ -125,7 +140,7 @@ identifiers.
 
    - **URL(s) the fetcher can download from.** Ask for the exact URL(s) of the
       program — the schedule HTML, abstract book PDF, CSV export, etc.
-      Implement `fetch_program_<slug>.py` to download those into `data/`. If
+      Implement `builder/fetch_program.py` to download those into `data/`. If
       the source needs a login, see the login section below.
 
       **Explore the rest of the site, don't stop at the one URL the user
@@ -149,9 +164,9 @@ identifiers.
    - **Manual files.** If automated download is not viable (no public URL,
       complex auth, terms of service that forbid scraping, etc.), the user
       drops files into `data/` themselves. Write a minimal
-      `fetch_program_<slug>.py` that prints a clear "please supply
+      `builder/fetch_program.py` that prints a clear "please supply
       `<filenames>` in `data/`" message and exits, and make
-      `data_requirements_<slug>.txt` mark each input as required with a
+      `builder/data_requirements.txt` mark each input as required with a
       `manual:` field describing where the user obtains it.
 
    When unsure which path applies to a given file, ask the user explicitly.
@@ -193,11 +208,11 @@ identifiers.
 
    State the fetcher needs again next time, such as a browser profile that
    keeps the user logged in, is not an input and does not go in `data/`; keep
-   it next to the script, in a directory that is gitignored. Every file left
+   it next to the script, in a directory of `builder/` that is gitignored. Every file left
    in `data/` gets a block in the manifest (next step), so a file with no
    block is a file that should not be there.
 
-3. **Write `data_requirements_<slug>.txt`.** One `[file: <pattern>]` block per
+3. **Write `builder/data_requirements.txt`.** One `[file: <pattern>]` block per
    required input, with `required:`, `description:`, `produced_by:` (the
    fetcher script name, if any), and `manual:` (instructions for obtaining the
    file by hand) keys. `manual:` is what the user sees when a file is missing
@@ -210,12 +225,13 @@ identifiers.
    manifest, and `_parse_requirements()` in `make_app.py` for the
    canonical parser.
 
-4. **Write `process_program_<slug>.py`.** Read the files in `data/`, parse
+4. **Write `builder/process_program.py`.** Read the files in `data/`, parse
    them at runtime, and emit `conference_data.json` matching the schema in
    `scripts/docs/CONFERENCE_JSON.md`. Constraints:
 
-   - Reads from `SCRIPT_DIR / "data"` (relative to the processor's own path).
-   - Writes to `SCRIPT_DIR / "conference_data.json"`.
+   - Reads from `SCRIPT_DIR.parent / "data"`: the conference's `data/`, one
+     level up from the processor's own directory.
+   - Writes to `SCRIPT_DIR / "conference_data.json"`, beside itself.
    - Does no network access — the fetcher is the only place that touches the
      network.
    - Hardcodes no titles, abstracts, names, or other program content.
@@ -280,7 +296,7 @@ identifiers.
    or the fallback shortener can't silently change its canonical short names:
 
    ```bash
-   python scripts/tests/make_fixture.py conferences/<slug>/conference_data_<slug>.json
+   python scripts/tests/make_fixture.py conferences/<slug>/builder/conference_data.json
    pytest -k <slug> --update-golden
    ```
 
@@ -526,7 +542,7 @@ log in every build. The CLEO fetchers under `conferences/cleo2025/` and
 `conferences/cleo2026/` demonstrate this pattern.
 
 If automating login is too involved or fragile, fall back to the manual path:
-instruct the user in `data_requirements_<slug>.txt` to log in themselves and
+instruct the user in `builder/data_requirements.txt` to log in themselves and
 drop the downloaded files in `data/`.
 
 ## Recommend archiving the program pages
@@ -590,9 +606,9 @@ Other examples, in rough order of complexity:
 - [ ] `<slug>_app.html` opens in a browser and renders the program correctly,
       including session/talk lists, search, and detail pages.
 - [ ] No paper titles, abstracts, author names, or session-specific content
-      appears anywhere in `conferences/<slug>/*.py` or the requirements
+      appears anywhere in `conferences/<slug>/builder/*.py` or the requirements
       manifest. Grep your own work if you are not sure.
-- [ ] `data_requirements_<slug>.txt` lists every input file with a clear
+- [ ] `builder/data_requirements.txt` lists every input file with a clear
       `manual:` instruction so a user with no familiarity with the conference
       can obtain the files themselves.
 - [ ] After a successful fetch, `data/` holds only files the processor or
@@ -603,9 +619,9 @@ Other examples, in rough order of complexity:
 - [ ] If the sources are public web pages, the user has been told which URLs to
       save to the Wayback Machine (see "Recommend archiving the program
       pages").
-- [ ] The slug-named JSON (`conference_data_<slug>.json`) and built app
-      (`<slug>_app.html`) end up in `conferences/<slug>/`, not committed
-      anywhere else.
+- [ ] The built app (`<slug>_app.html`) is the only file in
+      `conferences/<slug>/`: everything else is in its `builder/` or its
+      `data/`.
 - [ ] `scripts/tests/fixtures/<slug>.affiliation_sources.json` and
       `scripts/tests/golden/<slug>.expected.txt` exist (see Workflow step 6),
       and `pytest scripts/tests/test_affiliation_map.py` is green.

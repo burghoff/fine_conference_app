@@ -1,18 +1,21 @@
 # Python cache
 __pycache__/
 
-# Data directories, one per conference
+# Data directories, one per conference (<slug>/data/)
 data/
 
-# Chrome profiles, one per conference
+# Chrome profiles, one per conference (<slug>/builder/.chrome_profile/)
 .chrome_profile/
 
 # Per-conference downloader venvs (machine-specific)
 .runtime/
 
-# File types
+# File types: the stored program and ids in <slug>/builder/, the built apps
 *.json
 *.html
+
+# What make_app.py set aside when it moved an older layout into builder/
+*.old
 
 # Exceptions
 !test2026/test2026_app.html

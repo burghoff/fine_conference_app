@@ -1148,7 +1148,9 @@ body[data-active-view="session-detail"] .abstract-body {
 .add-menu button:hover, .add-menu button:active { background: var(--accent-soft); }
 .add-menu button.off { color: var(--muted); }
 
-.schedule-btn, .dh-add { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.schedule-btn, .dh-add, .add-menu-backdrop, .add-menu, .add-menu button {
+  -webkit-touch-callout: none; -webkit-user-select: none; user-select: none;
+}
 
 .hidden-hint {
   margin: 18px 4px 0;
@@ -2803,6 +2805,10 @@ document.addEventListener("keydown", (e) => {
 }, true);
 window.addEventListener("resize", closeAddMenu);
 
+document.addEventListener("selectstart", (e) => {
+  if (_addHold || _addMenu || _addHoldSwallow) e.preventDefault();
+}, true);
+
 function renderHiddenList(c) {
   const ids = new Set(hiddenIds());
   const items = [
@@ -4043,15 +4049,16 @@ function renderTimeGrouped(container, items, opts = {}) {
 
 function renderSessionsList(c) {
   renderTimeGrouped(c, DATA.sessions, { expandable: true });
-  appendSessionsListHint(c);
+  appendListHint(c, "session");
 }
 function renderTalksList(c) {
   renderTimeGrouped(c, DATA.talks);
+  appendListHint(c, "talk");
 }
 
-function appendSessionsListHint(c) {
+function appendListHint(c, noun) {
   c.appendChild(el("div", { class: "sess-list-hint" },
-    "Long-press sessions to see details"));
+    `Hold ${noun} for details · Hold + for more`));
 }
 
 function appendSessionMetaLines(s, container) {

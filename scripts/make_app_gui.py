@@ -23,10 +23,10 @@ says what it leaves alone.
 
 Conferences that are over are hidden until "Show past conferences" is
 ticked. What a conference is called and when it takes place are read from
-the program make_app.py last built for it (conference_data_<sub>.json: its
-name, and the first and the last time in it). One that has not been built
-yet goes by the "conference_name:" and "conference_dates:" lines of its
-data_requirements_<sub>.txt. One without a name there is listed by its
+the program make_app.py last built for it (builder/conference_data.json in
+its directory: its name, and the first and the last time in it). One that has
+not been built yet goes by the "conference_name:" and "conference_dates:"
+lines of its builder/data_requirements.txt. One without a name there is listed by its
 directory's name, and one without dates goes by the year in that name; such
 a conference counts as past once that year is over.
 
@@ -375,15 +375,16 @@ def find_conferences() -> list:
                 continue
             c = Conference(slug=slug, folder=folder, year=slug_year(slug),
                            private=parent != make_app.CONFERENCES_DIR)
+            builder_dir = make_app._builder_dir(folder)
             c.name, c.start, c.end = read_program(
-                folder / make_app._conference_json_name(slug))
+                builder_dir / make_app.DATA_JSON_NAME)
             if not (c.name and c.start):
                 name, start, end = read_manifest(
-                    folder / make_app._requirements_name(slug))
+                    builder_dir / make_app.REQUIREMENTS_NAME)
                 c.name = c.name or name
                 if not c.start:
                     c.start, c.end = start, end
-            c.downloaded = downloaded_at(folder / "data")
+            c.downloaded = downloaded_at(folder / make_app.DATA_DIRNAME)
             try:
                 c.built = datetime.datetime.fromtimestamp(c.app.stat().st_mtime)
             except OSError:

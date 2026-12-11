@@ -43,7 +43,7 @@ This must be green before shipping a build.
 
 1. Create its fixture from the processor's full JSON:
    ```
-   python tests/make_fixture.py path/to/conference_data_<slug>.json
+   python tests/make_fixture.py ../conferences/<slug>/builder/conference_data.json
    ```
 2. Freeze its golden snapshot (first time writes the file directly):
    ```

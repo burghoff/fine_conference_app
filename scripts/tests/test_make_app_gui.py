@@ -40,7 +40,7 @@ def test_slug_year():
 
 
 def test_read_program(tmp_path):
-    p = tmp_path / "conference_data_x.json"
+    p = tmp_path / "conference_data.json"
     p.write_text(
         '{"conference_name": "Example \\"Meeting\\" 2027", "sessions": ['
         '{"start_ts": "2027-01-04T08:00:00", "end_ts": "2027-01-04T09:00:00",'
@@ -53,14 +53,14 @@ def test_read_program(tmp_path):
 
 
 def test_read_program_without_times_or_file(tmp_path):
-    p = tmp_path / "conference_data_x.json"
+    p = tmp_path / "conference_data.json"
     p.write_text('{"conference_name": "", "sessions": []}', encoding="utf-8")
     assert gui.read_program(p) == (None, None, None)
     assert gui.read_program(tmp_path / "missing.json") == (None, None, None)
 
 
 def test_read_manifest(tmp_path):
-    p = tmp_path / "data_requirements_x.txt"
+    p = tmp_path / "data_requirements.txt"
     p.write_text("# conference_dates: 2020-01-01 to 2020-01-02\n"
                  "#   conference_name: <its name>\n"
                  "manual_steps_written: 2026-12-02\n"
@@ -171,26 +171,26 @@ def test_find_conferences(tmp_path, monkeypatch):
     for parent, slug, built in ((conferences, "open2027", True),
                                 (conferences / "private", "own2026", False),
                                 (conferences, "notone", False)):
-        d = parent / slug
+        d = parent / slug / "builder"
         d.mkdir(parents=True)
         if slug != "notone":
-            (d / f"fetch_program_{slug}.py").write_text("", encoding="utf-8")
-            (d / f"process_program_{slug}.py").write_text("", encoding="utf-8")
+            (d / "fetch_program.py").write_text("", encoding="utf-8")
+            (d / "process_program.py").write_text("", encoding="utf-8")
         if slug == "own2026":
-            (d / f"data_requirements_{slug}.txt").write_text(
+            (d / "data_requirements.txt").write_text(
                 "conference_name: Own Workshop 2026\n"
                 "conference_dates: 2026-06-16 to 2026-06-17\n", encoding="utf-8")
         if slug == "open2027":
             # A built conference goes by its program, not by its manifest.
-            (d / f"data_requirements_{slug}.txt").write_text(
+            (d / "data_requirements.txt").write_text(
                 "conference_name: Something Else\n"
                 "conference_dates: 2020-01-01\n", encoding="utf-8")
         if built:
-            (d / f"conference_data_{slug}.json").write_text(
+            (d / "conference_data.json").write_text(
                 '{"conference_name": "Open 2027", "sessions": [{"start_ts":'
                 ' "2027-03-01T09:00:00", "end_ts": "2027-03-02T17:00:00"}]}',
                 encoding="utf-8")
-            (d / f"{slug}_app.html").write_text("", encoding="utf-8")
+            (d.parent / f"{slug}_app.html").write_text("", encoding="utf-8")
     monkeypatch.setattr(make_app, "CONFERENCES_DIR", conferences)
 
     found = {c.slug: c for c in gui.find_conferences()}
