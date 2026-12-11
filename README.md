@@ -30,11 +30,9 @@ Conferences often ship a large app that requires an install, an account, and a n
 
 Download the builder for your system from the [latest release](https://github.com/burghoff/fine_conference_app/releases/latest), unpack it, and open *Fine Conference App Builder*. Nothing needs to be installed. Select your conference and press **Build**. This downloads the program, processes it, and builds the app. Then press **Open app**.
 
-If you have Python, you can skip the download: `python scripts/make_app_gui.py` opens the same window, and `python scripts/make_app.py <conference_name>` builds from the command line.
+The app is a single file, `<conference_name>_app.html`. You can open it on your phone, put it on a static web server, or send the file itself to attendees (if you are organizing the conference). In either case, this is the only file you ever need to distribute.
 
-The app is a single file, `<conference_name>_app.html`. You can put it on a static web server, or send the file itself to attendees if you are organizing the conference. In either case, this is the only file you need to distribute.
-
-If your conference does **not** yet have a subdirectory, it will need to be set up first. See [Curation: Adding a new conference](#curation-adding-a-new-conference) below.
+If your conference does **not** yet have a subdirectory, it will need to be set up first. See [Curation: Adding a new conference](#curation-adding-a-new-conference) below. 
 
 ## Curation: Adding a new conference
 
@@ -62,7 +60,7 @@ The processor reads the downloaded files and converts them into `conference_data
 
 ## Requirements
 
-You need Python 3 for the build pipeline, unless you use the builder package, which carries its own. You also need a modern web browser to open the built app. Python is only needed to create the HTML app; once you have that, that is all you need.
+The latest release carries it own dependencies, and you just need a modern web browser to open the built HTML app. If you have Python 3 installed, you can also generate conferences by running `python scripts/make_app.py <conference_name>` from the command line.
 
 ## License and Copyright
 
