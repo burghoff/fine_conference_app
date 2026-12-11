@@ -35,7 +35,8 @@ conference's program book. The parts the processor reads, in page order:
     Rows labelled "<n> | ...", "T<n> | ...", "SC<n> | ..." and "EP | ..."
     give every session's END time and room (the detail pages give only the
     start); the other rows (registration, breaks, exhibits, reception) are
-    the program's non-technical events.
+    the program's non-technical events. Of those, registration, the
+    exhibit hours and the breaks start off hidden in the app.
   * The day-by-day program. Every page carries a running header
     "<Weekday>, <Month> <D>, <YYYY> | <section>" (which dates the page) and
     a "Page n of N" footer; a large day banner opens each day. Within it:
@@ -160,6 +161,13 @@ ROOM_EXPANSIONS = [
 #     through both floors, and the two plans draw them a few units apart. The
 #     upper floor's are the lower floor's carried up, so that they stay where
 #     they are from one floor to the next.
+#   - Those escalators carry the arrows between the two floors ("to"); the
+#     stair round them leads the same way and is left unmarked. The upper
+#     floor is the one with the large ballroom, and the venue's diagram draws
+#     the run climbing towards the south, so the arrow points south on the
+#     lower floor and north on the upper one.
+#   - The other escalators lead down to the lobby, which is not mapped, so
+#     they have no arrow.
 #   - The short flights either side of the restrooms are the steps between the
 #     corridor and the foyer below it.
 #   - The two floors are at different scales. The upper one runs the whole
@@ -170,6 +178,7 @@ VENUE_MAPS = [
     {"building": "Hilton San Francisco Union Square",
      "building_short": ["Hilton SF Union Square", "Hilton"],
      "floor": "Ballroom Level",
+     "floor_short": ["Ballroom", "B"],
      "align": {"southwest corner": [562, 167.5],
                "northwest corner": [562, 490.3],
                "elevator 2": [514.6, 423.5]},
@@ -258,9 +267,11 @@ VENUE_MAPS = [
         {"kind": "escalator", "points": [[389.4, 284.6], [427.4, 284.6],
          [427.4, 297.6], [389.4, 297.6]]},
         {"kind": "escalator", "points": [[507.7, 373.3], [516.8, 373.3],
-         [516.8, 397], [507.7, 397]]},
+         [516.8, 397], [507.7, 397]],
+         "to": {"Grand Ballroom Level": [518, 360]}},
         {"kind": "escalator", "points": [[520, 373.3], [529.3, 373.3], [529.3,
-         397], [520, 397]]},
+         397], [520, 397]],
+         "to": {"Grand Ballroom Level": [518, 360]}},
         {"kind": "stairs", "points": [[80.8, 168], [95, 168], [95, 196.3],
          [80.8, 196.3]]},
         {"kind": "stairs", "points": [[80.8, 461.7], [95, 461.7], [95, 490.3],
@@ -277,6 +288,7 @@ VENUE_MAPS = [
     ]},
     {"building": "Hilton San Francisco Union Square",
      "floor": "Grand Ballroom Level",
+     "floor_short": ["Grand Ballroom", "GB"],
      "align": {"southwest corner": [438.6, 167.4],
                "northwest corner": [438.6, 583.6],
                "elevator 2": [377.5, 497.5]},
@@ -298,9 +310,11 @@ VENUE_MAPS = [
         {"kind": "elevator", "points": [[381.7, 517.2], [390.9, 524.7],
          [384.4, 532.7], [375.8, 523]]},
         {"kind": "escalator", "points": [[368.6, 432.7], [380.3, 432.7],
-         [380.3, 463.3], [368.6, 463.3]]},
+         [380.3, 463.3], [368.6, 463.3]],
+         "to": {"Ballroom Level": [382, 478]}},
         {"kind": "escalator", "points": [[384.4, 432.7], [396.4, 432.7],
-         [396.4, 463.3], [384.4, 463.3]]},
+         [396.4, 463.3], [384.4, 463.3]],
+         "to": {"Ballroom Level": [382, 478]}},
         {"kind": "stairs", "points": [[401.6, 413.4], [411.5, 424.6], [416.2,
          436.2], [416.2, 447.8], [411.5, 459.4], [403.3, 469.4], [403.3,
          459.4], [408.3, 449.1], [408.3, 434.9], [401.6, 423.3]]},
@@ -348,6 +362,14 @@ GLANCE_CODE_RE = re.compile(r"^(T\d+|SC\d+|EP|\d+)\s*\|\s*(.*)$", re.I)
 GROUP_PREFIX_RE = re.compile(r"^([A-Z]{2,5}|Evening\s+Panel)\s*\|\s*(.+)$",
                              re.I)
 PAREN_TAIL_RE = re.compile(r"^(.*?)\s*\((.+)\)\s*$")
+# Events that only take up room in the schedule, by their whole title: the
+# hours of the registration desk and of the exhibition, and the breaks, among
+# the exhibitors or not. They start off hidden in the app. An event with
+# something to go to (a reception, a panel) does not.
+HIDDEN_EVENT_RE = re.compile(
+    r"^(registration|exhibits?(\s+open)?|"
+    r"(coffee\s+|refreshment\s+)?break(\s+with\s+exhibitors)?|"
+    r"(lunch|dinner|breakfast)\s+\(?on\s+your\s+own\)?)$", re.I)
 TAG_RE = re.compile(r"</?su[bp]>")
 PUA_RE = re.compile(r"[-]")       # bullet glyphs from symbol fonts
 
@@ -1327,6 +1349,8 @@ def main() -> None:
             title, note = pm.group(1), pm.group(2)
         e = prog.new_session("event", norm_space(title), "", d, "rose")
         e["tags"].append({"key": "Format", "value": "Event"})
+        if HIDDEN_EVENT_RE.match(e["title"]):
+            e["hidden"] = True
         e["start_ts"] = iso(d, parse_clock(row["start"]))
         e["end_ts"] = iso(d, parse_clock(row["end"]))
         if row["room"]:

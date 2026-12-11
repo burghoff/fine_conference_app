@@ -46,6 +46,7 @@ import json
 import os
 import queue
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -455,6 +456,54 @@ def make_args(slugs: list, force_download: bool,
     return list(slugs) + [
         "--force-download" if force_download else "--no-force-download",
         "--force-process" if force_process else "--no-force-process"]
+
+
+def folder_commands(folder: Path, file: Path | None = None,
+                    system: str | None = None) -> list:
+    """The commands that open `folder` in the file manager of `system` (as
+    sys.platform names it; this one by default), each a list of arguments,
+    to be tried in turn until one works. With `file`, a file in the folder,
+    the ones that open the folder with that file selected come first."""
+    system = sys.platform if system is None else system
+    folder = os.path.abspath(folder)
+    file = None if file is None else os.path.abspath(file)
+    if system == "win32":
+        select = [["explorer", "/select,", file]] if file else []
+        return select + [["explorer", folder]]
+    if system == "darwin":
+        select = [["open", "-R", file]] if file else []
+        return select + [["open", folder]]
+    # Elsewhere the file managers that can select a file say so on the
+    # session bus; the rest are given the folder.
+    select = [[
+        "dbus-send", "--session", "--print-reply",
+        "--dest=org.freedesktop.FileManager1", "--type=method_call",
+        "/org/freedesktop/FileManager1",
+        "org.freedesktop.FileManager1.ShowItems",
+        "array:string:" + Path(file).as_uri(), "string:",
+    ]] if file else []
+    return select + [["xdg-open", folder]]
+
+
+def show_folder(folder: Path, file: Path | None = None) -> None:
+    """Open `folder` in the file manager, with `file` selected when it is
+    given and the file manager can do that."""
+    commands = folder_commands(folder, file)
+    for n, command in enumerate(commands):
+        last = n == len(commands) - 1
+        if shutil.which(command[0]) is None and not last:
+            continue
+        try:
+            if last or sys.platform in ("win32", "darwin"):
+                # Explorer answers 1 whatever happens, so nothing is read
+                # from how these end.
+                subprocess.Popen(command)
+                return
+            done = subprocess.run(command, capture_output=True, timeout=5)
+            if done.returncode == 0:
+                return
+        except (OSError, subprocess.SubprocessError):
+            continue
 
 
 # -----------------------------------------------------------------------------
@@ -929,12 +978,10 @@ class App:
         chosen = self.selected()
         if len(chosen) != 1:
             return
-        folder = str(chosen[0].folder)
-        if os.name == "nt":
-            os.startfile(folder)
-        else:
-            subprocess.Popen(["open" if sys.platform == "darwin" else "xdg-open",
-                              folder])
+        # Once the app is built it is what the folder is opened for, so it
+        # is the file selected there.
+        app = chosen[0].app
+        show_folder(chosen[0].folder, app if app.is_file() else None)
 
     def close(self):
         if self.proc:

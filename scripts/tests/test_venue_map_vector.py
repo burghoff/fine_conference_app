@@ -6,6 +6,7 @@ No PDF is read here. Each test paints the drawing of an invented floor by hand
 which outline each point is given.
 """
 import importlib.util
+import math
 from pathlib import Path
 
 import pytest
@@ -266,3 +267,156 @@ def test_the_second_copy_of_a_drawing_is_dropped(V):
     assert [s["ring"] for s in plan.shapes] == rings
     assert [s["a"] for s in plan.segments] == [(300 + 2 * i, 100)
                                               for i in range(5)]
+
+
+# ---- a plan drawn in lines ---------------------------------------------------
+
+def near(ring, want, tol=2):
+    return all(abs(a - b) <= tol for a, b in zip(box(ring), want))
+
+
+def test_in_a_line_drawing_a_room_is_the_space_between_its_walls(D):
+    D.outline(rect(50, 50, 450, 350))           # the building
+    D.stroke((250, 50), (250, 350))             # a wall across it
+    got = D.areas({"kind": "room", "name": "Aspen", "at": [150, 200]},
+                  {"kind": "room", "name": "Birch", "at": [350, 200]},
+                  lines=True)
+    assert near(got[0]["points"], [50, 50, 250, 350])
+    assert near(got[1]["points"], [250, 50, 450, 350])
+
+
+def test_a_dashed_wall_still_closes_a_room(D):
+    D.outline(rect(50, 50, 450, 350))
+    for y in range(50, 350, 10):                # dashes with gaps of 5
+        D.stroke((250, y), (250, y + 5))
+    D.stroke((250, 345), (250, 350))            # the last one meets the wall
+    got = D.areas({"kind": "room", "name": "Aspen", "at": [150, 200]},
+                  lines=True)
+    assert near(got[0]["points"], [50, 50, 250, 350])
+
+
+def test_a_space_open_to_the_page_is_refused_until_it_is_closed(D):
+    D.stroke((250, 50), (50, 50))               # three walls of a room
+    D.stroke((50, 50), (50, 350))
+    D.stroke((50, 350), (250, 350))
+    room = {"kind": "room", "name": "Aspen", "at": [150, 200]}
+    got = D.areas(dict(room), lines=True)
+    assert "points" not in got[0]
+    assert any("do not close" in line for line in D.log)
+    got = D.areas(dict(room), lines=True,
+                  close=[[[250, 50], [250, 350]]])
+    assert near(got[0]["points"], [50, 50, 250, 350])
+
+
+def test_a_line_that_is_no_wall_can_be_ignored(D):
+    D.outline(rect(50, 50, 250, 350))
+    D.stroke((50, 200), (250, 200))             # a caption's leader
+    room = {"kind": "room", "name": "Aspen", "at": [150, 100]}
+    got = D.areas(dict(room), lines=True)
+    assert near(got[0]["points"], [50, 50, 250, 200])
+    got = D.areas(dict(room), lines=True, ignore=[[150, 200]])
+    assert near(got[0]["points"], [50, 50, 250, 350])
+
+
+def test_ignoring_a_line_takes_what_is_joined_to_it(D):
+    D.outline(rect(50, 50, 450, 350))
+    D.outline(rect(200, 150, 300, 250))         # a stand in the hall
+    hall = {"kind": "hall", "at": [100, 100]}
+    got = D.areas(dict(hall), lines=True)
+    assert len(got[0].get("holes") or []) == 1
+    got = D.areas(dict(hall), lines=True, ignore=[[200, 200]])
+    assert not got[0].get("holes")
+
+
+def ring_of(cx, cy, r, sides=8):
+    return [(cx + r * math.cos(2 * math.pi * k / sides),
+             cy + r * math.sin(2 * math.pi * k / sides))
+            for k in range(sides)]
+
+
+def test_a_symbol_drawn_in_lines_is_no_wall(D):
+    D.outline(rect(50, 50, 250, 350))
+    D.outline([(50, 200), (60, 200), (60, 206), (64, 208), (64, 214),
+               (50, 214)])                      # a fountain on the wall
+    got = D.areas({"kind": "room", "name": "Aspen", "at": [150, 100]},
+                  lines=True)
+    assert near(got[0]["points"], [50, 50, 250, 350])
+    assert len(got[0]["points"]) == 4
+
+
+def test_a_drawing_bigger_than_a_symbol_stays_a_wall(D):
+    D.outline(rect(50, 50, 450, 350))
+    D.outline(ring_of(250, 200, 30))            # a round stand
+    got = D.areas({"kind": "hall", "at": [100, 100]}, lines=True)
+    assert len(got[0].get("holes") or []) == 1
+
+
+def test_a_painted_sign_is_no_wall(D):
+    D.outline(rect(50, 50, 250, 350))
+    D.shape(rect(50, 200, 60.5, 210.5), "0")    # a sign against the wall
+    D.shape(rect(50, 300, 80, 350), "0")        # a painted core in a corner
+    got = D.areas({"kind": "room", "name": "Aspen", "at": [150, 100]},
+                  lines=True)
+    assert near(got[0]["points"], [50, 50, 250, 350])
+    assert len(got[0]["points"]) == 6
+
+
+def test_hatching_is_not_joined_to_a_wall_in_line_with_it(D):
+    D.outline(rect(50, 50, 150, 350))           # a corridor
+    for y in range(150, 251, 2):                # an escalator down its middle
+        D.stroke((90, y), (110, y))
+    D.stroke((50, 200), (75, 200))              # a stub of wall on each side,
+    D.stroke((150, 200), (125, 200))            # in line with one of its steps
+    got = D.areas({"kind": "hall", "at": [100, 100]}, lines=True)
+    assert near(got[0]["points"], [50, 50, 150, 350])
+
+
+def test_rooms_divided_only_by_ticks_are_cut_between_them(D):
+    D.outline(rect(50, 50, 450, 250))
+    D.stroke((250, 50), (250, 62))              # a tick at either wall
+    D.stroke((250, 250), (250, 238))
+    got = D.areas({"kind": "room", "name": "Aspen", "at": [150, 150]},
+                  {"kind": "room", "name": "Birch", "at": [350, 150]},
+                  lines=True)
+    assert near(got[0]["points"], [50, 50, 250, 250])
+    assert near(got[1]["points"], [250, 50, 450, 250])
+
+
+def test_hatched_escalators_are_the_box_round_their_hatching(D):
+    D.outline(rect(50, 50, 450, 350))
+    for i in range(15):                         # hatching, 2 apart
+        D.stroke((100 + 2 * i, 100), (100 + 2 * i, 140))
+    got = D.areas({"kind": "hall", "at": [300, 250]},
+                  {"kind": "escalator", "at": [114, 120]}, lines=True)
+    assert near(got[0]["points"], [50, 50, 450, 350])
+    assert near(got[1]["points"], [100, 100, 128, 140], 2.5)
+
+
+def slanted(D, straight=True, **plan):
+    """A room 200 by 100, drawn leaning to the right, and an elevator by it
+    with an outline of its own."""
+    D.outline([(100, 100), (300, 100), (350, 200), (150, 200)])
+    floor = {"building": "Hall", "floor": "1",
+             "plan": dict({"file": "plan.pdf", "lines": True}, **plan),
+             "straighten": {"corners": [[100, 100], [300, 100], [350, 200]],
+                            "size": [200, 100]},
+             "areas": [{"kind": "room", "name": "Aspen", "at": [225, 150]},
+                       {"kind": "elevator",
+                        "points": [[300, 100], [310, 100], [315, 110],
+                                   [305, 110]]},
+                       {"kind": "entrance", "at": [150, 200]}]}
+    return D.V.fill_floor(floor, D.dir, log=D.log.append, straight=straight)
+
+
+def test_a_floor_drawn_at_a_slant_is_straightened(D):
+    got = slanted(D)
+    assert near(got[0]["points"], [100, 100, 300, 200])
+    assert near(got[1]["points"], [300, 100, 310, 110], 0.2)
+    assert near([got[2]["at"]], [100, 200, 100, 200], 0.2)
+
+
+def test_a_slanted_floor_can_be_had_as_it_lies_on_the_page(D):
+    got = slanted(D, straight=False)
+    assert near(got[0]["points"], [100, 100, 350, 200])
+    assert box(got[1]["points"]) == [300, 100, 315, 110]
+    assert got[2]["at"] == [150, 200]

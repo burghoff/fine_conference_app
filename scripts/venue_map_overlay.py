@@ -113,7 +113,8 @@ def _from_plan(floor: dict, source: Path) -> dict:
              and a.get("kind") != "entrance" else None
              for a in floor.get("areas") or [] if isinstance(a, dict)]
     asked = dict(floor, plan=dict(plan, file=source.name))
-    areas = venue_map_vector.fill_floor(asked, source.parent)
+    areas = venue_map_vector.fill_floor(asked, source.parent,
+                                        straight=False)
     for area, seed in zip(areas, seeds):
         if seed:
             area["_seed"] = seed

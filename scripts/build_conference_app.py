@@ -2492,7 +2492,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
      buttons) use --radius-base directly so their corners match without
      scaling. Pills (999px), circles (50%), and tiny inline chips keep their
      own radii. */
-  --radius-base: 10px;
+  --radius-base: 8px;
   --radius: calc(var(--radius-base) * var(--sp));
   --bg:        #f6f6f4;
   --surface:   #ffffff;
@@ -2500,6 +2500,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --text:      #131313;
   --muted:     #6f6e6a;
   --line:      rgba(0,0,0,.08);
+  /* The hairline under a room or a name that can be tapped. */
+  --link-line: rgba(19,19,19,.17);
   --accent:    #d6541c;
   --accent-soft: rgba(214,84,28,.12);
   --accent-faint: rgba(214,84,28,.45);
@@ -2547,6 +2549,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
     --text:      #f0eee9;
     --muted:     #a0a09c;
     --line:      rgba(255,255,255,.08);
+    --link-line: rgba(240,238,233,.19);
     --accent:    #ff8c5c;
     --accent-soft: rgba(255,140,92,.18);
     --accent-faint: rgba(255,140,92,.55);
@@ -2845,10 +2848,12 @@ body[data-active-tab="me"] #back-btn[hidden] ~ #page-title {
   overflow: visible;
 }
 
+/* Day headers and section headings (.section-title) share one look: the
+   text as written, in sentence case, a size above the time headers. */
 .date-header {
   margin: 14px 2px 4px;
-  font-size: calc(11px * var(--fs)); font-weight: 700;
-  letter-spacing: .14em; text-transform: uppercase;
+  font-size: calc(13px * var(--fs)); font-weight: 700;
+  letter-spacing: .01em;
   color: var(--muted);
 }
 .date-header:first-child { margin-top: 4px; }
@@ -3212,7 +3217,8 @@ body[data-active-view="session-detail"] .abstract-body {
 
 /* ── Map view ──────────────────────────────────────────────────────────
    A room on a session/talk detail is a link (.loc-link) when the venue map
-   has it; the link opens the Map view: a floor picker, the map itself (pan,
+   has it, and the menu a hold on a + opens has a "Locate" line for it; both
+   open the Map view: a floor picker, the map itself (pan,
    pinch, wheel, +/− buttons), then a detail head naming the room. Colours:
    the rooms the conference uses, the hallways, the restrooms and the ways up
    and down each get one, and the selected room gets its own. A room the
@@ -3254,19 +3260,15 @@ body[data-active-view="session-detail"] .abstract-body {
 }
 .loc-link.clickable {
   cursor: pointer;
-  text-decoration: underline dotted var(--muted);
-  text-underline-offset: 2px;
+  text-decoration: underline solid var(--link-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
   -webkit-tap-highlight-color: var(--accent-soft);
 }
 .loc-link.clickable:hover,
 .loc-link.clickable:active {
   color: var(--accent);
   text-decoration-color: var(--accent);
-}
-.loc-pin {
-  width: .62em; height: .82em;
-  margin-right: .28em;
-  vertical-align: -0.08em;
 }
 /* The view is exactly as tall as the pane it is in, and the map takes whatever
    the picker leaves over. Nothing is left to scroll, so the wheel is free to
@@ -3356,6 +3358,16 @@ body[data-active-view="session-detail"] .abstract-body {
 .map-stage.dragging { cursor: grabbing; }
 /* A swipe up or down on the whole floor pages to the next or previous one,
    which arrives from the side it was pulled from. */
+/* A talk's detail arriving by a swipe from its neighbour in the session
+   (see talkStep): the next talk comes up from below, the previous one down
+   from above. */
+@keyframes talk-in-from-above { from { transform: translateY(-28px); opacity: 0; } }
+@keyframes talk-in-from-below { from { transform: translateY(28px);  opacity: 0; } }
+#content.talk-in-from-above > * { animation: talk-in-from-above .18s ease-out; }
+#content.talk-in-from-below > * { animation: talk-in-from-below .18s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  #content.talk-in-from-above > *, #content.talk-in-from-below > * { animation: none; }
+}
 @keyframes map-in-up   { from { transform: translateY(30%);  opacity: 0; } }
 @keyframes map-in-down { from { transform: translateY(-30%); opacity: 0; } }
 .map-svg.map-in-up   { animation: map-in-up .22s ease-out; }
@@ -3584,7 +3596,10 @@ body[data-active-view="session-detail"] .abstract-body {
 .fs-control .fs-btn:disabled { opacity: .4; cursor: default; }
 .fs-control .fs-pct {
   flex: 0 0 auto;
-  min-width: 52px; text-align: center;
+  /* As wide as a button (36px of padding, a 20px symbol, 2px of border), so
+     the two step buttons stand directly over the first and last of the
+     three buttons in the row below. */
+  width: 58px; text-align: center;
   /* Fixed at the base size (no var(--fs)) so the readout itself doesn't
      resize as you step — it stays a stable reference while everything
      around it scales. */
@@ -3616,8 +3631,7 @@ body[data-active-view="session-detail"] .abstract-body {
   border: 1px solid var(--line);
   color: var(--muted);
   cursor: pointer;
-  /* Reset the uppercase/letter-spacing the .section-title would impose so the
-     little label reads normally, not as a spaced-out caps run. */
+  /* Its own size and weight, not the ones of the .section-title it sits in. */
   font-size: calc(11px * var(--fs));
   font-weight: 600;
   letter-spacing: normal;
@@ -3646,13 +3660,14 @@ body[data-active-view="session-detail"] .abstract-body {
   font-size: calc(14px * var(--fs));
   margin: 0;
 }
-/* The conference and its curator credit, first in the About section. Matches
-   the muted, centered attribution styling below it. */
+/* The conference and its curator credit, first under "About". Matches the
+   muted, centered attribution styling below it, and is set as far from it as
+   the rights note is. */
 .me-curator {
   text-align: center;
   color: var(--muted);
   font-size: calc(14px * var(--fs));
-  margin: 0;
+  margin: 0 0 10px;
 }
 /* Split-rights notice, set slightly apart from the name above it. */
 .me-rights {
@@ -3667,17 +3682,19 @@ body[data-active-view="session-detail"] .abstract-body {
   text-underline-offset: 2px;
 }
 .me-attribution-link:active { color: var(--accent); }
-/* The About section's buttons, in a row between the conference and the app
-   attribution: "Map" (when the conference has a venue map) and "Reset".
+/* The conference's buttons, in a row under the text-size control, each a
+   symbol: the venue map (when the conference has
+   one), what is hidden, and reset.
    Quiet pills in the muted gray of the text around them, like the text-size
    buttons above. Reset clears everything this device has saved for the
    conference (see resetConference) — after a confirmation sheet, which is
-   where the red is. The row sits close under the conference it acts on. */
+   where the red is. */
 .me-actions {
   display: flex; justify-content: center; flex-wrap: wrap; gap: 10px;
-  margin: 8px 0 18px;
+  margin: 10px 0 0;
 }
 .me-action-btn {
+  display: inline-flex; align-items: center; justify-content: center;
   height: 36px; padding: 0 18px;
   border-radius: var(--radius-base);
   background: var(--surface-2);
@@ -3686,6 +3703,7 @@ body[data-active-view="session-detail"] .abstract-body {
   font-size: 14px; font-weight: 600;
   -webkit-tap-highlight-color: var(--accent-soft);
 }
+.me-action-btn svg { display: block; width: 20px; height: 20px; }
 .me-action-btn:active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
 /* ── Search bar ────────────────────────────────────────────────────── */
@@ -3786,6 +3804,12 @@ body[data-active-view="session-detail"] .abstract-body {
 /* The session/talk id is the page title in the top bar for detail views
    (see pageTitleFor), so the detail head doesn't render it again — no chip
    class is needed here. */
+/* A subscript in a title (see titleHtml): small, and set so that it does not
+   push its line apart from the next. */
+.bubble-title sub, .dh-title sub {
+  font-size: .72em; line-height: 0;
+  position: relative; vertical-align: baseline; bottom: -.22em;
+}
 .dh-title {
   margin: 0 0 6px;
   font-size: calc(18px * var(--fs)); line-height: 1.3; font-weight: 700;
@@ -3834,10 +3858,58 @@ body[data-active-view="session-detail"] .abstract-body {
   .dh-add.added.implicit { background: rgba(255,255,255,.14); }
 }
 .dh-add:active { transform: scale(.92); }
+/* A hidden talk's or session's header card says so, on a line of its own
+   under the date and room. It is a label only: the item is shown again from
+   the menu that holding its + opens (see hiddenTag). */
+.dh-hidden {
+  display: flex; align-items: center; gap: 5px;
+  width: max-content; max-width: 100%;
+  margin-top: 8px; padding: 2px 0;
+  color: var(--accent);
+  font-size: calc(12px * var(--fs)); font-weight: 600;
+  text-align: left;
+}
+.dh-hidden svg { font-size: calc(15px * var(--fs)); flex: 0 0 auto; }
+
+/* The menu that holding a + opens (see openAddMenu): add or remove, and hide
+   or show again. The backdrop covers the page, so the next tap anywhere
+   else only closes the menu. */
+.add-menu-backdrop { position: fixed; inset: 0; z-index: 120; }
+.add-menu {
+  position: fixed;
+  min-width: 190px;
+  padding: 4px;
+  border-radius: var(--radius-base);
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 28px rgba(0,0,0,.35);
+}
+.add-menu button {
+  display: flex; align-items: center; gap: 10px;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: calc(var(--radius-base) - 3px);
+  color: var(--text);
+  font-size: calc(14px * var(--fs));
+  text-align: left;
+  white-space: nowrap;
+}
+.add-menu button svg { font-size: calc(17px * var(--fs)); flex: 0 0 auto; color: var(--muted); }
+.add-menu button:hover, .add-menu button:active { background: var(--accent-soft); }
+.add-menu button.off { color: var(--muted); }
+/* No text to select and no callout on the circles a hold acts on. */
+.schedule-btn, .dh-add { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* The line under the list of hidden items that says how to show one again. */
+.hidden-hint {
+  margin: 18px 4px 0;
+  font-size: calc(12px * var(--fs));
+  color: var(--muted);
+  text-align: center;
+}
 
 .section-title {
-  font-size: calc(11px * var(--fs)); font-weight: 700;
-  letter-spacing: .14em; text-transform: uppercase;
+  font-size: calc(13px * var(--fs)); font-weight: 700;
+  letter-spacing: .01em;
   color: var(--muted);
   margin: 18px 2px 6px;
 }
@@ -3882,14 +3954,16 @@ body[data-active-view="session-detail"] .detail-head {
 }
 
 /* Tappable people-search affordance on author and presider names. Kept
-   visually light (a dotted underline) so the author line still reads as
-   prose; the speaker keeps its solid bold underline on top. */
+   visually light (a pale hairline, set a little below the text) so the
+   author line still reads as prose; the speaker keeps its solid bold
+   underline on top. */
 .author-name.clickable,
 .presider-name.clickable,
 .presider-aff.clickable {
   cursor: pointer;
-  text-decoration: underline dotted var(--muted);
-  text-underline-offset: 2px;
+  text-decoration: underline solid var(--link-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
   -webkit-tap-highlight-color: var(--accent-soft);
 }
 /* Separator between co-presiders. A little breathing room on each side of the
@@ -3917,6 +3991,7 @@ body[data-active-view="session-detail"] .detail-head {
 .author-name.speaker {
   text-decoration: underline solid var(--text);
   text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
 }
 .author-name.speaker:hover,
 .author-name.speaker:active {
@@ -4023,7 +4098,10 @@ body[data-active-view="session-detail"] .detail-head {
    chip to the affiliation's FIRST line, so the chip sits at the same vertical
    spot whether the affiliation is one line or wraps to several. inst-long won't
    grow (flex-grow 0) so a SHORT affiliation keeps the chip right beside it; a
-   LONG one shrinks the text column and the chip rides at the top-right. */
+   LONG one shrinks the text column and the chip rides at the top-right. The
+   chip takes at most half the row: a short name longer than that (a
+   laboratory that has no shorter one, on a phone) wraps inside its chip
+   instead of crowding the affiliation into a one-word column. */
 .inst-list .inst-row {
   display: flex;
   align-items: baseline;
@@ -4032,14 +4110,18 @@ body[data-active-view="session-detail"] .detail-head {
 .inst-list .inst-long { flex: 0 1 auto; min-width: 0; }
 .inst-list .inst-short {
   flex: 0 0 auto;
+  max-width: 50%;
   font-size: calc(11px * var(--fs));
   font-weight: 600;
   letter-spacing: .02em;
   color: var(--accent);
   background: var(--accent-soft);
   padding: 2px 8px;
-  border-radius: 999px;
-  white-space: nowrap;
+  /* Half the height of a one-line chip, so that one is still a pill and a
+     wrapped one is a rounded box. */
+  border-radius: calc(11px * var(--fs));
+  text-align: center;
+  text-wrap: balance;
   /* No vertical nudge: the flex row's `align-items: baseline` already sits the
      chip's text baseline on the affiliation's first-line baseline. */
 }
@@ -4060,7 +4142,7 @@ body[data-active-view="session-detail"] .detail-head {
    overlay (position:absolute, z-index:0) paints a blurred page-colored layer
    OVER static content, dimming anything beneath it — which is why .date-header
    is explicitly lifted to z-index:1 there. The colour/size/weight already match
-   .date-header (both use --muted, 11px/700, uppercase); the missing piece is
+   .date-header (both use --muted, the same size and weight); the missing piece is
    the z-index lift, so add just that. */
 .section-title.section-title--bright {
   position: relative;
@@ -4111,6 +4193,11 @@ body[data-active-view="session-detail"] .detail-head {
   color: var(--muted);
 }
 .session-delay-label { white-space: nowrap; }
+
+/* A hidden item that is listed all the same (on the Me schedule, in its
+   session's agenda) is dimmed; on the page of hidden items it is not. */
+.bubble.hidden-item { opacity: .45; }
+.hidden-list .bubble.hidden-item { opacity: 1; }
 .session-delay-input {
   width: 3em;
   padding: 4px 6px;
@@ -4374,6 +4461,9 @@ body.has-indicator #scroll-indicator { display: flex; }
   opacity: 0;
   transition: opacity .25s ease, transform .25s ease;
   z-index: 100;
+  /* As wide as its text, up to the screen: placed at left:50%, it would
+     otherwise wrap at half the screen's width. */
+  width: max-content;
   max-width: calc(100vw - 32px);
   text-align: center;
 }
@@ -4923,6 +5013,12 @@ function defaultState() {
     // between devices with the schedule.
     sessionDelays: {},
     hiddenTypes: [],          // color tokens to hide globally
+    // Sessions and talks the user has hidden from the lists: { id: ±seconds }.
+    // A positive value means hidden at that time, a negative one shown again
+    // at that time. The time is kept either way so that an import can tell
+    // which of two devices acted last (see importState). A hidden session
+    // hides its talks with it (see isHidden).
+    hidden: {},
     typesPanelOpen: false,
     lastSyncAt: null,         // epoch ms of last successful Paste (import)
     selectedDates: [],        // 'YYYY-MM-DD' filter; [] = show all days
@@ -5044,6 +5140,7 @@ function loadState() {
     // Validate per-session delays: keep only finite, whole-minute, non-zero
     // entries (a 0 means "no shift", so it's dropped to keep the map lean).
     s.sessionDelays = sanitizeDelays(s.sessionDelays);
+    s.hidden = sanitizeHidden(s.hidden);
     return s;
   } catch (_) { return defaultState(); }
 }
@@ -5289,6 +5386,238 @@ function typesForTab(tab) {
 
 function isTypeHidden(color) {
   return state.hiddenTypes.includes(color || "neutral");
+}
+
+/* ---- hidden items -------------------------------------------------------
+   The user can hide a talk or a session by holding its + (in a list or
+   in its detail), which opens a small menu (see openAddMenu). Hidden
+   items leave the Sessions, Talks and Find lists. They are listed on a page
+   of their own, reached from the eye button on the Me page. The Me schedule
+   and a session's own
+   agenda are not browsing lists and show their items regardless, dimmed.
+   The conference's data can also start an item off hidden ("hidden": true
+   on a session or a talk): it is hidden until the user shows it again, and
+   what the user chose always wins over that.
+   See defaultState for state.hidden. */
+function sanitizeHidden(raw) {
+  const out = {};
+  if (raw && typeof raw === "object") {
+    for (const id in raw) {
+      const n = Math.round(Number(raw[id]));
+      if (isFinite(n) && n !== 0) out[id] = n;
+    }
+  }
+  return out;
+}
+function hiddenByDefault(id) {
+  const it = sessionMap[id] || talkMap[id];
+  return !!(it && it.hidden);
+}
+function isHiddenId(id) {
+  const v = (state.hidden || {})[id] || 0;
+  return v ? v > 0 : hiddenByDefault(id);
+}
+/* Hidden itself, or a talk of a hidden session. */
+function isHidden(it) {
+  return isHiddenId(it.id) || (!!it.session_id && isHiddenId(it.session_id));
+}
+function setHidden(id, on) {
+  if (!state.hidden) state.hidden = {};
+  // Later than whatever is recorded, so this action wins a merge.
+  const at = Math.max(Math.floor(Date.now() / 1000),
+                      Math.abs(state.hidden[id] || 0) + 1);
+  state.hidden[id] = on ? at : -at;
+  saveState();
+}
+/* The ids hidden as such (not the talks that are hidden with their session). */
+function hiddenIds() {
+  const ids = new Set(Object.keys(state.hidden || {}));
+  for (const it of DATA.sessions) if (it.hidden) ids.add(it.id);
+  for (const it of DATA.talks) if (it.hidden) ids.add(it.id);
+  return [...ids].filter(id => (sessionMap[id] || talkMap[id]) && isHiddenId(id));
+}
+const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.500 6.500 9.500 6.500-3.500 6.500-9.500 6.500S2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/><path d="M4.500 3.500l15 17"/></svg>';
+
+const EYE_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.500 6.500 9.500 6.500-3.500 6.500-9.500 6.500S2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></svg>';
+const PIN_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s-6.5-5.9-6.5-11.3a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11.3-6.5 11.3z"/><circle cx="12" cy="10.2" r="2.4"/></svg>';
+const PLUS_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>';
+const MINUS_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
+
+/* How `item` is hidden: on its own, with its session, or not at all. */
+function hiddenHow(item) {
+  const own = isHiddenId(item.id);
+  const viaSession = !!item.session_id && !own && isHiddenId(item.session_id);
+  return { own, viaSession, noun: item.session_id ? "talk" : "session" };
+}
+/* Hide `item`, or show it again; a talk hidden with its session is shown
+   again from the session, so for it this only says so. */
+function toggleHidden(item) {
+  const { own, viaSession } = hiddenHow(item);
+  if (viaSession) {
+    flashToast("Hidden with its session. Unhide the session to show it.");
+    return;
+  }
+  setHidden(item.id, !own);
+  flashToast(own ? "No longer hidden."
+                 : "Hidden (can be unhidden from Me)");
+  rerenderPreservingAnchor();
+}
+
+/* The line in a hidden item's header card that says it is hidden, or null
+   for an item that is not. A label only; a tap on it does nothing of its own. */
+function hiddenTag(item) {
+  const { own, viaSession } = hiddenHow(item);
+  if (!own && !viaSession) return null;
+  return el("div", { class: "dh-hidden" },
+    [el("span", { html: EYE_OFF_SVG, style: "display:inline-flex" }),
+      viaSession ? "Hidden with its session" : "Hidden"]);
+}
+
+/* The menu a hold on a + opens, beside that + (`btn`): add to or remove from
+   the schedule, as a tap on the + does; show the item's room on the venue map
+   (only when the map has that room); and hide the item or show it again.
+   One menu at a time. */
+let _addMenu = null;
+function closeAddMenu() {
+  if (_addMenu) { _addMenu.remove(); _addMenu = null; }
+}
+function openAddMenu(btn, item) {
+  closeAddMenu();
+  const isTalk = !!item.session_id;
+  const added = state.schedule.includes(item.id) || (isTalk && isImplicit(item.id));
+  const { own, viaSession, noun } = hiddenHow(item);
+  const opened = Date.now();
+  const line = (svg, text, fn, off) => el("button", {
+    type: "button",
+    class: off ? "off" : "",
+    onclick: (e) => { e.stopPropagation(); closeAddMenu(); fn(); },
+  }, [el("span", { html: svg, style: "display:inline-flex" }), text]);
+  const loc = effectiveLocation(item);
+  const menu = el("div", { class: "add-menu", role: "menu" }, [
+    line(added ? MINUS_SVG : PLUS_SVG,
+         added ? "Remove from schedule" : "Add to schedule",
+         () => toggleOnSchedule(item.id)),
+    loc && MAP_LOC[loc] ? line(PIN_SVG, "Locate", () => openMap(loc)) : null,
+    line(own ? EYE_SVG : EYE_OFF_SVG,
+         viaSession ? "Hidden with its session"
+                    : own ? `Unhide this ${noun}` : `Hide this ${noun}`,
+         () => toggleHidden(item), viaSession),
+  ]);
+  _addMenu = el("div", {
+    class: "add-menu-backdrop",
+    // The release that ends the hold must not close the menu it opened.
+    onclick: () => { if (Date.now() - opened > 350) closeAddMenu(); },
+    oncontextmenu: (e) => e.preventDefault(),
+  }, menu);
+  document.body.appendChild(_addMenu);
+  // Under the +, its right edge on the +'s; above it where there is no room.
+  const r = btn.getBoundingClientRect(), m = menu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(r.right, window.innerWidth - 8) - m.width);
+  let top = r.bottom + 6;
+  if (top + m.height > window.innerHeight - 8) top = Math.max(8, r.top - 6 - m.height);
+  menu.style.left = left + "px";
+  menu.style.top = top + "px";
+}
+
+/* A hold on a + (a bubble's circle, the forgiving zone around it, or a
+   detail's circle) opens its menu; so does a right-click. A quick tap is
+   left alone. The click that the release of a hold produces is swallowed,
+   so it does not also add or remove. */
+const ADD_HOLD_MS = 500, ADD_HOLD_TOL = 10;
+let _addHold = null;         // { timer, x, y, btn, item } while a press is down
+let _addHoldSwallow = null;  // the element whose next click is the hold's release
+function addTargetAt(e) {
+  let btn = e.target.closest(".schedule-btn, .dh-add");
+  let host = btn;
+  if (!btn) {
+    // The zone around a bubble's circle counts as the circle (see inAddZone).
+    const b = e.target.closest(".bubble[data-bubble-id]");
+    const sb = b && b.querySelector(":scope > .schedule-btn");
+    if (!sb) return null;
+    const br = sb.getBoundingClientRect(), wr = b.getBoundingClientRect();
+    if (!br.width) return null;
+    const pad = Math.max(0, wr.right - br.right);
+    if (e.clientX < br.left - pad || e.clientX > br.right + pad
+        || e.clientY < br.top - pad || e.clientY > br.bottom + pad) return null;
+    btn = sb; host = b;
+  }
+  const holder = btn.closest(".bubble[data-bubble-id], .detail-head[data-detail-id]");
+  const id = holder && (holder.dataset.bubbleId || holder.dataset.detailId);
+  const item = id && (talkMap[id] || sessionMap[id]);
+  return item ? { btn, host, item } : null;
+}
+function endAddHold() {
+  if (_addHold) { clearTimeout(_addHold.timer); _addHold = null; }
+  // The release's click, if any, comes straight after this event.
+  if (_addHoldSwallow) setTimeout(() => { _addHoldSwallow = null; }, 400);
+}
+document.addEventListener("pointerdown", (e) => {
+  if (e.button > 0 || e.ctrlKey || e.metaKey) return;
+  const t = addTargetAt(e);
+  if (!t) return;
+  if (_addHold) clearTimeout(_addHold.timer);
+  _addHold = {
+    x: e.clientX, y: e.clientY, btn: t.btn, host: t.host,
+    timer: setTimeout(() => {
+      _addHold = null;
+      if (!t.btn.isConnected) return;   // the list was redrawn under the press
+      _addHoldSwallow = t.host;
+      openAddMenu(t.btn, t.item);
+    }, ADD_HOLD_MS),
+  };
+}, true);
+document.addEventListener("pointermove", (e) => {
+  if (_addHold && (Math.abs(e.clientX - _addHold.x) > ADD_HOLD_TOL
+                   || Math.abs(e.clientY - _addHold.y) > ADD_HOLD_TOL)) {
+    clearTimeout(_addHold.timer); _addHold = null;
+  }
+}, true);
+document.addEventListener("pointerup", endAddHold, true);
+document.addEventListener("pointercancel", endAddHold, true);
+document.addEventListener("click", (e) => {
+  if (!_addHoldSwallow) return;
+  const mine = _addHoldSwallow.contains(e.target);
+  _addHoldSwallow = null;
+  if (mine) { e.stopPropagation(); e.preventDefault(); }
+}, true);
+document.addEventListener("contextmenu", (e) => {
+  const t = addTargetAt(e);
+  if (!t) return;
+  e.preventDefault();                 // a right-click, or a touch hold's callout
+  if (_addMenu) return;               // the hold has already opened it
+  if (_addHold) {                     // a touch hold the browser reported first
+    clearTimeout(_addHold.timer); _addHold = null;
+    _addHoldSwallow = t.host;
+  }
+  openAddMenu(t.btn, t.item);
+}, true);
+// Any key closes the menu. Escape does only that: it is kept from the page's
+// own shortcuts, which would also go back.
+document.addEventListener("keydown", (e) => {
+  if (!_addMenu) return;
+  closeAddMenu();
+  if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); }
+}, true);
+window.addEventListener("resize", closeAddMenu);
+
+/* The page behind the Me page's "Hidden" button: everything hidden, in the
+   order of the program, whatever the Concluded, Days and Types filters say.
+   An item is shown again by holding its +, here or in its detail. */
+function renderHiddenList(c) {
+  const ids = new Set(hiddenIds());
+  const items = [
+    ...DATA.sessions.filter(s => ids.has(s.id)),
+    ...DATA.talks.filter(t => ids.has(t.id)),
+  ].sort((a, b) => cmpTs(a.start_ts, b.start_ts));
+  if (items.length) {
+    const wrap = el("div", { class: "hidden-list" });
+    c.appendChild(wrap);
+    renderTimeGrouped(wrap, items, { alwaysAll: true, ignoreTypes: true });
+  } else {
+    c.appendChild(el("p", { class: "empty" }, "Nothing is hidden."));
+  }
+  c.appendChild(el("p", { class: "hidden-hint" },
+    "Hold the + of a talk or session to hide it or show it again."));
 }
 
 /* =============================================================== */
@@ -5893,6 +6222,23 @@ function esc(s) {
     .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
     .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
 }
+/* A title as HTML. Titles are plain text, but a subscript written in Unicode
+   letters (the "out" of an output power, say) is drawn from whichever fonts
+   the device has for each letter, and on a phone those seldom match. So a run
+   of subscript characters with a letter in it is set as a real <sub>. A
+   subscript of digits alone (a chemical formula's) is in every font and stays
+   as it is. */
+const _SUB_LETTERS = "\u2090\u2091\u2092\u2093\u2095\u2096\u2097\u2098\u2099\u209A\u209B\u209C\u1D62\u1D63\u1D64\u1D65\u2C7C";
+const _SUB_OTHERS  = "\u2080\u2081\u2082\u2083\u2084\u2085\u2086\u2087\u2088\u2089\u208A\u208B\u208C\u208D\u208E";
+const _SUB_PLAIN = {};
+[..._SUB_LETTERS].forEach((ch, i) => { _SUB_PLAIN[ch] = "aeoxhklmnpstiruvj"[i]; });
+[..._SUB_OTHERS].forEach((ch, i) => { _SUB_PLAIN[ch] = "0123456789+-=()"[i]; });
+const _SUB_RUN = new RegExp(
+  "[" + _SUB_LETTERS + _SUB_OTHERS + "]*[" + _SUB_LETTERS + "][" + _SUB_LETTERS + _SUB_OTHERS + "]*", "g");
+function titleHtml(text) {
+  return esc(text).replace(_SUB_RUN,
+    run => "<sub>" + [...run].map(ch => _SUB_PLAIN[ch]).join("") + "</sub>");
+}
 function el(tag, props = {}, children = []) {
   const e = document.createElement(tag);
   for (const k in props) {
@@ -6001,6 +6347,7 @@ function makeBubble(item, opts = {}) {
     partial  ? "partial"  : "",
     expanded ? "expanded" : "",
     emptySession ? "empty-session" : "",
+    isHidden(item) ? "hidden-item" : "",
   ].filter(Boolean).join(" ");
 
   const wrap = el("article", {
@@ -6147,7 +6494,7 @@ function makeBubble(item, opts = {}) {
   // (see pageTitleFor), which is where it's actually useful. The id remains
   // on the element as the data-bubble-id attribute for connector lookups and
   // click handling.
-  const titleHTML = esc(displayTitle(item));
+  const titleHTML = titleHtml(displayTitle(item));
   wrap.appendChild(el("div", {
     class: "bubble-title",
     html: titleHTML,
@@ -6781,6 +7128,12 @@ function renderTimeGrouped(container, items, opts = {}) {
   if (!opts.ignoreTypes) {
     filtered = filtered.filter(it => !isTypeHidden(it.color));
   }
+  // Hidden items (see isHidden) leave every browsing list. A session's own
+  // agenda (alwaysAll) and the Me schedule (ignoreHidden) keep theirs;
+  // makeBubble dims them.
+  if (!opts.alwaysAll && !opts.ignoreHidden) {
+    filtered = filtered.filter(it => !isHidden(it));
+  }
   // Day filter — global, applies on every list view but bypassed for
   // detail-view talks-of-a-session (which set alwaysAll).
   if (!opts.alwaysAll) filtered = filtered.filter(passesDayFilter);
@@ -6923,18 +7276,19 @@ function renderTimeGrouped(container, items, opts = {}) {
   }
   if (filtered.length > 1) {
     // Walk `filtered` collecting runs of consecutive items sharing the
-    // same time label, reorder each run, then concatenate. The input is
-    // already sorted by start_ts, so equal-time items are already
-    // adjacent — we just need to find the run boundaries.
+    // same day and time label, reorder each run, then concatenate. The
+    // input is already sorted by start_ts, so equal-time items are already
+    // adjacent — we just need to find the run boundaries. The day is part
+    // of the key: in a short list (the Hidden page, say) the item after
+    // one at 8:30 can be at 8:30 the next day, and those are not one run.
+    const runKey = (d) => d ? d.toDateString() + " " + timeLabel(d) : null;
     const out = [];
     let i = 0;
     while (i < filtered.length) {
-      const di = tsToDate(filtered[i].start_ts);
-      const tk = di ? timeLabel(di) : null;
+      const tk = runKey(tsToDate(filtered[i].start_ts));
       let j = i + 1;
       while (j < filtered.length) {
-        const dj = tsToDate(filtered[j].start_ts);
-        const tkj = dj ? timeLabel(dj) : null;
+        const tkj = runKey(tsToDate(filtered[j].start_ts));
         if (tkj !== tk) break;
         j++;
       }
@@ -7183,8 +7537,9 @@ function buildSessionHead(s) {
   // The session id is NOT shown in the head — it's already the page title
   // in the top bar for session-detail views (see pageTitleFor), so putting
   // it here again was pure duplication.
-  head.appendChild(el("h2", { class: "dh-title" }, s.title || "(untitled)"));
+  head.appendChild(el("h2", { class: "dh-title", html: titleHtml(s.title || "(untitled)") }));
   appendSessionMetaLines(s, head);
+  head.appendChild(hiddenTag(s) || document.createTextNode(""));
   head.appendChild(el("button", {
     class: `dh-add${added ? " added" : ""}`,
     "aria-label": added ? "Remove from schedule" : "Add to schedule",
@@ -7297,6 +7652,8 @@ function buildSessionExpansion(s) {
   if (!state.showPast) {
     talks = talks.filter(t => !isPast(t) && !isWithdrawn(t));
   }
+  // Likewise a talk hidden on its own is left out of the expansion.
+  talks = talks.filter(t => !isHiddenId(t.id));
   if (talks.length === 0) return null;
   const box = el("div", {
     class: `session-expansion clr-${s.color}`,
@@ -7329,7 +7686,7 @@ function renderTalkDetail(c, tid) {
   // The talk id is NOT shown here — it's already the page title in the top
   // bar for talk-detail views (see pageTitleFor), so repeating it on a meta
   // row inside the detail head was pure duplication.
-  head.appendChild(el("h2", { class: "dh-title" }, displayTitle(t) || "(untitled)"));
+  head.appendChild(el("h2", { class: "dh-title", html: titleHtml(displayTitle(t) || "(untitled)") }));
   const sd = tsToDate(t.start_ts);
   if (sd) {
     const loc = effectiveLocation(t);
@@ -7339,6 +7696,7 @@ function renderTalkDetail(c, tid) {
   }
   if (t.status && t.status.toLowerCase() !== "sessioned")
     head.appendChild(el("div", { class: "dh-meta" }, `Status: ${t.status}`));
+  head.appendChild(hiddenTag(t) || document.createTextNode(""));
   head.appendChild(el("button", {
     class: `dh-add${added ? " added" : ""}${implicit ? " implicit" : ""}`,
     "aria-label": added ? "Remove from schedule" : "Add to schedule",
@@ -8261,6 +8619,7 @@ function renderMe(c) {
   } else {
     renderTimeGrouped(c, items, {
       ignoreTypes: true,
+      ignoreHidden: true,
       // A talk-less session (a meal, a reception) has nothing to open: a tap
       // goes straight to its detail, as before.
       bubbleOpts: (it) => (!it.session_id && isExpandableSession(it.id))
@@ -8282,24 +8641,31 @@ function renderMe(c) {
     copyAll: true,
   });
 
-  // Settings section (below Notes): a text-size stepper.
-  appendSettingsSection(c);
-
-  // About section at the bottom, in this order: the conference (with an
-  // OPTIONAL curator credit) and the size of its program; the buttons that
-  // open the venue map and start the conference over; the app name (links to
+  // The settings (below Notes), then About, in this order: the "Conference
+  // Settings" heading; the text-size stepper; the buttons that open the
+  // venue map, list what is hidden and start the conference over (and the
+  // Copy / Share choice, on a device with a share sheet); the "About"
+  // heading; the conference (with an OPTIONAL curator credit) and the size
+  // of its program; the app name (links to
   // the GitHub repo, styled subtly so it reads as tappable without shouting
   // "link") and the app author; and finally the split-rights note — the app
   // is MIT-licensed; the program data belongs to the conference and its
   // publishers, not to this project.
+  const settings = el("div", { class: "me-settings" });
+  // Same style and z-index lift as the Notes heading above it (so it reads
+  // identically and stays crisp over the Me-page connector overlay). See
+  // .section-title--bright.
+  settings.appendChild(el("div", { class: "section-title section-title--bright" },
+                          "Conference Settings"));
   const about = el("div", { class: "me-settings me-about" });
+  about.appendChild(el("div", { class: "section-title section-title--bright" }, "About"));
 
-  // The conference. When DATA.curator carries at least a name, render two
-  // lines "<conference> curated by" / "<name, affiliation>"; the
-  // "<name, affiliation>" text links out when a curator.link is supplied, and
-  // is plain (still styled muted) when it isn't. The block always ends with
-  // the size of the program, "X sessions, Y talks". With no curator (or no
-  // curator name) the block is instead just the conference name over that
+  // The conference, first under "About". When DATA.curator carries at least a
+  // name, render two lines "<conference> curated by" / "<name, affiliation>";
+  // the "<name, affiliation>" text links out when a curator.link is supplied,
+  // and is plain (still styled muted) when it isn't. The block always ends
+  // with the size of the program, "X sessions, Y talks". With no curator (or
+  // no curator name) the block is instead just the conference name over that
   // count, in the same place and style.
   const curator = DATA.curator || null;
   const curatorName = curator && (curator.name || "").trim();
@@ -8336,20 +8702,38 @@ function renderMe(c) {
     ]));
   }
 
-  // The buttons: the venue map, when the conference has one, and starting
-  // the conference over on this device (which asks first).
+  // The buttons, each a symbol: the venue map, when the conference has one,
+  // the hidden items, and starting the conference over on this device (which
+  // asks first).
+  const actionIcon = (inner) =>
+    `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" `
+    + `stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${inner}</svg>`;
+  const actionBtn = (label, icon, fn) => el("button", {
+    class: "me-action-btn", type: "button",
+    title: label, "aria-label": label,
+    html: icon,
+    onclick: (e) => { e.stopPropagation(); fn(); },
+  });
   const actions = el("div", { class: "me-actions" });
   if (MAPS.length) {
-    actions.appendChild(el("button", {
-      class: "me-action-btn", type: "button",
-      onclick: (e) => { e.stopPropagation(); _mapCam = null; navigate("map:0:"); },
-    }, "Map"));
+    // A folded map.
+    actions.appendChild(actionBtn("Venue map",
+      actionIcon('<path d="M1.5 6v15.5l6.500-3.500 8 3.500 6.500-3.500V2.500L16 6 8 2.500 1.500 6z"/><path d="M8 2.500V18M16 6v15.500"/>'),
+      () => { _mapCam = null; navigate("map:0:"); }));
   }
-  actions.appendChild(el("button", {
-    class: "me-action-btn", type: "button",
-    onclick: (e) => { e.stopPropagation(); confirmResetConference(); },
-  }, "Reset"));
-  about.appendChild(actions);
+  // The page that lists what is hidden, and says how to hide.
+  actions.appendChild(actionBtn("Hidden talks and sessions", EYE_OFF_SVG,
+    () => navigate("hidden")));
+  // An arrow turning back on itself.
+  actions.appendChild(actionBtn("Reset this conference on this device",
+    actionIcon('<path d="M3 4.500v5.500h5.500"/><path d="M5 15.500a8.500 8.500 0 1 0 2-9L3 10"/>'),
+    () => confirmResetConference()));
+  // The text-size stepper comes first, then the buttons under it, then the
+  // Copy / Share choice (on a device with a share sheet).
+  appendTextSizeControl(settings);
+  settings.appendChild(actions);
+  appendSharePref(settings);
+  c.appendChild(settings);
 
   about.appendChild(el("div", { class: "me-attribution" }, [
     el("a", {
@@ -8374,6 +8758,7 @@ function renderMe(c) {
   ]));
 
   c.appendChild(about);
+  updateFontScaleControl();
 }
 
 /* Plain-text export of the user's notes. Walks every talk the user has a
@@ -9547,6 +9932,8 @@ function exportState() {
     // Per-session running-delays (minutes). Old clients ignore this field;
     // new clients merge it (see importState).
     sessionDelays: state.sessionDelays,
+    // What is hidden and what was shown again, each with its time.
+    hidden: state.hidden,
     // Wide-screen Me-pane width preference (CSS px; null = default 1/3).
     meWidth: state.meWidth,
     // NOTE: navigation state (activeTab / tabStacks / searchQuery) is
@@ -9619,6 +10006,7 @@ function packSyncPayload(p) {
   if (filled(p.selectedTimes)) rest.t = p.selectedTimes;
   if (filled(p.notes)) rest.n = p.notes;
   if (filled(p.sessionDelays)) rest.s = p.sessionDelays;
+  if (filled(p.hidden)) rest.x = p.hidden;
   if (typeof p.meWidth === "number" && isFinite(p.meWidth)) rest.w = p.meWidth;
   if (filled(rest)) {
     for (const b of new TextEncoder().encode(JSON.stringify(rest))) out.push(b);
@@ -9677,6 +10065,7 @@ function unpackSyncPayload(text) {
     selectedTimes: rest.t || {},
     notes: rest.n || {},
     sessionDelays: rest.s || {},
+    hidden: rest.x || {},
     meWidth: (typeof rest.w === "number") ? rest.w : null,
   };
 }
@@ -9825,6 +10214,16 @@ function importState(code) {
   const incomingDelays = sanitizeDelays(data.sessionDelays);
   for (const id in incomingDelays) mergedDelays[id] = incomingDelays[id];
 
+  // HIDDEN ITEMS: per item, whichever device acted last wins, whether that
+  // was hiding it or showing it again (the value's size is the time).
+  const mergedHidden = sanitizeHidden(state.hidden);
+  const incomingHidden = sanitizeHidden(data.hidden);
+  for (const id in incomingHidden) {
+    if (Math.abs(incomingHidden[id]) > Math.abs(mergedHidden[id] || 0)) {
+      mergedHidden[id] = incomingHidden[id];
+    }
+  }
+
   // Navigation state (activeTab / tabStacks / searchQuery) is intentionally NOT
   // imported: the code no longer carries it, and we leave the receiver exactly
   // where it is. That's safe in both layouts — on narrow the Paste control only
@@ -9842,6 +10241,7 @@ function importState(code) {
     selectedTimes:  sanitizeSelectedTimes(data.selectedTimes, contiguousDays(selDates)),
     notes:          mergedNotes,
     sessionDelays:  mergedDelays,
+    hidden:         mergedHidden,
     // Adopt the incoming pane width if it's a sane number; otherwise keep
     // whatever this device already had. applyMeWidth() (called below)
     // re-clamps it to the current viewport.
@@ -10004,7 +10404,7 @@ function showConfirmSheet({ title, hint, confirmLabel, danger, onConfirm }) {
 /* The Me page's "Reset" button: ask, then start over. */
 function confirmResetConference() {
   showConfirmSheet({
-    title: "Reset schedule?",
+    title: "Reset Conference?",
     hint:  "This clears everything saved on this device for "
          + (DATA.conference_name || "this conference")
          + ": your schedule, notes, filters and settings. Other devices are not affected. "
@@ -10120,7 +10520,7 @@ function _refreshSyncHeader() {
   if (extra) { extra.innerHTML = ""; appendSyncControls(extra); }
 }
 
-/* Settings block (under the zoom control): a Copy / Share toggle that picks
+/* Settings block (under the row of buttons): a Copy / Share toggle that picks
    which export icon the header shows. Only rendered when the device has a share
    sheet — otherwise Copy is the only choice and there is nothing to toggle. */
 function appendSharePref(sec) {
@@ -10840,20 +11240,12 @@ function updateFontScaleControl() {
   }
 }
 
-/* Build the Settings section shown below Notes on the Me page: a heading and
-   a text-size stepper — zoom-out / "130%" / zoom-in magnifier buttons. Lives inside the Me
+/* Add the text-size stepper to the Me page's settings, above its row of
+   buttons: zoom-out / "130%" / zoom-in magnifier buttons. Lives inside the Me
    content, so it renders identically on wide and narrow layouts. Each step
    button passes itself to stepFontScale so the click can be scroll-anchored
    to the control the user actually touched. */
-function appendSettingsSection(c) {
-  const sec = el("div", { class: "me-settings" });
-
-  // "Settings" heading — same style and z-index lift as the Notes heading above
-  // it (so it reads identically and stays crisp over the Me-page connector
-  // overlay). See .section-title--bright.
-  sec.appendChild(el("div", { class: "section-title section-title--bright" },
-                     "Settings & About"));
-
+function appendTextSizeControl(sec) {
   // Magnifying-glass zoom icons (lens + handle, with − / + inside the lens).
   // currentColor so they inherit the button's text color, including the
   // active/disabled states.
@@ -10885,11 +11277,6 @@ function appendSettingsSection(c) {
     onclick: (e) => stepFontScale(1, e.currentTarget),
   }));
   sec.appendChild(row);
-  // Copy/Share toggle for the export icon sits directly below the zoom stepper
-  // (only rendered when the device has a share sheet).
-  appendSharePref(sec);
-  c.appendChild(sec);
-  updateFontScaleControl();
 }
 
 /* Apply the persisted Me-pane width to the layout. state.meWidth is a
@@ -11222,14 +11609,14 @@ function mapFloorLabels(m) {
 }
 
 /* A location on a detail head: plain text or, when the venue map has the
-   room, a link that opens the Map view with the room highlighted. */
+   room, a link that opens the Map view with the room highlighted. (A bubble
+   in a list names its room in plain text; the menu on its + has "Locate".) */
 function locationNode(loc) {
   if (!MAP_LOC[loc]) return document.createTextNode(loc);
   return el("span", {
     class: "loc-link clickable",
     title: "Show on map",
-    html: '<svg class="loc-pin" viewBox="0 0 12 16" aria-hidden="true"><path fill="currentColor" d="M6 0a6 6 0 0 0-6 6c0 4.2 6 10 6 10s6-5.8 6-10a6 6 0 0 0-6-6zm0 8.2a2.2 2.2 0 1 1 0-4.4 2.2 2.2 0 0 1 0 4.4z"/></svg>'
-          + esc(loc),
+    html: esc(loc),
     onclick: (e) => { e.stopPropagation(); openMap(loc); },
   });
 }
@@ -11240,8 +11627,11 @@ function locationNode(loc) {
 function openMap(loc) {
   const hit = MAP_LOC[loc];
   if (!hit) return;
+  const view = "map:" + hit.mi + ":" + loc;
+  const stack = state.tabStacks[state.activeTab] || [];
+  if (stack.length && stack[stack.length - 1].view === view) return;
   _mapCam = null;
-  navigate("map:" + hit.mi + ":" + loc);
+  navigate(view);
 }
 
 /* A Map view is "map:<floor index>:<selection>"; this takes the part after
@@ -12142,6 +12532,7 @@ document.addEventListener("keydown", (e) => {
 
 function pageTitleFor(tab, top) {
   if (top.view.startsWith("map:")) return "Map";
+  if (top.view === "hidden") return "Hidden";
   if (top.view.startsWith("talk:")) {
     const t = talkMap[top.view.slice(5)];
     return (t && (t.code || t.id)) || "Talk";
@@ -12202,6 +12593,7 @@ function render() {
     : top.view.startsWith("talk:")          ? "talk-detail"
     : top.view.startsWith("searchresults:") ? "search-results"
     : top.view.startsWith("map:")           ? "map"
+    : top.view === "hidden"                 ? "search-results"
     : (tab === "search")                    ? "search-results"
     : (tab === "me")                        ? "schedule"
     :                                         "list";
@@ -12254,6 +12646,8 @@ function render() {
     renderClickSearchResults(c, top.view.slice("searchresults:".length));
   } else if (top.view.startsWith("map:")) {
     renderMapView(c, top.view.slice(4));
+  } else if (top.view === "hidden") {
+    renderHiddenList(c);
   }
 
   // Types-panel + indicator are layout-dependent, so refresh after DOM swap.
@@ -12449,6 +12843,105 @@ function _replaceNav() {
   try { history.replaceState({ fcaIdx: _navIdx, fcaSnap: _navSnapshot() }, ""); }
   catch (_) {}
 }
+
+/* ---- Swiping between the talks of a session ----------------------------
+   In a talk's detail, a swipe that the page cannot scroll with steps through
+   the session's talks, in the session's order, as if they were one page
+   after another: a swipe UP (the page already at its end) goes on to the
+   next talk, a swipe DOWN (the page already at its top) back to the previous
+   one. A talk short enough not to scroll takes both.
+   The swipe has to start with the page at that edge, so the flick that
+   scrolls to the end of a long abstract does not also change the talk.
+
+   The new talk takes the old one's place in the view stack, so Back still
+   leads to wherever the first talk was opened from. At the first and the last
+   talk of a session the swipe does nothing. */
+const TALK_SWIPE_MIN = 70;     // px the finger must travel, mostly vertically
+const TALK_SWIPE_MS = 900;     // and at most this long
+/* The talk a swipe brings in starts at its top and stays there. The swipe
+   that brought it is still coasting when the finger lifts, and would carry
+   straight on into the new page (to its very end, after a quick swipe up). So
+   the page is made unscrollable for a moment, which stops the coasting, and
+   is put back to its top whenever it moves, until the next touch or a second
+   or so has passed. */
+let _talkPin = null;
+function pinTalkTop() {
+  const c = $("#content");
+  if (_talkPin) _talkPin();
+  let live = true;
+  const hold = () => { if (c.scrollTop !== 0) c.scrollTop = 0; };
+  const tick = () => { if (live) { hold(); requestAnimationFrame(tick); } };
+  c.style.overflowY = "hidden";
+  c.scrollTop = 0;
+  c.addEventListener("scroll", hold, { passive: true });
+  requestAnimationFrame(tick);
+  const t1 = setTimeout(() => { c.style.overflowY = ""; hold(); }, 150);
+  const t2 = setTimeout(() => _talkPin && _talkPin(), 1200);
+  _talkPin = () => {
+    live = false;
+    clearTimeout(t1); clearTimeout(t2);
+    c.removeEventListener("scroll", hold);
+    c.style.overflowY = "";
+    _talkPin = null;
+  };
+}
+function talkStep(dir) {
+  const stack = state.tabStacks[state.activeTab];
+  const top = stack && stack[stack.length - 1];
+  if (!top || !top.view.startsWith("talk:")) return false;
+  const t = talkMap[top.view.slice(5)];
+  const list = t ? sessionTalks(sessionMap[t.session_id]) : [];
+  const next = list[list.indexOf(t) + dir];
+  if (!t || list.indexOf(t) < 0 || !next) return false;
+  top.view = "talk:" + next.id;
+  top.scrollY = 0;
+  top.scrollAnchor = null;
+  _replaceNav();
+  saveState();
+  render();
+  const c = $("#content");
+  pinTalkTop();
+  const cls = dir > 0 ? "talk-in-from-below" : "talk-in-from-above";
+  c.classList.remove("talk-in-from-above", "talk-in-from-below");
+  void c.offsetWidth;            // restart the animation on a quick second swipe
+  c.classList.add(cls);
+  setTimeout(() => c.classList.remove(cls), 260);
+  return true;
+}
+(() => {
+  const c = $("#content");
+  let sw = null;
+  const inTalk = () => {
+    const stack = state.tabStacks[state.activeTab];
+    const top = stack && stack[stack.length - 1];
+    return !!(top && top.view.startsWith("talk:"));
+  };
+  const atTop = () => c.scrollTop <= 0;
+  const atEnd = () => c.scrollTop + c.clientHeight >= c.scrollHeight - 1;
+  c.addEventListener("touchstart", (e) => {
+    sw = null;
+    if (_talkPin) _talkPin();      // a new touch has the page again
+    if (e.touches.length !== 1 || !inTalk()) return;
+    // Not from a field (its own text scrolls and selects) or an open menu.
+    if (e.target.closest("textarea, input, select, .add-menu")) return;
+    const p = e.touches[0];
+    sw = { x: p.clientX, y: p.clientY, t: Date.now(), top: atTop(), end: atEnd() };
+  }, { passive: true });
+  c.addEventListener("touchmove", (e) => {
+    if (e.touches.length !== 1) sw = null;        // a pinch is not a swipe
+  }, { passive: true });
+  c.addEventListener("touchcancel", () => { sw = null; }, { passive: true });
+  c.addEventListener("touchend", (e) => {
+    const s = sw; sw = null;
+    if (!s || !inTalk() || !e.changedTouches.length) return;
+    const p = e.changedTouches[0];
+    const dx = p.clientX - s.x, dy = p.clientY - s.y;
+    if (Date.now() - s.t > TALK_SWIPE_MS) return;
+    if (Math.abs(dy) < TALK_SWIPE_MIN || Math.abs(dy) < 1.5 * Math.abs(dx)) return;
+    if (dy < 0 && s.end && atEnd()) talkStep(+1);          // swipe up: next
+    else if (dy > 0 && s.top && atTop()) talkStep(-1);     // swipe down: previous
+  }, { passive: true });
+})();
 
 function canGoBack() {
   const stack = state.tabStacks[state.activeTab];
@@ -15033,11 +15526,24 @@ def _resolve_venue_maps(data: dict) -> None:
             continue
         areas = []
         given = f.get("areas") or []
+        align = _map_align_points(f.get("align"))
         if isinstance(f.get("plan"), dict):
             # This floor names a floor plan in data/ and its areas give a
             # point each: take their outlines from the plan's drawing.
             import venue_map_vector
             given = venue_map_vector.fill_floor(f, DATA_DIR)
+        if f.get("straighten"):
+            # The floor is drawn at a slant: its coordinates are put square.
+            # (fill_floor has done that already for a floor with a plan.)
+            import venue_map_vector
+            quiet = isinstance(f.get("plan"), dict)
+            ways = venue_map_vector.straightener(
+                f["straighten"], (lambda *a: None) if quiet else print)
+            if ways:
+                if not quiet:
+                    given = venue_map_vector.straighten_areas(
+                        [a for a in given if isinstance(a, dict)], ways[0])
+                align = {k: tuple(ways[0](p)) for k, p in align.items()}
         for a in given:
             if not isinstance(a, dict) or a.get("kind") not in _MAP_KINDS:
                 print(f"[map] WARNING: skipped an area of unknown kind "
@@ -15088,7 +15594,7 @@ def _resolve_venue_maps(data: dict) -> None:
         floors.append({"building": str(f.get("building") or "").strip(),
                        "floor": str(f.get("floor") or "").strip(),
                        "areas": areas,
-                       "align": _map_align_points(f.get("align"))})
+                       "align": align})
         for key in ("building_short", "floor_short"):
             shorter = _map_short_names(f.get(key))
             if shorter:
@@ -15187,6 +15693,11 @@ def main() -> None:
     print(f"[title] conference name: {conference_name!r}")
     print(f"[load] {len(_DATA.get('sessions', []))} sessions, "
           f"{len(_DATA.get('talks', []))} talks from data JSON.")
+    n_hid_s = sum(1 for s in _DATA.get("sessions", []) if s.get("hidden"))
+    n_hid_t = sum(1 for t in _DATA.get("talks", []) if t.get("hidden"))
+    if n_hid_s or n_hid_t:
+        print(f"[hidden] {n_hid_s} session(s) and {n_hid_t} talk(s) start "
+              f"off hidden.")
 
     data = enrich_affiliations(_DATA)
 

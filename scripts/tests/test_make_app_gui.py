@@ -145,6 +145,26 @@ def test_make_args_always_sets_both_flags():
         "a", "--force-download", "--force-process"]
 
 
+def test_folder_commands(tmp_path):
+    """With the app given, the first command selects it; the last one opens
+    the folder alone, and is the only one without it."""
+    folder = tmp_path / "demo2026"
+    app = folder / "demo2026_app.html"
+    for system, opener in (("win32", "explorer"), ("darwin", "open"),
+                           ("linux", "xdg-open")):
+        alone = gui.folder_commands(folder, None, system)
+        assert alone == [[opener, str(folder)]]
+        both = gui.folder_commands(folder, app, system)
+        assert len(both) == 2 and both[-1] == alone[0]
+        assert str(folder) not in both[0]
+    assert gui.folder_commands(folder, app, "win32")[0] == [
+        "explorer", "/select,", str(app)]
+    assert gui.folder_commands(folder, app, "darwin")[0] == [
+        "open", "-R", str(app)]
+    assert gui.folder_commands(folder, app, "linux")[0][-2] == (
+        "array:string:" + app.as_uri())
+
+
 def test_find_conferences(tmp_path, monkeypatch):
     """What is listed is what `make_app.py all` builds, private ones too."""
     conferences = tmp_path / "conferences"

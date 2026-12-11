@@ -152,7 +152,7 @@ TALK_TYPES = [
 VENUE_MAPS = [
     {"building": "The Cliff Lodge", "floor": "Lower Level L1",
      "building_short": ["Cliff Lodge", "Cliff"],
-     "floor_short": ["L1"],
+     "floor_short": ["Lower L1"],
      "plan": {"file": "venue_floor_plan.pdf", "page": 2},
      "align": {"west elevators": [250.9, 344.0],
                "east elevators": [454.5, 199.2],
@@ -184,7 +184,7 @@ VENUE_MAPS = [
         {"kind": "entrance", "name": "Main Entrance", "at": [420.6, 289.7]},
     ]},
     {"building": "The Cliff Lodge", "floor": "Lobby Level L",
-     "floor_short": ["Lobby"],
+     "floor_short": ["Lobby L"],
      "plan": {"file": "venue_floor_plan.pdf", "page": 3},
      "align": {"west elevators": [246.8, 375.1],
                "east elevators": [453.0, 226.5],

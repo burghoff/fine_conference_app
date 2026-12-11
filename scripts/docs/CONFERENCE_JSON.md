@@ -95,6 +95,7 @@ inside it. Fields:
 | `presider` | Optional | Presider name(s). Multiple separated by `;` or ` and `. |
 | `presider_aff` | Optional | **RAW** presider affiliation string(s), `;`-separated and positionally aligned to `presider` names. The builder shortens these and may backfill missing ones from papers the presider authored. |
 | `details` | Optional | Free-text **session description** or other helpful information about the session — e.g. a workshop/short-course abstract, an award's purpose, a social event's blurb, or logistics ("posters are A0 portrait; pins provided"). The app renders it as a dedicated **"Details"** section below the session (the way a talk's abstract is shown) and includes it in search. Prefer putting substantive prose here rather than cramming it into `tags`. Many sessions legitimately have none; supply it whenever the program offers a description worth surfacing. |
+| `hidden` | Optional | `true` starts the session off hidden: it and its talks are left out of the lists until the user shows it again from the app's Hidden page. For events that only take up room, such as registration hours or a plain break. |
 | `talks` | **Yes** | The session's talks, in program order — a list of talk objects (see [`talks[]`](#talks)), `[]` for a session with none. This is the order of the talk list inside a session detail. A talk the program lists in two sessions is written under each. |
 
 The builder **adds** `presider_aff_short` and `presider_affs_short` (you do not
@@ -179,6 +180,7 @@ keynote goes in a session of its own. Fields:
 | `paper` | Optional | The talk's full paper, given as a reference into a source PDF: `{ "file": "book.pdf", "pages": [first, last] }`. `file` is **relative to the conference's `data/` directory**; `pages` is a 1-based, inclusive page range. The builder slices those pages out at build time. See [Full paper attachments](#full-paper-attachments). |
 | `status` | Optional | Shown as "Status: ..." unless it is `"sessioned"`. |
 | `withdrawn` | Optional | `true` hides the talk by default (revealed by "Show concluded"). |
+| `hidden` | Optional | `true` starts the talk off hidden, as for a session. Rarely needed: for a break or the like that the program lists as a row inside a session. |
 
 The builder **adds** `inst_shorts`, `speaker_aff`, and `last_aff` (you do not
 supply these).
@@ -307,8 +309,7 @@ non-empty `name`), that block reads:
 ```
 
 Without a curator it is the conference's name over the same count. Below it
-come the buttons (Map, when the conference has a venue map, and Reset), then
-the app's name and author, then the license and copyright note.
+come the app's name and author, then the license and copyright note.
 
 The `<name>, <affiliation>` text links to `link` when one is supplied, and is
 shown as plain (muted) text when it isn't.

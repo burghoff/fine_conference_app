@@ -340,6 +340,17 @@ reusing an existing type is almost always the better call.
   `withdrawn: true`, which the app hides by default behind "Show concluded". In
   other words: content present → keep it, marked withdrawn; content absent → it's
   just a marker, so drop it (don't manufacture an empty "Cancelled" item).
+- **Events that only take up room start off hidden.** Some of a program's
+  non-technical rows are nothing an attendee plans around: the hours of the
+  registration desk or of the exhibition, a coffee break or break (also one
+  held among the exhibitors), a meal that is on your own (not provided by the
+  conference). Keep them, since they are part of the program, but set `hidden:
+  true` on each. The app then leaves them out of its lists from the first time
+  it is opened and lists them on its Hidden page, where the user can show them
+  again. Do not hide an event with something to go to: a reception, a banquet,
+  a meal the conference provides, a poster session, a panel. When in doubt,
+  leave it showing. The builder prints how many items start off hidden; check
+  that number against the program.
 - **Long-form event descriptions go in `details`; bare logistics do not.** When
   the program offers a genuine *description* of an event — a workshop/short-
   course abstract, an award's purpose, a social event's write-up — put that

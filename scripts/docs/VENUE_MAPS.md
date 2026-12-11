@@ -147,7 +147,8 @@ that matters most" in `scripts/AGENTS.md`.
 | `floor` | floor | Recommended | The floor's name as the venue signs it. The picker shows `<building> · <floor>`, in the order the floors are listed. A swipe up on the map, Page Down, or on a computer the up arrow beside the picker, goes to the next floor in that order; a column of marks at the side of the map shows which of them is on screen as a floor arrives, then fades. List a building's floors from the lowest up, so that swiping up goes upstairs. |
 | `building_short` | floor | Optional | Shorter forms of the building's name, from the longest down, such as `["Example Htl", "Example"]`. The picker's bar shows `<building> · <floor>` in full where that fits and otherwise the longest of these that does; the list it opens always gives the full names. Give it once, on any one floor of the building. See "Names too long for the picker". |
 | `floor_short` | floor | Optional | The same for the floor's name, such as `["Upper Mezz."]` or `["L2"]`. In the picker these are tried only after the building's name is at its shortest. They are also what the floor is called beside an arrow that leads to it: see "Arrows to other floors". |
-| `plan` | floor | For outlines from the plan | `{"file": ..., "page": ...}`: the plan's file name in `data/` and the page this floor is drawn on, counting from 1. Optionally `"simplify"`, see "How much detail is kept". |
+| `plan` | floor | For outlines from the plan | `{"file": ..., "page": ...}`: the plan's file name in `data/` and the page this floor is drawn on, counting from 1. Optionally `"simplify"`, see "How much detail is kept", and for a plan that is a line drawing `"lines"`, `"close"`, `"ignore"` and `"gaps"`, see "A plan drawn in lines". |
+| `straighten` | floor | Optional | `{"corners": [...], "size": [w, h]}`, for a floor drawn at a slant. See "A plan drawn at a slant". |
 | `align` | floor | Optional | `{name: [x, y], ...}`: points that sit one above the other on the floors of a building, by which the builder lines those floors up. See "Lining floors up". |
 | `areas` | floor | Yes | The mapped shapes. Order does not matter. |
 | `kind` | area | Yes | One of the seven kinds in the table above. |
@@ -377,6 +378,66 @@ An entrance keeps its `at` as the place of its marker. An area the plan does
 not draw at all (stairs shown only by a symbol, say) can give `points`
 instead, as on a floor mapped by hand.
 
+### A plan drawn in lines
+
+Some plans are line drawings: walls are strokes, nothing is painted, and a
+room is only the white between its walls. Say so with `"lines": True` in
+`plan`. An area's outline is then the space the lines enclose around its
+point:
+
+- **Walls** are every stroke and the edge of every painted shape, except
+  what is painted white and painted shapes the size of a letter or symbol.
+- **Symbols drawn in strokes are not walls either**: a drinking fountain, a
+  column, a door's swing. They are told by being small (no bigger than a
+  letter) and made of six or more strokes joined end to end, so they cut no
+  notch into the hallway they stand in.
+- **Walls drawn in pieces are joined.** A dashed wall, or one with a door
+  left open, is closed where two pieces lie in one line with at most 18
+  thousandths of the page's diagonal between them. `"gaps"` in `plan` sets
+  another width, in plan units. The hatching of stairs and escalators is
+  not joined to anything.
+- **A space has to be enclosed.** One that runs out to the edge of the page
+  is refused, and the build log says the plan's lines do not close around
+  the point. Close it with a line of your own: `"close": [[[x, y], [x, y]],
+  ...]` in `plan`, each a line from one point to another. Use it across the
+  open mouth of a corridor, or where a label interrupts a dividing wall.
+- **Lines that are not walls** split rooms they cross: a leader from a
+  caption, a caption's box, the frame of a stand. Give `"ignore": [[x, y],
+  ...]` in `plan`, a point on each. The line through the point is left out,
+  with the lines joined to it end to end, so one point takes a whole box.
+- **Rooms divided only by a tick** at each wall, as movable walls often are
+  drawn, are cut along the line the ticks lie on.
+- **Stairs and escalators** are the box around their hatching. Two
+  escalators hatched side by side are one box: map them as one area.
+- **A hall** is the space around its point, which stops at every line. Give
+  one `hall` area for each space that people walk through.
+
+Look at the overlay after every change: a line drawing fails by leaking, and
+a room that has leaked into the hall is plain to see there.
+
+### A plan drawn at a slant
+
+A program book may draw floors as seen from above and to one side, so that
+right angles on the floor are not right angles on the page. Give the floor
+`straighten`, and the map is drawn square:
+
+```python
+"straighten": {"corners": [[346.9, 259.9], [421.9, 233.6], [496.5, 355.5]],
+               "size": [173.4, 247.7]},
+```
+
+`corners` are three corners of something on the page that is a rectangle in
+fact, such as a block of rooms: the two ends of its top side, left then
+right, then the bottom end of its right side. `size` is that rectangle's
+true width and height, in any unit; only their ratio is used. Take them from
+a plan drawn square, or from the venue's dimensions.
+
+Everything on the floor is still written in page coordinates, as it reads on
+the survey: `at`, `points`, `to`, `align`, `close`, `ignore`. The builder
+straightens them all. A floor with `straighten` and no `plan` is straightened
+the same way. Floors that one page draws to the same slant take the same
+entry. The overlay draws such a floor as it lies on the page.
+
 ### How much detail is kept
 
 Outlines are simplified as they are taken, to about the detail of a map drawn
@@ -403,8 +464,9 @@ plan's outlines as they are.
 
 ### What it reads
 
-PDF plans only. The drawing has to hold closed shapes: filled areas, or
-outlines drawn closed. Text and pictures on the page are ignored. Some plans
+PDF plans only. The drawing has to hold closed shapes (filled areas, or
+outlines drawn closed), or with `"lines"` walls drawn as lines. Text and
+pictures on the page are ignored. Some plans
 hold the whole drawing twice, the second copy a hair's breadth from the first;
 the first is used.
 

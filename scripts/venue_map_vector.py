@@ -22,6 +22,19 @@ What is taken at a point:
   point is a hall's or a room's (or far larger than the run) and so is not
   the stairs' own.
 
+A plan that is a line drawing, with nothing painted, says "lines" in its
+"plan" entry. An area is then the space its walls enclose around the point:
+the strokes and the edges of what is painted are walls, a wall drawn in
+pieces (dashes, a doorway) is joined across openings no wider than "gaps",
+"close" adds lines of the curator's own, and "ignore" points out lines that
+are not walls. Small symbols (a sign, a drinking fountain, a column) are not
+walls. Rooms divided only by a tick at each wall are cut between the ticks,
+and stairs and escalators are the box around their hatching.
+
+A floor drawn at a slant gives "straighten": three corners of a rectangle as
+the page draws it, and its true size. Its outlines are taken from the plan
+as it reads once straightened, and all its coordinates come back straight.
+
 Every outline is then simplified, so that the map shows rooms and hallways
 and not their doors, closets and wall recesses:
 
@@ -313,7 +326,10 @@ class Plan:
         self.shapes = []
         self.outlines = []
         self.segments = []
+        self.frame = (0.0, 0.0, float(width), float(height))
         self._areas: dict = {}
+        self._walls = None
+        self._spaces: dict = {}
 
     def fill(self, rings, colour="", evenodd: bool = False) -> None:
         """Paint a fill: one closed ring, or several making up one path."""
@@ -513,6 +529,384 @@ def _drop_second_copy(plan) -> None:
                         []).append(s)
         kept.append(s)
     plan.segments = kept
+
+
+# -----------------------------------------------------------------------------
+# A plan drawn in lines
+# -----------------------------------------------------------------------------
+def _blank(colour) -> bool:
+    """Whether a colour is the page's own: white, in any colour space."""
+    import re
+    if isinstance(colour, (tuple, list)):
+        colour = colour[-1]
+    nums = [float(x) for x in re.findall(r"-?\d+(?:\.\d+)?", str(colour))]
+    if len(nums) == 4:
+        return max(nums) <= 0.01
+    return len(nums) in (1, 3) and min(nums) >= 0.99
+
+
+def _wall_lines(plan) -> list:
+    """What a plan drawn in lines shows as walls, as [((x, y), (x, y)), ...]:
+    every stroke, and the edge of every filled shape that is not the page's
+    own colour. Filled shapes no bigger than a letter or a symbol are left
+    out, unless they are a thin straight bar (a short wall drawn as a filled
+    shape); so is anything painted white."""
+    if plan._walls is None:
+        u = plan.unit
+        least = 12 * u
+
+        def bar(ring):
+            if len(ring) != 4:
+                return False
+            (ax, ay), (bx, by), (cx, cy) = ring[:3]
+            one, two = math.hypot(bx - ax, by - ay), math.hypot(cx - bx, cy - by)
+            square = abs((bx - ax) * (cx - bx) + (by - ay) * (cy - by))
+            return (min(one, two) <= 1.2 * u and max(one, two) >= 3 * u
+                    and square <= 0.05 * one * two)
+
+        out = []
+        for s in plan.segments:
+            if s["style"][2] and not _blank(s["style"][1]):
+                out.append((s["a"], s["b"]))
+        for s in plan.shapes:
+            if _blank(s["colour"]):
+                continue
+            x0, y0, x1, y1 = s["geom"].bounds
+            if max(x1 - x0, y1 - y0) <= least and not bar(s["ring"]):
+                continue
+            for part in getattr(s["geom"], "geoms", [s["geom"]]):
+                if part.geom_type != "Polygon":
+                    continue
+                for ring in (part.exterior, *part.interiors):
+                    pts = list(ring.coords)
+                    out += [(a, b) for a, b in zip(pts, pts[1:]) if a != b]
+        plan._walls = out
+    return plan._walls
+
+
+def _bridges(lines, gap: float, u: float) -> list:
+    """Lines across the openings of walls that are drawn in pieces: one
+    between every two pieces that lie end to end on one straight line with no
+    more than `gap` between them (the dashes of a movable wall, a doorway)."""
+    import numpy as np
+    import shapely
+    from shapely import STRtree
+    if not lines or gap <= 0:
+        return []
+    a = np.array([ln[0] for ln in lines], dtype=float)
+    b = np.array([ln[1] for ln in lines], dtype=float)
+    length = np.hypot(*(b - a).T)
+    keep = length > 0.5 * u
+    a, b, length = a[keep], b[keep], length[keep]
+    n = len(a)
+    if n < 2:
+        return []
+    t = (b - a) / length[:, None]
+    # Each end, the other end of its piece, and the way the line runs on.
+    end = np.vstack([a, b])
+    other = np.vstack([b, a])
+    out = np.vstack([-t, t])
+    owner = np.concatenate([np.arange(n), np.arange(n)])
+    span = np.concatenate([length, length])
+    slack = 0.4 * u
+    probes = shapely.buffer(
+        shapely.linestrings(np.stack([end, end + gap * out], axis=1)),
+        slack, cap_style="flat")
+    tree = STRtree(shapely.points(end))
+    i, j = tree.query(probes, predicate="intersects")
+    ok = owner[i] != owner[j]
+    i, j = i[ok], j[ok]
+    reach = end[j] - end[i]
+    along = (reach * out[i]).sum(axis=1)
+    # End to end: the other piece starts ahead and runs on the same way.
+    ahead = ((other[j] - end[j]) * out[i]).sum(axis=1)
+    ok = (along > 1e-6) & (along <= gap) & (ahead > 0)
+    # On one line: both ends of the shorter piece lie on the longer one's.
+    lead = np.where(span[i] >= span[j], i, j)
+    rest = np.where(span[i] >= span[j], j, i)
+
+    def off(p, k):
+        d = p - end[k]
+        return np.abs(d[:, 0] * out[k][:, 1] - d[:, 1] * out[k][:, 0])
+
+    ok &= (off(end[rest], lead) <= slack) & (off(other[rest], lead) <= slack)
+    ok &= i < j
+    return [((float(p[0]), float(p[1])), (float(q[0]), float(q[1])))
+            for p, q in zip(end[i[ok]], end[j[ok]])]
+
+
+def _spaces(plan, walls, gap: float):
+    """The spaces the lines `walls` enclose: (parts, r), the page less the
+    walls widened by r on either side, cut into its separate pieces. Openings
+    up to `gap` wide in a wall drawn in pieces are closed."""
+    key = (round(gap, 3), id(walls))
+    if key not in plan._spaces:
+        import numpy as np
+        import shapely
+        u = plan.unit
+        r = 0.75 * u
+        lines = list(walls)
+        # Hatching is not a wall in pieces: a stroke of it that happens to
+        # lie in line with a wall nearby is not joined to that wall.
+        hatches = _hatches(plan)
+        plain = lines
+        if hatches and lines:
+            inside = shapely.contains(
+                shapely.union_all(hatches).buffer(0.5 * u),
+                shapely.linestrings(np.array(lines, dtype=float)))
+            plain = [ln for ln, hatch in zip(lines, inside) if not hatch]
+        lines += _bridges(plain, gap, u)
+        x0, y0, x1, y1 = plan.frame
+        page = shapely.box(x0, y0, x1, y1)
+        if lines:
+            walls = shapely.union_all(shapely.buffer(
+                shapely.linestrings(np.array(lines, dtype=float)), r,
+                cap_style="square", join_style="mitre"))
+            page = page.difference(walls)
+        parts = [q for q in getattr(page, "geoms", [page])
+                 if q.geom_type == "Polygon" and not q.is_empty]
+        plan._spaces[key] = (parts, r)
+    return plan._spaces[key]
+
+
+def _symbols(lines, u: float) -> set:
+    """Which of `lines` (by position in the list) make up symbols and not
+    walls: a run of six or more lines joined end to end that is no bigger
+    than a letter. A drinking fountain, a door's swing and a figure on a
+    sign are drawn so; a wall is longer, and a dash or a tick is one line."""
+    ends = {}
+    for n, ln in enumerate(lines):
+        for x, y in ln:
+            ends.setdefault((round(x, 1), round(y, 1)), []).append(n)
+    seen, out = set(), set()
+    for start in range(len(lines)):
+        if start in seen:
+            continue
+        seen.add(start)
+        todo, run = [start], []
+        while todo:
+            n = todo.pop()
+            run.append(n)
+            for x, y in lines[n]:
+                for m in ends[(round(x, 1), round(y, 1))]:
+                    if m not in seen:
+                        seen.add(m)
+                        todo.append(m)
+        if len(run) < 6:
+            continue
+        xs = [x for n in run for x, _ in lines[n]]
+        ys = [y for n in run for _, y in lines[n]]
+        if max(max(xs) - min(xs), max(ys) - min(ys)) <= 16 * u:
+            out.update(run)
+    return out
+
+
+def _walls_of(plan, close, ignore) -> list:
+    """The plan's walls as one floor reads them: with the curator's own lines
+    (`close`), without the symbols drawn on it, and without what is drawn
+    through a point of `ignore`: the line there and the lines joined to it
+    end to end, which make up one thing drawn (a leader from a caption, the
+    frame of a stand)."""
+    key = ("walls", tuple(close), tuple(ignore))
+    if key not in plan._spaces:
+        if "plain" not in plan._spaces:
+            lines = _wall_lines(plan)
+            symbols = _symbols(lines, plan.unit)
+            plan._spaces["plain"] = [ln for n, ln in enumerate(lines)
+                                     if n not in symbols]
+        lines = plan._spaces["plain"]
+        if ignore:
+            reach = plan.unit
+            ends = {}
+            for n, ln in enumerate(lines):
+                for x, y in ln:
+                    ends.setdefault((round(x, 1), round(y, 1)), []).append(n)
+            out = {n for n, ln in enumerate(lines)
+                   if any(_nearest_on_segment(p, ln[0], ln[1])[1] <= reach
+                          for p in ignore)}
+            todo = list(out)
+            while todo:
+                for x, y in lines[todo.pop()]:
+                    for n in ends[(round(x, 1), round(y, 1))]:
+                        if n not in out:
+                            out.add(n)
+                            todo.append(n)
+            lines = [ln for n, ln in enumerate(lines) if n not in out]
+        plan._spaces[key] = list(lines) + list(close)
+    return plan._spaces[key]
+
+
+def _space_at(plan, p, walls, gap: float):
+    """The space the lines `walls` enclose around p, as _area_at gives an
+    area. None when p is on a line. A space that runs out to the edge of the
+    page is not enclosed, and comes back as {"open": True}."""
+    from shapely.geometry import Point
+    parts, r = _spaces(plan, walls, gap)
+    spot = Point(p)
+    for k, part in enumerate(parts):
+        if part.contains(spot):
+            break
+    else:
+        return None
+    x0, y0, x1, y1 = plan.frame
+    bx = part.bounds
+    edge = 1e-6
+    if (bx[0] <= x0 + edge or bx[1] <= y0 + edge
+            or bx[2] >= x1 - edge or bx[3] >= y1 - edge):
+        return {"open": True}
+    key = ("space", id(parts), k)
+    if key not in plan._areas:
+        geom = part.buffer(r, join_style=2)
+        whole = [q for q in getattr(geom, "geoms", [geom])
+                 if q.geom_type == "Polygon" and q.contains(spot)]
+        plan._areas[key] = ({"geom": whole[0], "top": key, "of": {key}}
+                            if whole else None)
+    return plan._areas[key]
+
+
+def _hatches(plan) -> list:
+    """The patches of hatching on a plan in lines, which is how it draws
+    stairs and escalators: strokes set so close that, widened a little, they
+    run together. Walls, being single lines, do not."""
+    import numpy as np
+    import shapely
+    u = plan.unit
+    if "hatch" not in plan._spaces:
+        lines = _wall_lines(plan)
+        patches = []
+        if lines:
+            inked = shapely.union_all(shapely.buffer(
+                shapely.linestrings(np.array(lines, dtype=float)), 1.25 * u,
+                cap_style="flat"))
+            solid = inked.buffer(-2 * u).buffer(2 * u)
+            patches = [q for q in getattr(solid, "geoms", [solid])
+                       if q.geom_type == "Polygon"
+                       and q.area > 16 * u * u]
+        plan._spaces["hatch"] = patches
+    return plan._spaces["hatch"]
+
+
+def _hatch_at(plan, p):
+    """The box around the hatching at p (see _hatches). None when there is
+    no such patch at p or within a few units of it."""
+    from shapely.geometry import Point
+    u = plan.unit
+    spot = Point(p)
+    near = [(q.distance(spot), q) for q in _hatches(plan)]
+    near = [t for t in near if t[0] <= 4 * u]
+    if not near:
+        return None
+    patch = min(near, key=lambda t: t[0])[1]
+    box = patch.minimum_rotated_rectangle
+    if box.geom_type != "Polygon" or patch.area < 0.5 * box.area:
+        return None
+    return _clean(list(box.exterior.coords))
+
+
+# -----------------------------------------------------------------------------
+# A plan drawn at a slant
+# -----------------------------------------------------------------------------
+def straightener(spec, log=print):
+    """The two ways across a floor's "straighten" entry: (onto the straight
+    floor, back onto the page), each a function of a point; or None when the
+    floor has none, or it cannot be used.
+
+    The entry names three corners of something on the page that is really a
+    rectangle, and that rectangle's true width and height:
+    {"corners": [[x, y], [x, y], [x, y]], "size": [w, h]}. The first two
+    corners are the ends of its top side, left then right, and the third is
+    the bottom end of its right side. The floor is then drawn so that this
+    rectangle is one, upright, with its first corner where it was and its top
+    side the length it had on the page."""
+    if spec is None:
+        return None
+    try:
+        (ax, ay), (bx, by), (cx, cy) = [
+            (float(p[0]), float(p[1])) for p in spec["corners"]]
+        w, h = float(spec["size"][0]), float(spec["size"][1])
+    except (KeyError, IndexError, TypeError, ValueError):
+        log('[map] WARNING: "straighten" needs "corners" (three points) and '
+            '"size" (width and height); left as drawn')
+        return None
+    e1x, e1y, e2x, e2y = bx - ax, by - ay, cx - bx, cy - by
+    det = e1x * e2y - e1y * e2x
+    top = math.hypot(e1x, e1y)
+    if w <= 0 or h <= 0 or top == 0 or abs(det) < 1e-9 * top * top:
+        log('[map] WARNING: the "straighten" corners do not span a '
+            'rectangle; left as drawn')
+        return None
+    side = top * h / w
+    # The matrix that takes e1 to (top, 0) and e2 to (0, side).
+    m00, m01 = top * e2y / det, -top * e2x / det
+    m10, m11 = -side * e1y / det, side * e1x / det
+    inv = m00 * m11 - m01 * m10
+
+    def onto(p):
+        x, y = p[0] - ax, p[1] - ay
+        return (ax + m00 * x + m01 * y, ay + m10 * x + m11 * y)
+
+    def back(p):
+        x, y = p[0] - ax, p[1] - ay
+        return (ax + (m11 * x - m01 * y) / inv, ay + (m00 * y - m10 * x) / inv)
+
+    return onto, back
+
+
+def straighten_areas(areas, move, places: int = 1) -> list:
+    """The areas with every coordinate they carry put through `move`."""
+    def at(p):
+        x, y = move((float(p[0]), float(p[1])))
+        return [round(x, places), round(y, places)]
+
+    def is_point(p):
+        return (isinstance(p, (list, tuple)) and len(p) == 2
+                and all(isinstance(v, (int, float)) and not isinstance(v, bool)
+                        for v in p))
+
+    out = []
+    for a in areas:
+        if not isinstance(a, dict):
+            out.append(a)
+            continue
+        a = dict(a)
+        if isinstance(a.get("points"), (list, tuple)):
+            a["points"] = [at(p) if is_point(p) else p for p in a["points"]]
+        if isinstance(a.get("holes"), (list, tuple)):
+            a["holes"] = [[at(p) if is_point(p) else p for p in h]
+                          if isinstance(h, (list, tuple)) else h
+                          for h in a["holes"]]
+        if is_point(a.get("at")):
+            a["at"] = at(a["at"])
+        if isinstance(a.get("to"), dict):
+            a["to"] = {k: at(v) if is_point(v) else v
+                       for k, v in a["to"].items()}
+        out.append(a)
+    return out
+
+
+def _straight_plan(plan, onto, key):
+    """The plan as it reads once straightened."""
+    made = plan._spaces.get(("straight", key))
+    if made is None:
+        made = Plan(plan.width, plan.height)
+        corners = [onto(c) for c in ((0, 0), (plan.width, 0),
+                                     (plan.width, plan.height),
+                                     (0, plan.height))]
+        x0, y0, x1, y1 = _bbox(corners)
+        made.frame = (x0 - 1, y0 - 1, x1 + 1, y1 + 1)
+        from shapely.ops import transform
+        for s in plan.shapes:
+            geom = transform(lambda x, y, z=None: onto((x, y)), s["geom"])
+            made.shapes.append({"geom": geom, "area": geom.area,
+                                "colour": s["colour"],
+                                "ring": [onto(p) for p in s["ring"]]})
+        for o in plan.outlines:
+            ring = [onto(p) for p in o["ring"]]
+            made.outlines.append({"ring": ring, "area": _area(ring)})
+        for s in plan.segments:
+            made.segments.append(dict(s, a=onto(s["a"]), b=onto(s["b"])))
+        plan._spaces[("straight", key)] = made
+    return made
 
 
 # -----------------------------------------------------------------------------
@@ -758,11 +1152,12 @@ def _strokes_at(plan, p):
             for a, c in ((a0, c0), (a1, c0), (a1, c1), (a0, c1))]
 
 
-def _dividers(plan, ring):
+def _dividers(plan, ring, lines=None):
     """Straight lines the plan draws across the shape from wall to wall, the
     longest first, each as the two points where it meets the outline. A line
     drawn in pieces (dashes, or a gap for a door) counts as one, and a line
-    that runs on past the outline is cut off at it."""
+    that runs on past the outline is cut off at it. `lines` are the lines to
+    look among, where those are not the plan's strokes alone."""
     u = plan.unit
     tol = 1.5 * u
     n = len(ring)
@@ -770,8 +1165,11 @@ def _dividers(plan, ring):
     pad = 6 * u
 
     segs = []
-    for s in plan.segments:
-        a, b = s["a"], s["b"]
+    ticks = lines is not None
+    marks = []
+    if lines is None:
+        lines = [(s["a"], s["b"]) for s in plan.segments]
+    for a, b in lines:
         if (max(a[0], b[0]) < x0 - pad or min(a[0], b[0]) > x1 + pad
                 or max(a[1], b[1]) < y0 - pad or min(a[1], b[1]) > y1 + pad):
             continue
@@ -825,8 +1223,9 @@ def _dividers(plan, ring):
         lo, hi = min(reach) - tol, max(reach) + tol
         if hi - lo < 6 * u:
             continue
-        # Where the line meets the outline, within the stretch it is drawn.
-        meets = []
+        # Where the line meets the outline: within the stretch it is drawn,
+        # and anywhere along it.
+        meets, every = [], []
         for k in range(n):
             p, q = ring[k], ring[(k + 1) % n]
             ex, ey = q[0] - p[0], q[1] - p[1]
@@ -835,19 +1234,38 @@ def _dividers(plan, ring):
                 continue
             t = ((p[0] - ox) * ey - (p[1] - oy) * ex) / den
             w = ((p[0] - ox) * ty - (p[1] - oy) * tx) / den
-            if -1e-9 <= w <= 1 + 1e-9 and lo <= t <= hi:
-                meets.append(t)
-        meets.sort()
-        for t1, t2 in zip(meets, meets[1:]):
-            if t2 - t1 <= 6 * u:
-                continue
+            if -1e-9 <= w <= 1 + 1e-9:
+                every.append(t)
+                if lo <= t <= hi:
+                    meets.append(t)
+
+        def across(t1, t2):
             tm = (t1 + t2) / 2
             mid = (ox + tm * tx, oy + tm * ty)
-            if _inside(mid, ring) and _nearest_edge(mid, ring)[0] > tol:
+            return _inside(mid, ring) and _nearest_edge(mid, ring)[0] > tol
+
+        meets.sort()
+        for t1, t2 in zip(meets, meets[1:]):
+            if t2 - t1 > 6 * u and across(t1, t2):
                 out.append((t2 - t1, (ox + t1 * tx, oy + t1 * ty),
                             (ox + t2 * tx, oy + t2 * ty)))
+        if not ticks:
+            continue
+        # A plan in lines may mark a dividing wall by a tick at one side of
+        # the room, or at each: a line that starts at the outline, runs in a
+        # little way and stops. It stands for the wall it starts.
+        every.sort()
+        for t1, t2 in zip(every, every[1:]):
+            if t2 - t1 <= 6 * u or (lo <= t1 and t2 <= hi):
+                continue
+            drawn = max(min(hi, t2) - t1 if lo <= t1 + tol else 0.0,
+                        t2 - max(lo, t1) if hi >= t2 - tol else 0.0)
+            if drawn >= 4 * u and across(t1, t2):
+                marks.append((drawn, (ox + t1 * tx, oy + t1 * ty),
+                              (ox + t2 * tx, oy + t2 * ty)))
     out.sort(key=lambda t: -t[0])
-    return [(a, b) for _, a, b in out]
+    marks.sort(key=lambda t: -t[0])
+    return [(a, b) for _, a, b in out + marks]
 
 
 def _cut(ring, a, b, tol):
@@ -866,13 +1284,13 @@ def _cut(ring, a, b, tol):
     return one, two, qa, qb
 
 
-def _share(plan, ring, seeds):
+def _share(plan, ring, seeds, lines=None):
     """Cut a shape that several rooms point into along its dividers. Returns
     one (ring, shared corners) per seed, in order; rooms the plan draws no
     divider between come back with the same ring."""
     pieces = [(ring, [])]
     total = _area(ring)
-    for a, b in _dividers(plan, ring):
+    for a, b in _dividers(plan, ring, lines):
         if all(sum(_inside(s, r) for s in seeds) <= 1 for r, _ in pieces):
             break
         nxt = []
@@ -914,13 +1332,60 @@ def _round(ring):
     return [[round(x, 1), round(y, 1)] for x, y in ring]
 
 
-def fill_floor(floor: dict, data_dir, log=print) -> list:
+def _lines_of(raw) -> list:
+    """The curator's own lines, [[[x, y], [x, y]], ...], without what is
+    unusable."""
+    out = []
+    for ln in raw if isinstance(raw, (list, tuple)) else ():
+        try:
+            (ax, ay), (bx, by) = ln
+            a, b = (float(ax), float(ay)), (float(bx), float(by))
+        except (TypeError, ValueError):
+            continue
+        if a != b:
+            out.append((a, b))
+    return out
+
+
+def _points_of(raw) -> list:
+    """The curator's own points, [[x, y], ...], without what is unusable."""
+    out = []
+    for p in raw if isinstance(raw, (list, tuple)) else ():
+        try:
+            x, y = p
+            out.append((float(x), float(y)))
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def fill_floor(floor: dict, data_dir, log=print, straight: bool = True) -> list:
     """The floor's areas, with an outline worked out for each one that names
     only a point. `floor` is one entry of a venue map that has a "plan"; the
     plan file is looked for in `data_dir`. Areas that already have "points",
     and entrances, pass through as they are. An area whose outline can't be
-    found comes back without one, and a line is logged."""
+    found comes back without one, and a line is logged.
+
+    A floor with a "straighten" entry comes back straightened, every
+    coordinate of its areas with it; with `straight` false it comes back as
+    it lies on the page, for drawing over the plan."""
     areas = [dict(a) for a in floor.get("areas") or [] if isinstance(a, dict)]
+    ways = straightener(floor.get("straighten"), log)
+    done = _fill_floor(floor, areas, data_dir, log, ways)
+    if ways and straight:
+        # What was not taken from the plan is still as the curator wrote it.
+        return [a if a.pop("_straight", False)
+                else straighten_areas([a], ways[0])[0] for a in done]
+    if ways:
+        return [straighten_areas([a], ways[1], 2)[0]
+                if a.pop("_straight", False) else a for a in done]
+    return done
+
+
+def _fill_floor(floor: dict, areas: list, data_dir, log, ways) -> list:
+    """fill_floor's work. With `ways`, the outlines are taken from the plan
+    as it reads once straightened; an area given one is marked "_straight",
+    and everything else is left as it was."""
     spec = floor.get("plan")
     if not isinstance(spec, dict) or not spec.get("file"):
         return areas
@@ -939,6 +1404,7 @@ def fill_floor(floor: dict, data_dir, log=print) -> list:
     wanted = [(i, p) for i, p in wanted if p]
     if not wanted:
         return areas
+    seeds = dict(wanted)                    # as the curator wrote them
     label = " / ".join(x for x in (str(floor.get("building") or "").strip(),
                                    str(floor.get("floor") or "").strip()) if x)
     path = Path(data_dir) / str(spec["file"]) if data_dir else None
@@ -953,9 +1419,37 @@ def fill_floor(floor: dict, data_dir, log=print) -> list:
     plan = _plan_for(path, page)
     if plan is None:
         return areas
+    close = _lines_of(spec.get("close"))
+    ignore = _points_of(spec.get("ignore"))
+    if ways:
+        key = repr(floor.get("straighten"))
+        plan = _straight_plan(plan, ways[0], key)
+        wanted = [(i, ways[0](p)) for i, p in wanted]
+        close = [(ways[0](a), ways[0](b)) for a, b in close]
+        ignore = [ways[0](p) for p in ignore]
 
-    # What the plan shows at each point.
-    found = {i: _area_at(plan, p) for i, p in wanted}
+    # What the plan shows at each point: the shape painted there or, on a
+    # plan drawn in lines, the space its lines enclose.
+    in_lines = spec.get("lines") is True
+    walls = None
+    if in_lines:
+        gap = spec.get("gaps")
+        if (not isinstance(gap, (int, float)) or isinstance(gap, bool)
+                or gap < 0):
+            gap = 18 * plan.unit
+        walls = _walls_of(plan, close, ignore)
+        found = {i: _space_at(plan, p, walls, gap) for i, p in wanted}
+        for i, p in wanted:
+            if found[i] and found[i].get("open"):
+                a = areas[i]
+                if a.get("kind") not in _STROKE_KINDS:
+                    log(f"[map] WARNING: {label}: the plan's lines do not "
+                        f"close around {list(seeds[i])} "
+                        f"({a.get('name') or a.get('kind')}); the space "
+                        "runs off the page")
+                found[i] = None
+    else:
+        found = {i: _area_at(plan, p) for i, p in wanted}
     floors = set()
     for i, _ in wanted:
         if found[i] and areas[i].get("kind") in ("hall", "room"):
@@ -963,13 +1457,17 @@ def fill_floor(floor: dict, data_dir, log=print) -> list:
     boxes: dict = {}
     for i, p in wanted:
         a, got = areas[i], found[i]
-        box = _strokes_at(plan, p) if a.get("kind") in _STROKE_KINDS else None
-        if box and (got is None or got["top"] in floors
+        box = None
+        if a.get("kind") in _STROKE_KINDS:
+            box = (_hatch_at(plan, p) if in_lines else None) or _strokes_at(
+                plan, p)
+        if box and (in_lines or got is None or got["top"] in floors
                     or got["geom"].area > 30 * _area(box)):
             boxes[i] = box
         elif got is None:
             log(f"[map] WARNING: {label}: the plan draws nothing closed "
-                f"around {list(p)} ({a.get('name') or a.get('kind')})")
+                f"around {list(seeds[i])} "
+                f"({a.get('name') or a.get('kind')})")
     taken = [i for i, _ in wanted if i in boxes or found[i]]
     if not taken:
         return areas
@@ -1010,7 +1508,7 @@ def fill_floor(floor: dict, data_dir, log=print) -> list:
         if len(members) == 1:
             picks[first] = (ring, [], [])
             continue
-        parts = _share(plan, ring, [p for _, p in members])
+        parts = _share(plan, ring, [p for _, p in members], walls)
         for (i, _), (piece, corners) in zip(members, parts):
             picks[i] = (piece, [], corners)
         for n, (i, _) in enumerate(members):
@@ -1031,4 +1529,6 @@ def fill_floor(floor: dict, data_dir, log=print) -> list:
         if hs:
             a["holes"] = hs
         a.pop("at", None)
+        if ways:
+            a["_straight"] = True
     return areas
