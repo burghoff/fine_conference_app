@@ -166,6 +166,10 @@ def _bootstrap_bs4() -> None:
 # Conference name
 # =============================================================================
 CONFERENCE_NAME = "ECIO 2026"
+# The time zone the program's times are in: the one the conference is held
+# in. It goes out as "timezone", and tells the app what "now" is on a device
+# whose clock is set to another zone.
+CONFERENCE_TIMEZONE = "Europe/Zurich"
 
 # Curator credit shown at the bottom of the About section in the built app.
 # Schema (per CONFERENCE_JSON.md): {name, affiliation?, link?}. Leave `name`
@@ -4057,6 +4061,7 @@ def main() -> None:
     # ---- Assemble final JSON ------------------------------------------------
     data = {
         "conference_name": CONFERENCE_NAME,
+        "timezone": CONFERENCE_TIMEZONE,
         "sessions": sessions_out,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,

@@ -35,6 +35,7 @@ get a working app. The keys below are the contract.
 ```json
 {
   "conference_name": "CLEO 2026",
+  "timezone": "America/New_York",
   "curator": { ... },
   "sessions": [
     { ..., "talks": [ ... ] }
@@ -48,6 +49,7 @@ get a working app. The keys below are the contract.
 | Key | Required | Purpose |
 |-----|----------|---------|
 | `conference_name` | Recommended | Page `<title>`, the "My Notes" export header, and the Sessions/Talks page headings (rendered as `"<name> Sessions"` / `"<name> Talks"`). Falls back to `"Conference"` if missing or empty. |
+| `timezone` | Recommended | The time zone the program's times are in: the one the conference is held in, as an IANA name (`"America/Chicago"`, `"Europe/Zurich"`). See [Timestamps](#timestamps). |
 | `curator` | Optional | Curator credit shown at the top of the About section, with the conference's name. Omit (or leave the name empty) to show the conference's name without one. |
 | `sessions` | **Yes** | The list of sessions, in program order. Each session carries its own talks (see [`sessions[]`](#sessions)); there is no separate list of talks. |
 | `session_types` | Optional | Type registry and colors for the Sessions tab. Built-in defaults used if absent. |
@@ -66,6 +68,30 @@ characters (`YYYY-MM-DD`), so that prefix must be a real calendar date.
 Items with no timestamps still load (they are treated as undated and pass
 through filters), but they will not sort or group by time, will not appear
 under "Now", and cannot be hidden as "past".
+
+### Whose clock the times are on
+
+A program gives its times on the clock of the place the conference is held,
+and so does this file: write each time as the program prints it, with no
+offset. The app shows those times unchanged on every device. A talk the
+program lists at 14:40 reads 14:40 for someone at the conference and for
+someone looking in from another continent.
+
+What depends on the viewer is "now": which items are under "Now", and which
+have concluded. Give the conference's time zone in the top-level `timezone`,
+as an IANA name, and the app works "now" out on the conference's clock,
+whatever zone the device is set to (a laptop still on home time, say). On
+such a device the About section also says that the times are the
+conference's. A name carries the zone's daylight-saving rules with it, so use
+one (`"America/Denver"`), not an abbreviation or a fixed offset.
+
+Without `timezone` the app takes the device's own clock for the
+conference's, which is right only on a device set to the conference's zone.
+The builder says so when it builds.
+
+A timestamp that does carry an offset names an instant, not a clock time.
+With `timezone` set, the app turns it into the conference's clock time when
+it loads; without it, the time shows in each viewer's own zone.
 
 ## Color tokens
 

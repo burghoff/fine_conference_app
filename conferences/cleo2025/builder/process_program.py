@@ -72,6 +72,11 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+# The time zone the program's times are in: the one the conference is held
+# in. It goes out as "timezone", and tells the app what "now" is on a device
+# whose clock is set to another zone.
+CONFERENCE_TIMEZONE = "America/Los_Angeles"
+
 
 # -----------------------------------------------------------------------------
 # Tiny verbose logger.
@@ -2004,6 +2009,7 @@ def build_conference_data(conference_name: str,
 
     return {
         "conference_name": conference_name or "",
+        "timezone": CONFERENCE_TIMEZONE,
         "sessions": sorted(sessions,
                            key=lambda s: (s["start_ts"] or "")),
         "session_types": SESSION_TYPE_REGISTRY,

@@ -93,6 +93,10 @@ OUTPUT_JSON = SCRIPT_DIR / "conference_data.json"
 # Display name; derived at runtime from the book's welcome page when that
 # page reads "... WELCOME TO <ACRONYM> <YEAR>", else this fallback.
 CONFERENCE_NAME = "IEDM 2026"
+# The time zone the program's times are in: the one the conference is held
+# in. It goes out as "timezone", and tells the app what "now" is on a device
+# whose clock is set to another zone.
+CONFERENCE_TIMEZONE = "America/Los_Angeles"
 
 # Optional curator credit (schema: {name, affiliation?, link?}). None omits
 # the line entirely.
@@ -1393,6 +1397,7 @@ def main() -> None:
 
     data = {
         "conference_name": name,
+        "timezone": CONFERENCE_TIMEZONE,
         "sessions": sessions_out,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,

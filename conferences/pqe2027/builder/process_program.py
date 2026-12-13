@@ -103,6 +103,10 @@ OUTPUT_JSON = SCRIPT_DIR / "conference_data.json"
 # headings. Derived at runtime from the Program page's own heading when the
 # downloader's page JSON is present; this is the fallback.
 CONFERENCE_NAME = "PQE 2027"
+# The time zone the program's times are in: the one the conference is held
+# in. It goes out as "timezone", and tells the app what "now" is on a device
+# whose clock is set to another zone.
+CONFERENCE_TIMEZONE = "America/Denver"
 
 # Optional curator credit (schema: {name, affiliation?, link?}). None omits the
 # line entirely.
@@ -1078,6 +1082,7 @@ def main() -> None:
 
     data = {
         "conference_name": derive_conference_name(),
+        "timezone": CONFERENCE_TIMEZONE,
         "sessions": prog.sessions,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,

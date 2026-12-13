@@ -70,6 +70,9 @@ What IS fine in source code:
   fallback the user can review; keep it to that one place. It ends up as
   `conference_name` in the JSON output. (See "Keep platform and conference
   identity out of scripts" below.)
+- The time zone the program's times are in, as a single top-level constant
+  (e.g. `CONFERENCE_TIMEZONE = "America/Chicago"`). It ends up as `timezone`
+  in the JSON output.
 
 If you're tempted to write a fixture, mock, or "default" that contains program
 content, stop. That belongs in `data/`, in a file the user supplies or the
@@ -245,6 +248,16 @@ identifiers.
      [Standard session and talk types](#standard-session-and-talk-types) below.
      Do not invent new type names or colors — map the conference's real
      program onto the seven canonical types.
+   - Names the time zone the program's times are in, as `timezone`. A program
+     prints its times on the clock of the place the conference is held, so
+     find out where that is (the program or the conference's site says) and
+     give that place's zone as an IANA name in one top-level constant, e.g.
+     `CONFERENCE_TIMEZONE = "Europe/Zurich"`. Write the times themselves as
+     printed, with no offset. The app shows them unchanged everywhere and
+     uses the zone to tell what "now" is on a device set to another one. If
+     the program is on some other clock (an online meeting that prints UTC,
+     say), name that. If you cannot tell where the conference is held, ask;
+     do not guess.
 
 5. **Verify with `make_app.py`.** From the repo root:
 
@@ -619,6 +632,8 @@ Other examples, in rough order of complexity:
 - [ ] If the sources are public web pages, the user has been told which URLs to
       save to the Wayback Machine (see "Recommend archiving the program
       pages").
+- [ ] The build prints `[time] program times are in <zone>`, and the zone is
+      the one the conference is held in.
 - [ ] The built app (`<slug>_app.html`) is the only file in
       `conferences/<slug>/`: everything else is in its `builder/` or its
       `data/`.

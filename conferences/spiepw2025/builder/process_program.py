@@ -93,6 +93,10 @@ OUTPUT_JSON = SCRIPT_DIR / "conference_data.json"
 
 # The single obvious top-level constant the curator may want to review/edit.
 CONFERENCE_NAME = "Photonics West 2025"
+# The time zone the program's times are in: the one the conference is held
+# in. It goes out as "timezone", and tells the app what "now" is on a device
+# whose clock is set to another zone.
+CONFERENCE_TIMEZONE = "America/Los_Angeles"
 
 # Optional curator credit shown at the bottom of the app's About section.
 # Set to a {"name", "affiliation"?, "link"?} dict to show one; None omits it.
@@ -1496,6 +1500,7 @@ def run(pdf_path: Path) -> dict:
             _t["code"] = (_t.get("number") or "").strip()
     out = {
         "conference_name": CONFERENCE_NAME,
+        "timezone": CONFERENCE_TIMEZONE,
         "session_types": _with_rgb(SESSION_TYPES),
         "talk_types": _with_rgb(TALK_TYPES),
         "sessions": sessions,

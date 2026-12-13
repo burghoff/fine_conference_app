@@ -90,6 +90,10 @@ DIRECTIONS_HTML_IN = DATA_DIR / "directions.html"  # optional enrichment
 JSON_OUT = SCRIPT_DIR / "conference_data.json"
 
 CONFERENCE_NAME = "OTST 2026"
+# The time zone the program's times are in: the one the conference is held
+# in. It goes out as "timezone", and tells the app what "now" is on a device
+# whose clock is set to another zone.
+CONFERENCE_TIMEZONE = "America/New_York"
 YEAR = 2026
 
 # The app author (credited in the builder's About panel) is mislabeled in the
@@ -781,6 +785,7 @@ def build_conference_data() -> dict:
 
     data = {
         "conference_name": CONFERENCE_NAME,
+        "timezone": CONFERENCE_TIMEZONE,
         "sessions": sessions,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,

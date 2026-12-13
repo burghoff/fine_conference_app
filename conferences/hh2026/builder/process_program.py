@@ -86,6 +86,10 @@ OUTPUT_JSON = SCRIPT_DIR / "conference_data.json"
 # is the single obvious top-level constant the user can review/edit; everything
 # else of substance is extracted at runtime from the PDF in data/.
 CONFERENCE_NAME = "Hilton Head 2026"
+# The time zone the program's times are in: the one the conference is held
+# in. It goes out as "timezone", and tells the app what "now" is on a device
+# whose clock is set to another zone.
+CONFERENCE_TIMEZONE = "America/New_York"
 YEAR = 2026
 
 # Optional curator credit (see CONFERENCE_JSON.md). Leave name empty / set to
@@ -1294,6 +1298,7 @@ def build_conference_data() -> dict:
 
     data = {
         "conference_name": CONFERENCE_NAME,
+        "timezone": CONFERENCE_TIMEZONE,
         "sessions": sorted(sessions, key=lambda s: (s["start_ts"] or "")),
         "session_types": SESSION_TYPE_REGISTRY,
         "talk_types": TALK_TYPE_REGISTRY,

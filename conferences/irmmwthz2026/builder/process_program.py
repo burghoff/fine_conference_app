@@ -117,6 +117,10 @@ OUTPUT_JSON = SCRIPT_DIR / "conference_data.json"
 # headings. The program page's own <title> carries no year, so it is set here
 # (the one acceptable place for it per the curation guide).
 CONFERENCE_NAME = "IRMMW-THz 2026"
+# The time zone the program's times are in: the one the conference is held
+# in. It goes out as "timezone", and tells the app what "now" is on a device
+# whose clock is set to another zone.
+CONFERENCE_TIMEZONE = "America/Denver"
 
 # The program page labels its tabs only by weekday ("Monday" … "Friday"), so a
 # calendar anchor is needed to turn them into dates: the date of the FIRST tab
@@ -973,6 +977,7 @@ def main() -> None:
 
     data = {
         "conference_name": CONFERENCE_NAME,
+        "timezone": CONFERENCE_TIMEZONE,
         "sessions": sessions,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,

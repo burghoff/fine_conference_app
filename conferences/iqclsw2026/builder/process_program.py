@@ -134,6 +134,10 @@ POSTER_MARKER = "LIST OF POSTERS"
 OVERVIEW_MARKER = "PROGRAM AT A GLANCE"
 
 CONFERENCE_NAME = "IQCLSW 2026"
+# The time zone the program's times are in: the one the conference is held
+# in. It goes out as "timezone", and tells the app what "now" is on a device
+# whose clock is set to another zone.
+CONFERENCE_TIMEZONE = "Europe/Paris"
 YEAR = 2026
 
 
@@ -2773,6 +2777,7 @@ def build_conference_data() -> dict:
 
     data = {
         "conference_name": CONFERENCE_NAME,
+        "timezone": CONFERENCE_TIMEZONE,
         "sessions": sessions,
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,
