@@ -333,14 +333,19 @@ def _author_word_ranges(base_row: dict) -> list[tuple[float, float, str]]:
 
 def _find_speaker_indices(underlines, author_pairs) -> list[int]:
     """Map underlines to GLOBAL author indices. An author is a speaker if an
-    underline sits 8-15 pt below its baseline and covers >40% of its x-range."""
+    underline sits 8-15 pt below its baseline and covers >40% of its x-range.
+
+    The indices count the authors as _align_supers_to_names lists them: the
+    separator that follows each name's markers is a word of its own ending in
+    ';', which _author_word_ranges returns as a range with no name, and those
+    are left out here as they are there."""
     if not underlines or not author_pairs:
         return []
     out: list[int] = []
     seen: set[int] = set()
     global_idx = 0
     for _super_row, base_row in author_pairs:
-        ranges = _author_word_ranges(base_row)
+        ranges = [r for r in _author_word_ranges(base_row) if r[2]]
         row_top = min(w["top"] for w in base_row["words"])
         for ux0, ux1, uy in underlines:
             if not (row_top + 8 < uy < row_top + 15):
@@ -526,7 +531,7 @@ def parse_schedule(pages_text: list[str]) -> list[dict]:
     conference span, and each session block is tagged with a day inferred from
     the running order of start times (a new day begins when the clock resets to
     an earlier time than the previous session's start). For TEST 2026 that maps
-    cleanly to the two-day program.
+    cleanly to the three-day program.
     """
     # 1) Flatten all schedule pages into logical lines, re-joining wrapped
     #    continuation lines onto their starting line.
@@ -608,7 +613,7 @@ def _split_header_rest(rest: str) -> tuple[str, str, str, str, str]:
 
 
 def _assign_dates(sessions: list[dict]) -> None:
-    """Tag each session with a calendar date. The program runs two days; a new
+    """Tag each session with a calendar date. The program runs three days; a new
     day starts whenever a session's start-of-day clock goes backwards relative
     to the previous session. The actual dates come from CONFERENCE_DATES."""
     day_idx = 0
@@ -621,9 +626,9 @@ def _assign_dates(sessions: list[dict]) -> None:
         prev_minutes = mins
 
 
-# TEST 2026 runs on these two days (Tue/Wed). Kept here as the single date
+# TEST 2026 runs on these three days (Tue-Thu). Kept here as the single date
 # anchor the schedule region needs.
-CONFERENCE_DATES = ["26-May-2026", "27-May-2026"]
+CONFERENCE_DATES = ["26-May-2026", "27-May-2026", "28-May-2026"]
 
 
 def _norm_time(t: str) -> str:

@@ -2349,6 +2349,19 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <title>__CONFERENCE_NAME__</title>
 <link rel="icon" type="image/svg+xml" href="__FAVICON_HREF__">
+<script>
+/* Before anything is drawn: mark that scripts run here, and watch for the
+   app failing to start (see .start-note in the styles). Kept apart from the
+   app's own script, and in the plainest syntax, so that it still runs where
+   that script cannot even be read. */
+(function () {
+  var root = document.documentElement;
+  root.className += " js";
+  function failed() { if (!window.__fcaUp) root.className += " start-failed"; }
+  window.addEventListener("error", failed);
+  window.addEventListener("unhandledrejection", failed);
+})();
+</script>
 <style>
 :root {
   --fs: 1;            /* text-size multiplier; every font-size is calc(px * var(--fs)) */
@@ -2507,6 +2520,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 ::-webkit-scrollbar-thumb {
   background: var(--muted);
   border-radius: 8px;
+  /* A thumb is as long as the share of the list on screen: in a list
+     hundreds of screens long, on a small phone, that is under a pixel and
+     the thumb is not drawn at all. So it is never shorter than this: just
+     enough to be seen (4px of it is the clear border below). */
+  min-height: 14px;
+  min-width: 14px;
   /* Transparent border + background-clip leaves breathing room around the
      thumb so it reads as a thin pill rather than a full-width bar. */
   border: 2px solid transparent;
@@ -2918,6 +2937,19 @@ body[data-active-view="session-detail"] .date-header,
   margin-top: -5px;
 }
 /* While the connectors measure where a row belongs, it is put back there. */
+/* Every day and time row scrolled past stays held at the top, under the
+   ones after it. The browser draws each held row as a layer of its own, as
+   wide as its cover, and far down a long list hundreds of them use up its
+   drawing memory: it then stops drawing the page (a blank list, half a
+   bottom bar). Only the last few can ever be seen, so the rest (.passed,
+   set by updateStickyHeaders) are let go of: back in the flow far above
+   the screen, and not drawn. */
+#content > .date-header.passed, #me-content > .date-header.passed,
+#search-results > .date-header.passed,
+#content > .time-header.passed, #me-content > .time-header.passed,
+#search-results > .time-header.passed {
+  position: relative; top: auto; visibility: hidden;
+}
 .measuring-headers > .date-header, .measuring-headers > .time-header,
 .measuring-headers > #search-results > .date-header,
 .measuring-headers > #search-results > .time-header {
@@ -3132,6 +3164,16 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
   border: 1px solid var(--line); border-radius: var(--radius-base);
   background: #16161a; box-shadow: 0 6px 24px rgba(0,0,0,.45);
 }
+/* A long list draws only the rows near the screen (see winBuild). A .win-gap
+   stands where a run of undrawn rows would be: as tall as they are, with a
+   row's own margins, so the rows and the day and time rows around it sit
+   where they would in the full list. The list keeps its own place while rows
+   come and go (winShow), so the browser's scroll anchoring is off there. */
+.win-gap {
+  margin: calc(var(--g-gap) * var(--sp)) 0;
+  pointer-events: none;
+}
+#content.win-list, #me-content.win-list { overflow-anchor: none; }
 /* Static hint at the bottom of the Sessions and Talks lists (see
    appendListHint). */
 .sess-list-hint {
@@ -3793,12 +3835,8 @@ body[data-active-view="schedule"] #content .bubble:not(.conflict) {
   clip-path: inset(0 -100vmax);
   padding: 12px 0 10px;
   z-index: 5;
-  /* The box and, while a search has results, the add-all circle at its right
-     (#search-addall, filled by rebuildSearchResults); the box gives way to it. */
   display: flex; align-items: center; gap: 8px;
 }
-#search-addall { flex: 0 0 auto; display: flex; }
-#search-addall:empty { display: none; }
 .search-controls input[type=search] {
   flex: 1 1 auto; min-width: 0;
   width: 100%;
@@ -4128,41 +4166,25 @@ body[data-active-view="talk-detail"] #content {
   font-weight: 600;
   color: var(--text);
 }
-.click-search-banner .add-all-btn { margin-left: auto; margin-right: calc(6px * var(--sp) - 2px); }
-#search-addall .add-all-btn { margin-right: calc(6px * var(--sp)); }
-
-/* The add-all circle of a search (makeAddAllButton): the +/− of a bubble,
-   built the same way (bars from pseudo-elements, scaled by --sp), standing on
-   the page. + puts every result on the schedule; once they all are, it is a −
-   that takes them all off. */
+/* "Add all" / "Remove all" of a search (makeAddAllButton), at the right of
+   the top bar: text in the style of Back at the left, at the same height.
+   (Text and out of the list's way, so that it is not pressed by accident.) */
 .add-all-btn {
-  --aa-d: calc(36px * var(--sp));
-  position: relative; flex: 0 0 auto;
-  width: var(--aa-d); height: var(--aa-d);
-  border-radius: 50%;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  color: var(--text);
-  display: block;
+  height: calc(var(--top-h) - 2 * var(--g-top-lift));
+  padding: 0 6px;
+  font-size: calc(17px * var(--fs));
+  color: var(--accent);
+  display: flex; align-items: center;
+  white-space: nowrap;
 }
-.add-all-btn::before,
-.add-all-btn::after {
-  content: "";
-  position: absolute; top: 50%; left: 50%;
-  background: currentColor;
-  border-radius: 1px;
+.add-all-btn:active { opacity: .6; }
+/* A tapped name's or institution's results have it as the title, between
+   Back and "Add all": on one line, cut short if it is long (the line under
+   the bar has it in full). */
+body[data-active-view="search-results"] #page-title {
+  min-width: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.add-all-btn::before {               /* horizontal bar (− and +'s crossbar) */
-  width: calc(var(--aa-d) * 0.42); height: calc(var(--aa-d) * 0.066);
-  transform: translate(-50%, -50%);
-}
-.add-all-btn::after {                /* vertical bar (plus only) */
-  width: calc(var(--aa-d) * 0.066); height: calc(var(--aa-d) * 0.42);
-  transform: translate(-50%, -50%);
-}
-.add-all-btn.added::after { display: none; }   /* all on the schedule => minus */
-.add-all-btn.added { background: var(--accent); border-color: var(--accent); color: white; }
-.add-all-btn:active { transform: scale(.92); }
 
 /* A real ordered list: the browser draws the "1." markers and handles the
    hanging indent / baseline alignment natively (list-style-position: outside),
@@ -4342,12 +4364,35 @@ body[data-active-view="talk-detail"] #content {
   margin: 0 8px;
 }
 body.has-indicator #scroll-indicator { display: flex; }
-/* Shown only where scripting is off (a file viewer's preview, say): the app
-   draws everything by script, so without it the page would be blank. */
-.noscript-note {
-  margin: 32px auto; max-width: 28em; padding: 0 16px;
-  text-align: center; font-size: 15px; line-height: 1.5; color: var(--text);
+/* What the page shows until the app has started. The app draws everything
+   by script, so wherever its script does not run there would be empty bars
+   and nothing else; this covers them and says what to do. It is ordinary
+   content, not <noscript>: a viewer that quietly refuses to run scripts (a
+   file preview inside another app) still tells the page that scripting is on,
+   and <noscript> stays hidden there.
+     - No script ran at all (no .js on <html>): shown at once.
+     - Scripts run: held back, since the app is about to draw over it. It
+       shows at once if the start fails with an error (.start-failed), and
+       after ten seconds if nothing has happened.
+     - The app removes it as the last thing its script does. */
+.start-note {
+  position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 1000;
+  background: var(--bg); color: var(--text);
+  overflow: auto;
+  padding: calc(22px + env(safe-area-inset-top, 0px)) 24px 24px;
+  text-align: center; font-size: 15px; line-height: 1.5;
 }
+.js .start-note { visibility: hidden; animation: start-note-late 0s linear 10s forwards; }
+.js.start-failed .start-note { visibility: visible; animation: none; }
+@keyframes start-note-late { to { visibility: visible; } }
+.start-note > * { max-width: 26em; margin-left: auto; margin-right: auto; }
+.start-note h1 { margin-top: 0; margin-bottom: 2px; font-size: 22px; font-weight: 600; letter-spacing: .01em; }
+.start-note .sn-conf { margin-top: 0; margin-bottom: 18px; color: var(--muted); }
+.start-note p { margin-top: 0; margin-bottom: 14px; }
+.start-note ul { list-style: none; padding: 0; margin-top: 0; margin-bottom: 0; }
+.start-note li { margin: 0 0 12px; }
+.start-note li span { display: block; color: var(--muted); }
+.start-note a { color: var(--accent); }
 /* "Conflict(s)" at the right of the topmost day row, with a small bracket
    like the conflict connectors, in the red of the Me schedule's conflict rings
    and connectors, while the schedule has any conflict connector drawn (see
@@ -4963,7 +5008,7 @@ body[data-empty-style="hatch"] .bubble.empty-session[data-kind="session"] {
 </header>
 <div id="scroll-indicator" aria-hidden="true"></div>
 
-<main id="content"><noscript><p class="noscript-note">This app requires Javascript. Please open it in a browser that supports it, such as Chrome, Safari, or Firefox.</p></noscript></main>
+<main id="content"></main>
 
 <footer id="bottom-controls">
   <span id="show-me-label">Filter:</span>
@@ -4998,6 +5043,17 @@ body[data-empty-style="hatch"] .bubble.empty-session[data-kind="session"] {
     <button class="tab-btn active" data-tab="me"><span class="glyph">★</span><span>Me</span></button>
   </nav>
 </aside>
+
+<div id="start-note" class="start-note">
+  <h1>The Fine Conference App</h1>
+  <p class="sn-conf">__CONFERENCE_NAME__</p>
+  <p>This was opened in a viewer that doesn&rsquo;t run JavaScript, usually a file preview inside another app rather than a full web browser. To use it, open the file in a web browser:</p>
+  <ul>
+    <li><span>Computer (Windows or Mac)</span> Open it in Chrome, Edge, Firefox or Safari.</li>
+    <li><span>Android</span> In your files app, tap &#8942; beside the file (or touch and hold it), then Open with &rsaquo; Chrome.</li>
+    <li><span>iPhone or iPad</span> Either open it in Safari directly (if you are having difficulty opening a local file, <a href="https://burghoff.github.io/fine_conference_app/" target="_blank" rel="noopener">this page</a> may help), or download Microsoft Edge and share the file to it.</li>
+  </ul>
+</div>
 
 <script>
 /*! The Fine Conference App  —  https://github.com/burghoff/fine_conference_app
@@ -6503,6 +6559,9 @@ function applyExpansionInPlace(ids, anchor) {
   const stack = state.tabStacks[state.activeTab];
   renderTopbarExtras(state.activeTab, stack[stack.length - 1]);
   applySelection();
+  // Sessions that are not drawn (a long list draws only those near the
+  // screen) open or close when they next are; their gaps change height now.
+  { const w = winLive(); if (w) winRespace(w); }
   if (anchor) restoreListAnchor(anchor);
   updateScrollIndicator();
   // The new rows fit their bylines in the next frame (makeBubble asked for
@@ -7221,8 +7280,7 @@ function legacyTalkByline(item, abbrevLevel = 0) {
    later shrinks enough to fit. No-op when the line already fits, when the
    bubble is a session (handled by its own presider byline), or when a search
    byline is active (those deliberately show names to explain the match). */
-function fitByline(subEl, item, chipPrefix = "") {
-  if (!subEl || !item) return;
+function bylineLevels(subEl, item) {
   // The search context the bubble was rendered under (stashed at makeBubble
   // time), so the rebuild keeps any highlights even though the global ctx is
   // gone by now.
@@ -7241,6 +7299,12 @@ function fitByline(subEl, item, chipPrefix = "") {
     return presiderByline(item, ctx, lvl >= 1);
   };
   const maxLvl = isTalk ? 3 : 1;   // talks shorten progressively; sessions 0..1
+  return { build, maxLvl };
+}
+
+function fitByline(subEl, item, chipPrefix = "") {
+  if (!subEl || !item) return;
+  const { build, maxLvl } = bylineLevels(subEl, item);
   const overflowing = () => subEl.scrollWidth > subEl.clientWidth + 1;
   // Start from full names so repeat calls don't compound an earlier abbrev.
   subEl.innerHTML = chipPrefix + build(0);
@@ -7291,6 +7355,35 @@ function _fitIfStale(subEl) {
   const item = id ? (talkMap[id] || sessionMap[id]) : null;
   if (item) fitByline(subEl, item, subEl._chip || "");
   subEl._fitGen = _bylineFitGen;
+}
+
+/* fitByline for many lines at once: the rows of `nodes` whose line has not
+   been fitted since the last change of text size or width. One line at a
+   time, every measurement makes the browser lay the page out again (a write,
+   then a read); here every line is written, then every line is read, so a
+   batch costs at most four layouts however many rows it holds. The result
+   for each line is the one fitByline gives. */
+function fitBylinesTogether(nodes) {
+  let todo = [];
+  for (const nd of nodes) {
+    if (!nd || !nd.isConnected) continue;
+    for (const subEl of nd.querySelectorAll(".bubble-sub")) {
+      if (subEl._chip === undefined || subEl._fitGen === _bylineFitGen) continue;
+      subEl._fitGen = _bylineFitGen;
+      const id = subEl.parentElement
+              && subEl.parentElement.getAttribute("data-bubble-id");
+      const item = id ? (talkMap[id] || sessionMap[id]) : null;
+      if (!item) continue;
+      const lv = bylineLevels(subEl, item);
+      todo.push({ subEl, chip: subEl._chip || "", build: lv.build, max: lv.maxLvl });
+    }
+  }
+  for (const t of todo) t.subEl.innerHTML = t.chip + t.build(0);
+  for (let lvl = 1; todo.length; lvl++) {
+    todo = todo.filter(t => lvl <= t.max
+                         && t.subEl.scrollWidth > t.subEl.clientWidth + 1);
+    for (const t of todo) t.subEl.innerHTML = t.chip + t.build(lvl);
+  }
 }
 
 function _getBylineObserver(root) {
@@ -7362,9 +7455,14 @@ function disconnectBylineObservers(specificRoot) {
    longer be right. Off-screen bubbles deferred until they scroll into
    view; the observer above handles those lazily. */
 function refitAllBylines() {
+  winSchedule();   // a windowed list's row heights have changed too
   if (_bylineSearchCtx) return;
   _bylineFitGen++;
   requestAnimationFrame(() => {
+    for (const id of Object.keys(_wins)) {
+      const w = winLive(id);
+      if (w) fitBylinesTogether([w.c]);
+    }
     for (const id of ["content", "me-content"]) {
       const root = document.getElementById(id);
       if (!root) continue;
@@ -7424,6 +7522,10 @@ function emptyListMessage(candidates, filters) {
   return `No items here, but some items are hidden by filters. Clear the ${list} `
        + `filter${single ? "" : "s"} below to see them.`;
 }
+
+/* Room names in the order lists show them: a number inside a name counts
+   as a number, so "Room 2" comes before "Room 10". */
+const _roomOrder = new Intl.Collator(undefined, { numeric: true });
 
 function renderTimeGrouped(container, items, opts = {}) {
   const showConcluded = !!state.showPast;
@@ -7515,17 +7617,31 @@ function renderTimeGrouped(container, items, opts = {}) {
   // room numbers sort naturally (… Room 50 before Room 101) rather than
   // lexically; the sort is stable so equal locations keep their prior order.
   // Talks inherit their session's location via effectiveLocation.
-  const _locOf = (it) => effectiveLocation(it) || "";
-  const _byLoc = (a, b) =>
-    _locOf(a).localeCompare(_locOf(b), undefined, { numeric: true });
+  // A long list compares rooms tens of thousands of times each time it is
+  // built. So the comparing is done by one collator made once (localeCompare
+  // with options sets up a new one on every call, which was most of the cost
+  // of building the Talks list), and what is compared is worked out once for
+  // each item.
+  const _locs = new Map(), _numKeys = new Map();
+  const _locOf = (it) => {
+    let v = _locs.get(it);
+    if (v === undefined) _locs.set(it, v = effectiveLocation(it) || "");
+    return v;
+  };
+  const _byLoc = (a, b) => _roomOrder.compare(_locOf(a), _locOf(b));
   // Same-time tie-break is normally by location, but when two items have titles
   // of the form "<Word> <Number> …" (a numbered series that may sit in
   // different rooms) order them by that number instead, so the series reads
   // 1, 2, 3 rather than by arbitrary room name. Requires the same leading word;
   // otherwise falls back to location.
   const _numKey = (it) => {
-    const m = (it.title || "").match(/^(\D+?)\s*(\d+)\b/);
-    return m ? { word: m[1].trim().toLowerCase(), num: parseInt(m[2], 10) } : null;
+    let v = _numKeys.get(it);
+    if (v === undefined) {
+      const m = (it.title || "").match(/^(\D+?)\s*(\d+)\b/);
+      v = m ? { word: m[1].trim().toLowerCase(), num: parseInt(m[2], 10) } : null;
+      _numKeys.set(it, v);
+    }
+    return v;
   };
   const _byTie = (a, b) => {
     const ka = _numKey(a), kb = _numKey(b);
@@ -7631,6 +7747,15 @@ function renderTimeGrouped(container, items, opts = {}) {
     }
   }
 
+  // A long browsing list is drawn a screenful at a time (see winBuild).
+  if (opts.windowed
+      && (container.id === "content" || container.id === "search-results"
+          || container.id === "me-content")
+      && nowItems.length + filtered.length >= WIN_MIN
+      && winBuild(container, nowItems, filtered, opts, bucketSessionIds, NOW_BUCKET)) {
+    return;
+  }
+
   const frag = document.createDocumentFragment();
   let curDate = null, curTime = null;
 
@@ -7704,12 +7829,515 @@ function renderTimeGrouped(container, items, opts = {}) {
   container.appendChild(frag);
 }
 
+/* =============================================================== */
+/* windowed lists                                                   */
+/* =============================================================== */
+/* A big conference's Talks list is thousands of rows. Building, styling and
+   laying all of them out takes an older phone many seconds each time the
+   list is shown, and scrolling it is slow for as long as they exist. So a
+   long Sessions or Talks list keeps every day and time row in the page (they
+   are what a fast scroll shows, and what sticks at the top) but draws only
+   the rows on screen and WIN_PAD rows beyond each edge. Each run of undrawn
+   rows under a time row is one .win-gap block of their height.
+
+   Heights: a row is measured as it leaves the page and that height is what
+   its gap uses, so rows scrolled past are replaced exactly. A row that has
+   never been drawn counts as the average of those that have. When rows are
+   drawn above the screen and turn out taller or shorter than was assumed,
+   the list is scrolled by the difference, so what is on screen stays put.
+
+   The item at the top of the screen is still recorded and restored by id
+   (captureListAnchor / restoreListAnchor), which is why the list can be
+   rebuilt around any item without knowing pixel positions. */
+const WIN_MIN   = 120;   // lists at least this long are windowed
+const WIN_PAD   = 20;    // rows kept drawn beyond each edge of the screen
+const WIN_SLACK = 6;     // fewer drawn rows than this beyond an edge: move the window
+const _wins = {};        // the windowed lists now drawn, by the id of what scrolls them
+let _winPaneAnchor = null;   // where the Me pane's schedule is to open (renderMePane)
+const _winMemo = {};     // per tab (one for Find): heights learned so far, kept across redraws
+let _winRaf = 0;
+let _winAtTop = false;   // true while a list is built that must open at its start
+
+function winLive(id = "content") {
+  const w = _wins[id];
+  if (!w) return null;
+  if (!w.c.isConnected || !w.buckets[0].head.isConnected) { delete _wins[id]; return null; }
+  return w;
+}
+function winDrop(id) {
+  const w = _wins[id];
+  if (!w) return;
+  w.sc.classList.remove("win-list");
+  delete _wins[id];
+}
+
+/* What the measured heights depend on: the list's width and the text and
+   spacing scales. Heights learned under another key are dropped. */
+function winKey(c) {
+  const cs = getComputedStyle(document.documentElement);
+  return c.clientWidth + "|" + cs.getPropertyValue("--fs").trim()
+       + "|" + cs.getPropertyValue("--sp").trim();
+}
+
+/* Build the list's day rows, time rows and gaps into `container`, then draw
+   the rows around the item the list is to open on. Mirrors the full-list
+   loop at the end of renderTimeGrouped. Returns false, having added nothing,
+   if the list cannot be windowed (an id twice); the caller then draws it
+   whole. */
+function winBuild(container, nowItems, filtered, opts, bucketSessionIds, NOW_BUCKET) {
+  // The rows go in `container`; what scrolls is #content, which is the
+  // container itself for Sessions, Talks and Me and holds it for Find's
+  // results, or the Me pane of a wide screen.
+  const sc = (container.id === "content" || container.id === "me-content")
+    ? container : container.closest("#content");
+  if (!sc) return false;
+  const viewH = sc.clientHeight || 800;
+  const items = [], buckets = [], index = new Map();
+  const frag = document.createDocumentFragment();
+  let curDate = null, curTime = null, cur = null;
+  const timeRow = (key, text) => {
+    const th = el("h3", { class: "time-header" });
+    if (opts.expandable) {
+      const btn = makeTimeToggle(bucketSessionIds.get(key));
+      if (btn) th.appendChild(btn);
+    }
+    th.appendChild(el("span", { class: "th-text" }, text));
+    frag.appendChild(th);
+    cur = { a: items.length, b: items.length, head: th };
+    buckets.push(cur);
+  };
+  const add = (it) => {
+    if (index.has(it.id)) return false;
+    index.set(it.id, items.length);
+    items.push(it);
+    cur.b = items.length;
+    return true;
+  };
+  if (nowItems.length > 0) {
+    const todayLabel = dateLabel(new Date(nowMs()));
+    frag.appendChild(el("h2", { class: "date-header" }, todayLabel));
+    curDate = todayLabel;
+    timeRow(NOW_BUCKET, "Now");
+    curTime = "Now";
+    for (const it of nowItems) if (!add(it)) return false;
+  }
+  for (const it of filtered) {
+    const d = tsToDate(it.start_ts);
+    if (!d) continue;
+    const dk = dateLabel(d), tk = timeLabel(d);
+    if (dk !== curDate) {
+      frag.appendChild(el("h2", { class: "date-header" }, dk));
+      curDate = dk; curTime = null;
+    }
+    if (tk !== curTime) {
+      timeRow(`${dk}|${tk}`, tk);
+      curTime = tk;
+    }
+    if (!add(it)) return false;
+  }
+  if (items.length < WIN_MIN) return false;
+
+  const tab = state.activeTab, key = winKey(container);
+  const memoOf = sc.id === "me-content" ? "me-pane" : sc === container ? tab : "find";
+  let memo = _winMemo[memoOf];
+  if (!memo || memo.key !== key) {
+    memo = _winMemo[memoOf] = {
+      key, heights: new Map(), learned: false,
+      avg: memo ? memo.avg : 60, avgTalk: memo ? memo.avgTalk : 60, gap: memo ? memo.gap : 5,
+    };
+  }
+  const bucketOf = new Array(items.length);
+  buckets.forEach((bk, k) => { for (let i = bk.a; i < bk.b; i++) bucketOf[i] = k; });
+  const w = {
+    c: container, sc, opts, items, index, buckets, bucketOf, memo,
+    // Find's rows say why they matched; rows drawn later must say it too.
+    ctx: _bylineSearchCtx,
+    lo: 0, hi: 0, open: new Set(state.expandedSessions || []),
+    // Author lines are fitted as rows are drawn (winShow), some twenty rows
+    // before they reach the screen, so a line is never seen being shortened.
+    // The first rows wait for the first winSync: the list is built before the
+    // page's layout for the new view is settled.
+    fresh: [], unfit: true,
+  };
+  for (const bk of buckets) bk.head.after(winGap(w, bk.a, bk.b));
+  container.appendChild(frag);
+  sc.classList.add("win-list");
+  _wins[sc.id] = w;
+
+  // Open on the item the list was last left at, if it is still in the list.
+  const stack = state.tabStacks[tab], top = stack[stack.length - 1];
+  const a = sc.id === "me-content" ? _winPaneAnchor
+    : !_winAtTop && top && (top.view === "list" || sc !== container)
+    ? top.scrollAnchor : null;
+  let at = 0;
+  if (a) {
+    for (const id of [a.id, a.sessionId].concat(a.fallbacks || [])) {
+      if (id && index.has(id)) { at = index.get(id); break; }
+    }
+  }
+  const rows = Math.ceil(viewH / 40);
+  winShow(w, Math.max(0, at - WIN_PAD), Math.min(items.length, at + rows + WIN_PAD), false);
+  return true;
+}
+
+/* The height of item i's row (with its open talks, on the Sessions list):
+   as measured when it was last drawn, else an estimate. */
+function winEst(w, i) {
+  const it = w.items[i], m = w.memo;
+  const x = !!w.opts.expandable && !it.session_id && w.open.has(it.id);
+  const got = m.heights.get(it.id);
+  if (got && got.x === x) return got.h;
+  let h = got && !got.x ? got.h : m.avg;
+  if (x) h += sessionTalks(it).length * (m.avgTalk + m.gap);
+  return h;
+}
+
+function winGapHeight(w, a, b) {
+  let h = (b - a - 1) * w.memo.gap;
+  for (let i = a; i < b; i++) h += winEst(w, i);
+  return h;
+}
+
+/* The block standing in for items [a, b). */
+function winGap(w, a, b) {
+  const g = document.createElement("div");
+  g.className = "win-gap";
+  g._a = a; g._b = b;
+  g._h = winGapHeight(w, a, b);
+  g.style.height = g._h + "px";
+  return g;
+}
+
+const winIsBody = (nd) => nd.classList.contains("bubble")
+  || nd.classList.contains("win-gap") || nd.classList.contains("session-expansion");
+
+/* The drawn rows under bucket k's time row, in order: [{ i, row, exp }]. */
+function winUnits(w, k) {
+  const out = [];
+  for (let nd = w.buckets[k].head.nextElementSibling; nd && winIsBody(nd);
+       nd = nd.nextElementSibling) {
+    if (!nd.classList.contains("bubble")) continue;
+    const i = w.index.get(nd.getAttribute("data-bubble-id"));
+    if (i == null) continue;
+    const nx = nd.nextElementSibling;
+    out.push({ i, row: nd,
+               exp: nx && nx.classList.contains("session-expansion") ? nx : null });
+  }
+  return out;
+}
+
+/* Record a drawn row's height, top of the row to the bottom of its talks. */
+function winMeasure(w, u) {
+  const top = u.row.getBoundingClientRect().top;
+  const bottom = (u.exp || u.row).getBoundingClientRect().bottom;
+  w.memo.heights.set(w.items[u.i].id, { h: bottom - top, x: !!u.exp });
+  return bottom - top;
+}
+
+function winMake(w, i) {
+  const it = w.items[i], opts = w.opts;
+  const ctx = _bylineSearchCtx;
+  _bylineSearchCtx = w.ctx;
+  let row;
+  try {
+    row = makeBubble(it, {
+      inlineTime: !!opts.inlineTime,
+      expandable: !!opts.expandable,
+      ...(opts.bubbleOpts ? opts.bubbleOpts(it) : null),
+    });
+  } finally {
+    _bylineSearchCtx = ctx;
+  }
+  let exp = null;
+  if (opts.expandable && !it.session_id && isSessionExpanded(it.id)) {
+    exp = buildSessionExpansion(it);
+  }
+  return { i, row, exp };
+}
+
+/* Make the rows under bucket k's time row those of [lo, hi) that fall in
+   it, with a gap for what comes before and after. Rows already there stay. */
+function winLayBucket(w, k, lo, hi) {
+  const bk = w.buckets[k];
+  const d0 = Math.max(bk.a, lo), d1 = Math.min(bk.b, hi);
+  const have = new Map(), drop = [];
+  for (let nd = bk.head.nextElementSibling; nd && winIsBody(nd);
+       nd = nd.nextElementSibling) {
+    if (!nd.classList.contains("bubble")) { drop.push(nd); continue; }
+    const i = w.index.get(nd.getAttribute("data-bubble-id"));
+    const nx = nd.nextElementSibling;
+    const exp = nx && nx.classList.contains("session-expansion") ? nx : null;
+    if (i != null && i >= d0 && i < d1 && !have.has(i)) have.set(i, { i, row: nd, exp });
+    else { drop.push(nd); if (exp) drop.push(exp); }
+    if (exp) nd = exp;
+  }
+  for (const nd of drop) {
+    if (!nd.classList.contains("win-gap")) forgetBylines(nd);
+    nd.remove();
+  }
+  let ref = bk.head;
+  const put = (nd) => { if (ref.nextElementSibling !== nd) ref.after(nd); ref = nd; };
+  if (d0 >= d1) { put(winGap(w, bk.a, bk.b)); return; }
+  if (bk.a < d0) put(winGap(w, bk.a, d0));
+  for (let i = d0; i < d1; i++) {
+    let u = have.get(i);
+    if (!u) {
+      u = winMake(w, i);
+      w.fresh.push(u.row);
+      if (u.exp) w.fresh.push(u.exp);
+    }
+    put(u.row);
+    if (u.exp) put(u.exp);
+  }
+  if (d1 < bk.b) put(winGap(w, d1, bk.b));
+}
+
+/* Draw items [lo, hi) and nothing else. With `hold`, a row that is drawn
+   both before and after (the first at or below the top of the screen) is
+   kept where it is on screen: if the rows drawn above it are not the height
+   their gap assumed, the list is scrolled by the difference. */
+function winShow(w, lo, hi, hold) {
+  const lo1 = w.lo, hi1 = w.hi;
+  if (lo === lo1 && hi === hi1) return;
+  w.open = new Set(state.expandedSessions || []);
+  const ks = new Set();
+  const span = (a, b) => {
+    if (b > a) for (let k = w.bucketOf[a]; k <= w.bucketOf[b - 1]; k++) ks.add(k);
+  };
+  span(lo1, hi1);
+  span(lo, hi);
+
+  // Read first: the heights of the rows that leave, and where the held row is.
+  const viewTop = w.sc.getBoundingClientRect().top;
+  let held = null, heldTop = 0;
+  if (hi1 > lo1) {
+    for (let k = w.bucketOf[lo1]; k <= w.bucketOf[hi1 - 1]; k++) {
+      for (const u of winUnits(w, k)) {
+        if (u.i < lo || u.i >= hi) { winMeasure(w, u); continue; }
+        if (!hold || held) continue;
+        const r = (u.exp || u.row).getBoundingClientRect();
+        if (r.bottom > viewTop) { held = u.row; heldTop = u.row.getBoundingClientRect().top; }
+      }
+    }
+  }
+
+  w.fresh = [];
+  for (const k of [...ks].sort((a, b) => a - b)) winLayBucket(w, k, lo, hi);
+  w.lo = lo; w.hi = hi;
+  // The Me schedule: the connectors move some rows sideways, which can change
+  // their height, so they are laid out before anything is measured.
+  if (w.opts.me) drawMeConnectors(w.sc);
+  if (!w.unfit) fitBylinesTogether(w.fresh);
+  w.fresh = [];
+
+  if (held && held.isConnected) {
+    const d = held.getBoundingClientRect().top - heldTop;
+    if (Math.abs(d) > 0.5) w.sc.scrollTop += d;
+  }
+  // New rows take the keyboard selection, and open sessions their connectors.
+  if (_selActive && _selIds.size) applySelection();
+  if (w.opts.expandable && w.open.size) drawSessionListConnectors();
+}
+
+/* The item at height y of the screen (drawn or not). */
+function winIndexAt(w, y) {
+  let lo = 0, hi = w.buckets.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    const nd = w.buckets[mid].head.nextElementSibling;
+    if (nd && nd.getBoundingClientRect().top <= y) lo = mid; else hi = mid - 1;
+  }
+  const bk = w.buckets[lo], gap = w.memo.gap;
+  for (let nd = bk.head.nextElementSibling; nd && winIsBody(nd);
+       nd = nd.nextElementSibling) {
+    const r = nd.getBoundingClientRect();
+    if (nd.classList.contains("win-gap")) {
+      if (y >= r.bottom + gap) continue;
+      let i = nd._a, acc = r.top;
+      while (i < nd._b - 1) {
+        const h = winEst(w, i) + gap;
+        if (acc + h > y) break;
+        acc += h; i++;
+      }
+      return i;
+    }
+    if (nd.classList.contains("bubble")) {
+      const i = w.index.get(nd.getAttribute("data-bubble-id"));
+      const nx = nd.nextElementSibling;
+      const bottom = nx && nx.classList.contains("session-expansion")
+        ? nx.getBoundingClientRect().bottom : r.bottom;
+      if (i != null && y < bottom + gap) return i;
+    }
+  }
+  return bk.b - 1;
+}
+
+/* Set every gap to what its rows are now taken to measure: after the average
+   is first learned, or after sessions that are not drawn were opened or
+   closed. The first row on screen is kept where it is. */
+function winRespace(w) {
+  w.open = new Set(state.expandedSessions || []);
+  const viewTop = w.sc.getBoundingClientRect().top;
+  let held = null, heldTop = 0;
+  if (w.hi > w.lo) {
+    outer:
+    for (let k = w.bucketOf[w.lo]; k <= w.bucketOf[w.hi - 1]; k++) {
+      for (const u of winUnits(w, k)) {
+        const r = (u.exp || u.row).getBoundingClientRect();
+        if (r.bottom > viewTop) {
+          held = u.row; heldTop = u.row.getBoundingClientRect().top;
+          break outer;
+        }
+      }
+    }
+  }
+  let changed = false;
+  for (const bk of w.buckets) {
+    for (let nd = bk.head.nextElementSibling; nd && winIsBody(nd);
+         nd = nd.nextElementSibling) {
+      if (!nd.classList.contains("win-gap")) continue;
+      const h = winGapHeight(w, nd._a, nd._b);
+      if (Math.abs(h - nd._h) > 0.01) { nd._h = h; nd.style.height = h + "px"; changed = true; }
+    }
+  }
+  if (changed && held && held.isConnected) {
+    const d = held.getBoundingClientRect().top - heldTop;
+    if (Math.abs(d) > 0.5) w.sc.scrollTop += d;
+  }
+  if (changed && w.opts.expandable && w.open.size) drawSessionListConnectors();
+  if (changed && w.opts.me) drawMeConnectors(w.sc);
+}
+
+/* The Me schedule's connectors are laid out on every row of the schedule in
+   order (drawMeConnectorTree), drawn or not. A row that is not drawn takes
+   part as a stand-in that answers what the layout asks of a bubble: its
+   kind, its ids, and whether it is added or implicit, worked out as
+   makeBubble does. */
+function winMeRows(w) {
+  const drawn = new Map();
+  for (let nd = w.c.firstElementChild; nd; nd = nd.nextElementSibling) {
+    if (!nd.classList.contains("bubble")) continue;
+    const id = nd.getAttribute("data-bubble-id");
+    if (w.index.has(id)) drawn.set(id, nd);
+  }
+  if (!w.standIns) {
+    w.standIns = w.items.map(it => {
+      const isTalk = !!it.session_id;
+      const implicit = isTalk && isImplicit(it.id);
+      const added = implicit || state.schedule.includes(it.id);
+      return {
+        standIn: true,
+        colour: it.color || "neutral",
+        dataset: { kind: isTalk ? "talk" : "session", bubbleId: it.id,
+                   sessionId: isTalk ? (it.session_id || "") : "" },
+        classList: {
+          contains: (c) => (c === "added" && added) || (c === "implicit" && implicit),
+          add() {}, remove() {},
+        },
+        style: {},
+      };
+    });
+  }
+  return w.items.map((it, i) => drawn.get(it.id) || w.standIns[i]);
+}
+
+/* Where item i's row would be in `content`, going by the gap that stands in
+   for it; `left` and `right` are its edges, which the caller knows. */
+function winStandInRect(w, content, i, left, right) {
+  const bk = w.buckets[w.bucketOf[i]], gap = w.memo.gap;
+  for (let nd = bk.head.nextElementSibling; nd && winIsBody(nd);
+       nd = nd.nextElementSibling) {
+    if (!nd.classList.contains("win-gap") || i < nd._a || i >= nd._b) continue;
+    let top = rectWithin(content, nd).top;
+    for (let j = nd._a; j < i; j++) top += winEst(w, j) + gap;
+    return { top, bottom: top + winEst(w, i), left, right };
+  }
+  const r = rectWithin(content, bk.head);
+  return { top: r.bottom, bottom: r.bottom, left, right };
+}
+
+/* Take the average row height (and the gap between rows) from the rows now
+   drawn; done once for each width and text size. */
+function winLearn(w) {
+  const m = w.memo;
+  let sum = 0, n = 0, tsum = 0, tn = 0, gap = null;
+  for (let k = w.bucketOf[w.lo]; k <= w.bucketOf[w.hi - 1]; k++) {
+    for (const u of winUnits(w, k)) {
+      if (gap == null) gap = parseFloat(getComputedStyle(u.row).marginTop) || 0;
+      if (u.exp) {
+        const kids = u.exp.querySelectorAll(".bubble").length;
+        if (kids) { tsum += u.exp.getBoundingClientRect().height / kids; tn++; }
+        continue;
+      }
+      const h = winMeasure(w, u);
+      if (h > 0) { sum += h; n++; }
+    }
+  }
+  if (!n) return;
+  m.learned = true;
+  if (gap != null) m.gap = gap;
+  m.avg = sum / n;
+  m.avgTalk = tn ? Math.max(1, tsum / tn - m.gap) : m.avg;
+  winRespace(w);
+}
+
+/* Bring the drawn rows in line with what the screen shows now. Runs after
+   every scroll (one frame later) and after the list is put in place. */
+function winSync() {
+  for (const id of Object.keys(_wins)) {
+    const w = winLive(id);
+    if (w && w.hi > w.lo) winSyncOne(w);
+  }
+}
+function winSyncOne(w) {
+  const key = winKey(w.c);
+  if (key !== w.memo.key) {            // width or text size changed
+    w.memo.key = key; w.memo.heights.clear(); w.memo.learned = false;
+  }
+  const cr = w.sc.getBoundingClientRect();
+  if (!cr.height) return;
+  if (w.unfit) { w.unfit = false; fitBylinesTogether([w.c]); }
+  if (!w.memo.learned) winLearn(w);
+  const n = w.items.length;
+  const firstK = winUnits(w, w.bucketOf[w.lo]), lastK = winUnits(w, w.bucketOf[w.hi - 1]);
+  const first = firstK[0], last = lastK[lastK.length - 1];
+  if (first && last) {
+    const slack = WIN_SLACK * (w.memo.avg + w.memo.gap);
+    const above = cr.top - first.row.getBoundingClientRect().top;
+    const below = (last.exp || last.row).getBoundingClientRect().bottom - cr.bottom;
+    if ((w.lo === 0 || above >= slack) && (w.hi === n || below >= slack)) return;
+  }
+  const i0 = winIndexAt(w, cr.top), i1 = winIndexAt(w, cr.bottom);
+  winShow(w, Math.max(0, i0 - WIN_PAD), Math.min(n, i1 + 1 + WIN_PAD), true);
+}
+
+function winSchedule() {
+  if (_winRaf || !Object.keys(_wins).length) return;
+  _winRaf = requestAnimationFrame(() => { _winRaf = 0; winSync(); });
+}
+
+/* Make sure the first of `ids` that is in the list is drawn, moving the
+   window to it if it is not (see restoreListAnchor). */
+function winReveal(ids, where = "content") {
+  const w = winLive(where);
+  if (!w) return;
+  for (const id of ids) {
+    if (!id || !w.index.has(id)) continue;
+    const i = w.index.get(id);
+    if (i < w.lo || i >= w.hi) {
+      const rows = Math.ceil((w.sc.clientHeight || 800) / 40);
+      winShow(w, Math.max(0, i - WIN_PAD), Math.min(w.items.length, i + rows + WIN_PAD), false);
+    }
+    return;
+  }
+}
+
 function renderSessionsList(c) {
-  renderTimeGrouped(c, DATA.sessions, { expandable: true });
+  renderTimeGrouped(c, DATA.sessions, { expandable: true, windowed: true });
   appendListHint(c);
 }
 function renderTalksList(c) {
-  renderTimeGrouped(c, DATA.talks);
+  renderTimeGrouped(c, DATA.talks, { windowed: true });
   appendListHint(c);
 }
 
@@ -8621,8 +9249,66 @@ function suggestPools() {
   const toArrName = (m) => [...m.entries()]
     .map(([fold, disp]) => ({ fold, disp, pname: parsePersonName(disp) }))
     .sort((a, b) => a.disp.localeCompare(b.disp));
-  _suggestPools = { affs: toArrAff(affMap), names: toArrName(nameMap) };
+  _suggestPools = { affs: toArrAff(affMap), names: dropFullerForms(toArrName(nameMap)) };
   return _suggestPools;
+}
+
+/* One person is often listed two ways in a program: "Scott Tarnby" on one
+   talk and "Scott A. Tarnby" on another. Both would be offered, and both
+   lead to the same results, since a name search takes a missing initial as
+   unknown. So the fuller form is left out of the names offered when it is
+   the plainer one with nothing but initials added after it, and the two
+   are listed at a shared affiliation.
+
+   Without the shared affiliation they stay apart: "Scott A. Tarnby"
+   somewhere else may well be a different person from "Scott Tarnby". So do
+   forms that differ in any other way (an initial against the name it may
+   stand for, or a second given name written out), where being the same
+   person is a guess. The plainer form has to carry a full given name:
+   "S. Tarnby" is not taken to be "S. A. Tarnby". */
+function dropFullerForms(names) {
+  // Names that could be forms of one another: same surname, same first
+  // given name.
+  const groups = new Map();
+  for (const n of names) {
+    const p = n.pname;
+    if (!p || !p.surname || !p.given.length) continue;
+    const k = p.surname + " " + p.given[0];
+    if (!groups.has(k)) groups.set(k, []);
+    groups.get(k).push(n);
+  }
+  const plainerOf = (g, s) => {
+    const G = g.pname.given, S = s.pname.given;
+    if (G.length >= S.length || !G.some(x => x.length > 1)) return false;
+    for (let i = 0; i < G.length; i++) if (G[i] !== S[i]) return false;
+    for (let i = G.length; i < S.length; i++) if (S[i].length !== 1) return false;
+    return true;
+  };
+  const pairs = [];                    // [plainer, fuller], affiliations unchecked
+  for (const group of groups.values()) {
+    if (group.length < 2) continue;
+    for (const s of group) for (const g of group) {
+      if (g !== s && plainerOf(g, s)) pairs.push([g, s]);
+    }
+  }
+  if (!pairs.length) return names;
+  // Where each of those names is listed. Only they are looked up: most
+  // names have no other form.
+  const affs = new Map();
+  for (const [g, s] of pairs) { affs.set(g.fold, new Set()); affs.set(s.fold, new Set()); }
+  for (const t of DATA.talks) {
+    if (!Array.isArray(t.authors) || !t.authors.some(a => a && affs.has(searchFold((a.name || "").trim())))) continue;
+    for (const a of talkAuthorsWithAffs(t)) {
+      const at = affs.get(searchFold(a.name));
+      if (at) for (const sh of a.affs) at.add(_norm(sh));
+    }
+  }
+  const drop = new Set();
+  for (const [g, s] of pairs) {
+    const at = affs.get(s.fold);
+    for (const sh of affs.get(g.fold)) if (at.has(sh)) { drop.add(s); break; }
+  }
+  return drop.size ? names.filter(n => !drop.has(n)) : names;
 }
 
 /* Surname match for suggestions: equal, OR the typed surname is a prefix of
@@ -8802,20 +9488,29 @@ function renderSuggestions(raw) {
   }
 }
 
-/* The add-all circle of a search: a +/− like a bubble's that acts on every
-   result at once. + puts each result that is not yet on the schedule onto it
-   (a talk of a scheduled session is already there); once every result is on
-   the schedule it is a −, which takes them all off (a talk listed through
-   its scheduled session is taken out of it, as its own − would). One undo
-   step either way. `hits` are the results as rendered; the button keeps
-   them and re-reads the schedule whenever it changes (refreshAddAllButtons),
-   so a − pressed on one result among them turns it back into a +. */
+/* "Add all" of a search, in the top bar: it acts on every result at once.
+   It puts each result that is not yet on the schedule onto it (a talk of a
+   scheduled session is already there); once every result is on the schedule
+   it reads "Remove all", which takes them all off (a talk listed through its
+   scheduled session is taken out of it, as its own − would). One undo step
+   either way. `hits` are the results as rendered; the button keeps them and
+   re-reads the schedule whenever it changes (refreshAddAllButtons), so a −
+   pressed on one result among them turns it back into "Add all".
+
+   The search that draws the results hands them over with setAddAllHits, and
+   the top bar's own redraw (renderTopbarExtras) puts the button in. */
+let _addAllHits = null;
+function setAddAllHits(hits) {
+  _addAllHits = hits && hits.length ? hits : null;
+  if ($("#topbar-extra")) renderTopbarExtras(state.activeTab, { view: currentTopView() });
+}
 function makeAddAllButton(hits) {
   const btn = el("button", { class: "add-all-btn" });
   const allOn = () => hits.every(h => isOnSchedule(h.id));
   const refresh = () => {
     const all = allOn();
     btn.classList.toggle("added", all);
+    btn.textContent = all ? "Remove all" : "Add all";
     const label = all ? `Remove all ${hits.length} results from schedule`
                       : `Add all ${hits.length} results to schedule`;
     btn.setAttribute("aria-label", label);
@@ -8875,7 +9570,11 @@ function renderSearch(c) {
     clearTimeout(_searchDebounce);
     _searchDebounce = setTimeout(() => {
       renderSuggestions(state.searchQuery);
-      rebuildSearchResults();
+      // New results for a new query are shown from their start: how far
+      // the old results were scrolled says nothing about the new ones.
+      setLeftScrollTop(0);
+      _winAtTop = true;
+      try { rebuildSearchResults(); } finally { _winAtTop = false; }
     }, SEARCH_DEBOUNCE_MS);
   });
   // Select any existing query whenever the field gains focus — tabbing to Find
@@ -8893,7 +9592,6 @@ function renderSearch(c) {
   });
   ctrl.appendChild(input);
   // The add-all circle goes here while the search has results.
-  ctrl.appendChild(el("div", { id: "search-addall" }));
 
   c.appendChild(ctrl);
   // One-tap exact-target bubbles (affiliation / co-author) live just below
@@ -8969,15 +9667,16 @@ function updateNowClock() {
 
 function rebuildSearchResults() {
   rebuildSearchResultsList();
+  winSchedule();   // a windowed list: the rows for where the page stands
   // The day and time rows of the new list stick under the search box.
   updateScrollIndicator();
 }
 function rebuildSearchResultsList() {
   const wrap = $("#search-results");
   if (!wrap) return;
+  if (_wins.content && _wins.content.c === wrap) winDrop("content");   // the windowed list being replaced
   wrap.innerHTML = "";
-  const addAll = $("#search-addall");
-  if (addAll) addAll.innerHTML = "";
+  if (_addAllHits) setAddAllHits(null);
   const raw = (state.searchQuery || "").trim();
 
   // Testing directive: typing "DEBUG TFCA" in search toggles a live overlay of
@@ -9064,13 +9763,13 @@ function rebuildSearchResultsList() {
     wrap.appendChild(el("p", { class: "empty" }, `No matches for “${raw}”.`));
     return;
   }
-  if (addAll) addAll.appendChild(makeAddAllButton(hits));
+  setAddAllHits(hits);
   // Typed search has no single "mode": the query might be a name, an
   // affiliation, or title text. Expose it as a generic probe so the byline
   // can reveal a hidden author or affiliation when one explains the match.
   _bylineSearchCtx = { mode: "text", query: raw, qName: parsePersonName(raw) };
   try {
-    renderTimeGrouped(wrap, hits);
+    renderTimeGrouped(wrap, hits, { windowed: true });
   } finally {
     _bylineSearchCtx = null;
   }
@@ -9208,14 +9907,14 @@ function renderClickSearchResults(c, payload) {
     wrap.appendChild(el("p", { class: "empty" }, `No matches for “${raw}”.`));
     return;
   }
-  banner.appendChild(makeAddAllButton(hits));
+  setAddAllHits(hits);
   _bylineSearchCtx = {
     mode,
     query: raw,
     qName: mode === "name" ? parsePersonName(raw) : null,
   };
   try {
-    renderTimeGrouped(wrap, hits);
+    renderTimeGrouped(wrap, hits, { windowed: true });
   } finally {
     _bylineSearchCtx = null;
   }
@@ -9253,6 +9952,10 @@ function renderMe(c) {
     renderTimeGrouped(c, items, {
       ignoreTypes: true,
       ignoreHidden: true,
+      // A long schedule is drawn a screenful at a time, like the lists; `me`
+      // has its connectors redrawn as rows come and go (winShow).
+      windowed: true,
+      me: true,
       // A talk-less session (a meal, a reception) has nothing to open: a tap
       // goes straight to its detail. It keeps the handle's strip, without
       // the arrow, so that it looks like the other sessions.
@@ -9616,7 +10319,7 @@ function addFadeChip(svg, box, bg) {
    passes behind: every .time-header's text chip plus (in session
    detail) the "TALKS" .section-title. Uses the text element's box so
    the chip hugs the label, not the full-width row. */
-function fadeChipBoxes(content, rectIn) {
+function fadeChipBoxes(content, rectIn, onlyHeads) {
   const boxes = [];
   const push = (el) => {
     if (!el) return;
@@ -9626,7 +10329,7 @@ function fadeChipBoxes(content, rectIn) {
   };
   // A row that is stuck at the top is measured where it belongs.
   content.classList.add("measuring-headers");
-  content.querySelectorAll(".time-header .th-text").forEach(push);
+  (onlyHeads || content.querySelectorAll(".time-header .th-text")).forEach(push);
   content.querySelectorAll(".section-title").forEach(push);
   content.classList.remove("measuring-headers");
   return boxes;
@@ -9740,8 +10443,12 @@ function rectWithin(content, el) {
    Returns the groups, each a list of bubbles in list order. Works from the
    rendered DOM, so hidden past items and the Now bucket are accounted for
    automatically. */
-function meConflictGroups(content) {
-  const bubbles = [...content.querySelectorAll(".bubble.added[data-bubble-id]")];
+function meConflictGroups(content, rows) {
+  // `rows`: every row of a windowed schedule, the undrawn ones as stand-ins
+  // (winMeRows); otherwise the bubbles are the ones in the page.
+  const bubbles = rows
+    ? rows.filter(b => b.classList.contains("added") && b.dataset.bubbleId)
+    : [...content.querySelectorAll(".bubble.added[data-bubble-id]")];
   if (bubbles.length < 2) return [];
 
   const entries = [];
@@ -9837,7 +10544,14 @@ function meConflictGroups(content) {
    piece of arithmetic: the left side's distances grow rightwards, the right
    side's leftwards. */
 function drawMeConnectorTree(content) {
-  const allBubbles = [...content.querySelectorAll(".bubble")];
+  // A long schedule draws only the rows near the screen (winBuild). The
+  // layout below goes by the order of ALL its rows, so that it does not
+  // change as rows come and go: the undrawn ones take part as stand-ins.
+  // What is measured is measured on the drawn rows, and only the connectors
+  // that reach the drawn rows are drawn.
+  const live = winLive(content.id);
+  const win = live && live.opts.me && live.c === content ? live : null;
+  const allBubbles = win ? winMeRows(win) : [...content.querySelectorAll(".bubble")];
   if (allBubbles.length === 0) return;
   const at = new Map(allBubbles.map((b, i) => [b, i]));
 
@@ -9847,13 +10561,21 @@ function drawMeConnectorTree(content) {
   const groups = [];
   const talkBubbles = allBubbles.filter(
     b => b.dataset.kind === "talk" && b.classList.contains("added"));
+  const talksOf = new Map();
+  for (const tb of talkBubbles) {
+    const sid = tb.dataset.sessionId;
+    if (!talksOf.has(sid)) talksOf.set(sid, []);
+    talksOf.get(sid).push(tb);
+  }
   for (const sb of allBubbles) {
     if (sb.dataset.kind !== "session" || !sb.classList.contains("added")) continue;
     const sid = sb.dataset.bubbleId;
-    const kids = talkBubbles.filter(tb => tb.dataset.sessionId === sid);
+    const kids = talksOf.get(sid) || [];
     if (kids.length) groups.push({ anchor: sb, kids });
   }
-  for (const kids of meConflictGroups(content)) groups.push({ anchor: null, kids });
+  for (const kids of meConflictGroups(content, win ? allBubbles : null)) {
+    groups.push({ anchor: null, kids });
+  }
   if (groups.length === 0) return;
 
   // Which stretch of the list each group's spine runs alongside.
@@ -9879,14 +10601,53 @@ function drawMeConnectorTree(content) {
   // Step 1 — where every bubble sits before any scooting (drawMeConnectors
   // has cleared the previous draw's): each edge's distance in from the
   // list's edge on its side, that edge being the outermost margin edge.
-  const rects0 = allBubbles.map(rectIn);
-  const styles = allBubbles.map(b => getComputedStyle(b));
-  const marginL = styles.map(c => parseFloat(c.marginLeft) || 0);
-  const marginR = styles.map(c => parseFloat(c.marginRight) || 0);
-  const originL = Math.min(...rects0.map((r, i) => r.left - marginL[i]));
-  const originR = Math.max(...rects0.map((r, i) => r.right + marginR[i]));
-  const baseL = rects0.map(r => r.left - originL);
-  const baseR = rects0.map(r => originR - r.right);
+  // A windowed schedule is measured the first time it is drawn at a width
+  // and text size: after that the layout goes by what was learned then, so
+  // that rows coming and going cost no measuring of unscooted bubbles (which
+  // makes the browser lay the list out twice over).
+  const known = win && win.meBase && win.meBase.key === winKey(content) ? win.meBase : null;
+  const rects0 = allBubbles.map(b => (known || b.standIn) ? null : rectIn(b));
+  const styles = allBubbles.map(b => (known || b.standIn) ? null : getComputedStyle(b));
+  const marginL = styles.map(c => c ? parseFloat(c.marginLeft) || 0 : 0);
+  const marginR = styles.map(c => c ? parseFloat(c.marginRight) || 0 : 0);
+  const drawnAt = [];
+  allBubbles.forEach((b, i) => { if (!b.standIn) drawnAt.push(i); });
+  if (!drawnAt.length) return;
+  const originL = known ? known.originL
+    : Math.min(...drawnAt.map(i => rects0[i].left - marginL[i]));
+  const originR = known ? known.originR
+    : Math.max(...drawnAt.map(i => rects0[i].right + marginR[i]));
+  const baseL = rects0.map(r => r ? r.left - originL : 0);
+  const baseR = rects0.map(r => r ? originR - r.right : 0);
+  if (win) {
+    // Where a bubble starts, and its margins, are the same for every bubble
+    // of a kind: one drawn bubble tells them, and for a kind with none drawn
+    // an empty bubble put in for a moment does.
+    const like = known ? known.like : {};
+    if (!known) {
+      for (const i of drawnAt) {
+        like[allBubbles[i].dataset.kind] =
+          { l: baseL[i], r: baseR[i], ml: marginL[i], mr: marginR[i] };
+      }
+      for (const b of allBubbles) {
+        const kind = b.dataset.kind;
+        if (like[kind]) continue;
+        const probe = el("article", { class: "bubble", "data-kind": kind });
+        probe.style.visibility = "hidden";
+        allBubbles[drawnAt[0]].after(probe);
+        const r = rectIn(probe), cs = getComputedStyle(probe);
+        const ml = parseFloat(cs.marginLeft) || 0, mr = parseFloat(cs.marginRight) || 0;
+        like[kind] = { l: r.left - originL, r: originR - r.right, ml, mr };
+        probe.remove();
+      }
+      win.meBase = { key: winKey(content), originL, originR, like };
+    }
+    allBubbles.forEach((b, i) => {
+      if (rects0[i]) return;
+      const k = like[b.dataset.kind];
+      baseL[i] = k.l; baseR[i] = k.r; marginL[i] = k.ml; marginR[i] = k.mr;
+    });
+  }
 
   // Step 2 — a column for every spine, taken in list order, each side on
   // its own. PUSH_PAST is the clearance a scooted bubble keeps from a spine.
@@ -9899,13 +10660,22 @@ function drawMeConnectorTree(content) {
     members.has(allBubbles[i]) || d > edge[i] - SPINE_W;
   // Edge of bubble i once it is clear of the placed spines alongside it (its
   // own, if it is a session with one, comes out of it instead).
+  // (A placed spine is also kept by each bubble it runs alongside, in
+  // `beside`, so that a long schedule does not go through every spine for
+  // every bubble.)
   const clearOf = (i, placed, edge) => {
     let d = edge[i];
-    for (const a of placed) {
-      if (a.anchor === allBubbles[i] || i < a.first || i > a.last) continue;
+    const alongside = placed.beside[i];
+    if (!alongside) return d;
+    for (const a of alongside) {
+      if (a.anchor === allBubbles[i]) continue;
       if (mustClear(i, a.d, a.members, edge) && a.d + PUSH_PAST > d) d = a.d + PUSH_PAST;
     }
     return d;
+  };
+  const place = (placed, g) => {
+    placed.push(g);
+    for (let k = g.first; k <= g.last; k++) (placed.beside[k] || (placed.beside[k] = [])).push(g);
   };
 
   // Left side: a session's spine comes out of its own bubble, so the bubble
@@ -9919,89 +10689,114 @@ function drawMeConnectorTree(content) {
   // further session a little more. (A bubble is moved by whole pixels, so
   // the session's place is rounded here: its spine is then where it will be
   // drawn, and spines side by side are evenly spaced.)
-  const edgeL = baseL.slice();
-  const placedL = [];
-  for (const g of sessionGroups) {
-    const i = at.get(g.anchor);
-    edgeL[i] = baseL[i] + Math.round(clearOf(i, placedL, baseL) - baseL[i]);
-    let passing = edgeL[i] > baseL[i] + 0.5;
-    const under = edgeL[i] + SPINE_INSET;
-    for (let k = g.first; k <= g.last && !passing; k++) {
-      if (k !== i && !g.members.has(allBubbles[k]) && under > baseL[k] - SPINE_W) passing = true;
-    }
-    g.passing = passing;
-    g.inset = passing ? SPINE_INSET_PASSING : SPINE_INSET;
-    g.d = edgeL[i] + g.inset;
-    placedL.push(g);
-  }
-
-  // Right side: a conflict's spine has no bubble to come out of, so it is
-  // free to go wherever no spine still running there is in the way. Its
-  // columns are ELBOW_GAP apart — side by side, spines are spaced as their
-  // elbows are where they stack on one bubble — and are counted inwards
-  // from the outermost, which lies PUSH_PAST outside the unscooted bubbles,
-  // in the list's side padding. A spine there moves nothing; each column
-  // further in takes ELBOW_GAP off the bubbles alongside. (Where the
-  // padding is too narrow for that column, they start further in.)
-  const column = (k) => k * ELBOW_GAP - PUSH_PAST;
-  const outermost = Math.max(0,
-    Math.ceil((originR + PUSH_PAST - (svgW - 3)) / ELBOW_GAP - 0.01));
-  const placedR = [];
-  for (const g of conflictGroups) {
-    // The spines in the way: those still running where this one starts. One
-    // that ENDS at this group's first bubble is not — its elbow there sits
-    // above this group's (see the stacking order below) — so conflicts that
-    // follow on from one another share a column.
-    const running = placedR.filter(a => a.last > g.first);
-    const open = (d) => !running.some(a => Math.abs(a.d - d) < ELBOW_GAP - 0.5);
-    // How much scooting a spine at d would cause among the bubbles alongside.
-    const scooting = (d) => {
-      let sum = 0;
-      for (let i = g.first; i <= g.last; i++) {
-        const now = clearOf(i, placedR, baseR);
-        if (mustClear(i, d, g.members, baseR) && d + PUSH_PAST > now) sum += d + PUSH_PAST - now;
+  // A windowed schedule keeps the layout from one draw to the next: it goes
+  // by the rows in order and by what was measured once (win.meBase), and
+  // neither changes while the same list stands.
+  const moved = [];             // per bubble: how far it is scooted, [left, right]
+  const kept = win && win.meLayout && win.meLayout.key === win.meBase.key
+    && win.meLayout.groups === groups.length ? win.meLayout : null;
+  if (kept) {
+    sessionGroups.forEach((g, k) => Object.assign(g, kept.sessions[k]));
+    conflictGroups.forEach((g, k) => { g.d = kept.conflicts[k]; });
+    for (let i = 0; i < allBubbles.length; i++) moved[i] = kept.moved[i];
+  } else {
+    const edgeL = baseL.slice();
+    const placedL = [];
+    placedL.beside = [];
+    for (const g of sessionGroups) {
+      const i = at.get(g.anchor);
+      edgeL[i] = baseL[i] + Math.round(clearOf(i, placedL, baseL) - baseL[i]);
+      let passing = edgeL[i] > baseL[i] + 0.5;
+      const under = edgeL[i] + SPINE_INSET;
+      for (let k = g.first; k <= g.last && !passing; k++) {
+        if (k !== i && !g.members.has(allBubbles[k]) && under > baseL[k] - SPINE_W) passing = true;
       }
-      return sum;
-    };
-    // Columns to try, best first: the innermost one that still leaves the
-    // nearest of its bubbles room for an elbow, then those further out, then
-    // those further in. The first that causes the least scooting wins.
-    let near = Infinity;
-    for (const b of g.kids) near = Math.min(near, clearOf(at.get(b), placedR, baseR));
-    const hug = Math.max(outermost, Math.floor(near / ELBOW_GAP + 0.01));
-    const tries = [];
-    for (let k = hug; k >= outermost; k--) tries.push(column(k));
-    for (let k = 1; k <= running.length + 2; k++) tries.push(column(hug + k));
-    let least = Infinity;
-    g.d = tries[tries.length - 1];
-    for (const d of tries) {
-      if (!open(d)) continue;
-      const sc = scooting(d);
-      if (sc < least - 0.01) { least = sc; g.d = d; }
+      g.passing = passing;
+      g.inset = passing ? SPINE_INSET_PASSING : SPINE_INSET;
+      g.d = edgeL[i] + g.inset;
+      place(placedL, g);
     }
-    placedR.push(g);
-  }
 
-  // Step 3 — scoot. Session bubbles with a spine of their own were settled
-  // above; every other bubble now clears the spines alongside it, on each
-  // side.
-  // A talk keeps as far from the spines in the bar as those are from one
-  // another (SPINE_PITCH), whether or not it is one of theirs: with three
-  // sessions side by side the innermost spine would otherwise run right by
-  // the talks, and only its own talks would move away from it.
-  const SPINE_PITCH = Math.round(PUSH_PAST + SPINE_INSET_PASSING);
-  const anchors = new Set(sessionGroups.map(g => g.anchor));
-  allBubbles.forEach((b, i) => {
-    if (!anchors.has(b)) {
-      edgeL[i] = clearOf(i, placedL, baseL);
-      if (b.dataset.kind === "talk") {
-        for (const a of placedL) {
-          if (a.passing && i >= a.first && i <= a.last && a.d + SPINE_PITCH > edgeL[i]) edgeL[i] = a.d + SPINE_PITCH;
+    // Right side: a conflict's spine has no bubble to come out of, so it is
+    // free to go wherever no spine still running there is in the way. Its
+    // columns are ELBOW_GAP apart — side by side, spines are spaced as their
+    // elbows are where they stack on one bubble — and are counted inwards
+    // from the outermost, which lies PUSH_PAST outside the unscooted bubbles,
+    // in the list's side padding. A spine there moves nothing; each column
+    // further in takes ELBOW_GAP off the bubbles alongside. (Where the
+    // padding is too narrow for that column, they start further in.)
+    const column = (k) => k * ELBOW_GAP - PUSH_PAST;
+    const outermost = Math.max(0,
+      Math.ceil((originR + PUSH_PAST - (svgW - 3)) / ELBOW_GAP - 0.01));
+    const placedR = [];
+    placedR.beside = [];
+    for (const g of conflictGroups) {
+      // The spines in the way: those still running where this one starts. One
+      // that ENDS at this group's first bubble is not — its elbow there sits
+      // above this group's (see the stacking order below) — so conflicts that
+      // follow on from one another share a column.
+      const running = placedR.filter(a => a.last > g.first);
+      const open = (d) => !running.some(a => Math.abs(a.d - d) < ELBOW_GAP - 0.5);
+      // How much scooting a spine at d would cause among the bubbles alongside.
+      const scooting = (d) => {
+        let sum = 0;
+        for (let i = g.first; i <= g.last; i++) {
+          const now = clearOf(i, placedR, baseR);
+          if (mustClear(i, d, g.members, baseR) && d + PUSH_PAST > now) sum += d + PUSH_PAST - now;
+        }
+        return sum;
+      };
+      // Columns to try, best first: the innermost one that still leaves the
+      // nearest of its bubbles room for an elbow, then those further out, then
+      // those further in. The first that causes the least scooting wins.
+      let near = Infinity;
+      for (const b of g.kids) near = Math.min(near, clearOf(at.get(b), placedR, baseR));
+      const hug = Math.max(outermost, Math.floor(near / ELBOW_GAP + 0.01));
+      const tries = [];
+      for (let k = hug; k >= outermost; k--) tries.push(column(k));
+      for (let k = 1; k <= running.length + 2; k++) tries.push(column(hug + k));
+      let least = Infinity;
+      g.d = tries[tries.length - 1];
+      for (const d of tries) {
+        if (!open(d)) continue;
+        const sc = scooting(d);
+        if (sc < least - 0.01) { least = sc; g.d = d; }
+      }
+      place(placedR, g);
+    }
+
+    // Step 3 — scoot. Session bubbles with a spine of their own were settled
+    // above; every other bubble now clears the spines alongside it, on each
+    // side.
+    // A talk keeps as far from the spines in the bar as those are from one
+    // another (SPINE_PITCH), whether or not it is one of theirs: with three
+    // sessions side by side the innermost spine would otherwise run right by
+    // the talks, and only its own talks would move away from it.
+    const SPINE_PITCH = Math.round(PUSH_PAST + SPINE_INSET_PASSING);
+    const anchors = new Set(sessionGroups.map(g => g.anchor));
+    allBubbles.forEach((b, i) => {
+      if (!anchors.has(b)) {
+        edgeL[i] = clearOf(i, placedL, baseL);
+        if (b.dataset.kind === "talk") {
+          for (const a of placedL) {
+            if (a.passing && i >= a.first && i <= a.last && a.d + SPINE_PITCH > edgeL[i]) edgeL[i] = a.d + SPINE_PITCH;
+          }
         }
       }
+      const byL = Math.round(edgeL[i] - baseL[i]);
+      const byR = Math.round(clearOf(i, placedR, baseR) - baseR[i]);
+      moved[i] = [Math.max(0, byL), Math.max(0, byR)];
+    });
+    if (win) {
+      win.meLayout = {
+        key: win.meBase.key, groups: groups.length, moved,
+        sessions: sessionGroups.map(g => ({ d: g.d, inset: g.inset, passing: g.passing })),
+        conflicts: conflictGroups.map(g => g.d),
+      };
     }
-    const byL = Math.round(edgeL[i] - baseL[i]);
-    const byR = Math.round(clearOf(i, placedR, baseR) - baseR[i]);
+  }
+  allBubbles.forEach((b, i) => {
+    const [byL, byR] = moved[i];
     if (byL > 0) b.style.marginLeft  = `${Math.round(marginL[i] + byL)}px`;
     if (byR > 0) b.style.marginRight = `${Math.round(marginR[i] + byR)}px`;
     if (byL > 0 || byR > 0) b.dataset.scoot = "1";
@@ -10011,18 +10806,27 @@ function drawMeConnectorTree(content) {
   // height on its bubble. A session's spine is re-read from where its
   // bubble actually landed; a talk has one session, so its elbow is on its
   // middle. A conflict's spine is where it was placed, in from the right.
-  const rects = allBubbles.map(rectIn);
+  const rects = allBubbles.map(b => b.standIn ? null : rectIn(b));
+  // A stand-in's place: its edges as laid out above, at the height its gap
+  // gives it.
+  const rectAt = (i) => rects[i] || (rects[i] = winStandInRect(win, content, i,
+    originL + baseL[i] + moved[i][0], originR - baseR[i] - moved[i][1]));
+  // The connectors that are drawn: all of them, or in a windowed schedule
+  // those with a row among the drawn ones.
+  const reaches = (g) => !win || (g.first < win.hi && g.last >= win.lo);
+  const shownSessions  = sessionGroups.filter(reaches);
+  const shownConflicts = conflictGroups.filter(reaches);
   const midY = (r) => (r.top + r.bottom) / 2;
-  for (const g of sessionGroups) {
-    g.x = rects[at.get(g.anchor)].left + g.inset;
-    g.ys = new Map(g.kids.map(b => [at.get(b), midY(rects[at.get(b)])]));
+  for (const g of shownSessions) {
+    g.x = rectAt(at.get(g.anchor)).left + g.inset;
+    g.ys = new Map(g.kids.map(b => [at.get(b), midY(rectAt(at.get(b)))]));
   }
   for (const g of conflictGroups) {
     g.x = originR - g.d;
     g.ys = new Map();           // bubble index → height of this group's elbow
   }
   const joins = allBubbles.map(() => []);   // per bubble: conflicts with an elbow into it
-  for (const g of conflictGroups) for (const b of g.kids) joins[at.get(b)].push(g);
+  for (const g of shownConflicts) for (const b of g.kids) joins[at.get(b)].push(g);
   const ELBOW_R = 3;            // rounding where a conflict's spine turns into its end elbows
   joins.forEach((list, i) => {
     if (list.length === 0) return;
@@ -10031,7 +10835,7 @@ function drawMeConnectorTree(content) {
     // the farther one, so their elbows don't cross a spine.
     const rank = (g) => i === g.last ? 0 : (i === g.first ? 2 : 1);
     list.sort((p, q) => (rank(p) - rank(q)) || (rank(p) === 0 ? q.d - p.d : p.d - q.d));
-    const r = rects[i];
+    const r = rectAt(i);
     // Keep the stack on the straight part of the bubble's right edge.
     const gap = list.length > 1
       ? Math.max(2, Math.min(ELBOW_GAP, (r.bottom - r.top - 16) / (list.length - 1))) : 0;
@@ -10077,13 +10881,29 @@ function drawMeConnectorTree(content) {
   const svg = newOverlay("me-connectors", svgW, false);
   const fromRight = (x) => x - svgW;
   let reach = 0;
-  for (const g of conflictGroups) {
-    for (const i of g.ys.keys()) reach = Math.max(reach, svgW - (rects[i].right - 2));
+  for (const g of shownConflicts) {
+    for (const i of g.ys.keys()) reach = Math.max(reach, svgW - (rectAt(i).right - 2));
   }
   const conflictSvg = conflictGroups.length
     ? newOverlay("me-conflict-connectors", Math.ceil(reach) + 2, true) : null;
+  // How many conflicts the schedule has, drawn or not (updateStickyHeaders).
+  if (conflictSvg) conflictSvg.setAttribute("data-conflicts", String(conflictGroups.length));
+  // A session's colour, for its spine: its bubble's, or for a session that
+  // is not drawn that of a drawn session of its colour (an empty one, put in
+  // for a moment, if there is none).
+  const spineColour = (b) => {
+    if (!b.standIn) return getComputedStyle(b).borderLeftColor || "currentColor";
+    const cls = "clr-" + b.colour;
+    let like = content.querySelector(`.bubble[data-kind="session"].${cssEsc(cls)}`);
+    const probe = like ? null
+      : el("article", { class: "bubble added has-handle " + cls, "data-kind": "session" });
+    if (probe) { probe.style.visibility = "hidden"; allBubbles[drawnAt[0]].after(probe); like = probe; }
+    const colour = getComputedStyle(like).borderLeftColor || "currentColor";
+    if (probe) probe.remove();
+    return colour;
+  };
 
-  for (const g of [...sessionGroups, ...conflictGroups]) {
+  for (const g of [...shownSessions, ...shownConflicts]) {
     const path = document.createElementNS(SVG_NS, "path");
     const xS = g.anchor ? g.x : fromRight(g.x);
 
@@ -10099,9 +10919,9 @@ function drawMeConnectorTree(content) {
     // cleanly against the bubble with no gap).
     const parts = [];
     if (g.anchor) {
-      const ys = [...g.ys.values(), midY(rects[at.get(g.anchor)])];
+      const ys = [...g.ys.values(), midY(rectAt(at.get(g.anchor)))];
       parts.push(`M ${xS} ${Math.min(...ys)} L ${xS} ${Math.max(...ys)}`);
-      for (const [i, y] of g.ys) parts.push(`M ${xS} ${y} L ${rects[i].left + 2} ${y}`);
+      for (const [i, y] of g.ys) parts.push(`M ${xS} ${y} L ${rectAt(i).left + 2} ${y}`);
     } else {
       // The spine and its two end elbows are one stroke with rounded
       // turns, so that where one conflict ends at a bubble and the next
@@ -10109,7 +10929,7 @@ function drawMeConnectorTree(content) {
       const ends = [...g.ys].sort((p, q) => p[1] - q[1]);
       const [iTop, yTop] = ends[0], [iBot, yBot] = ends[ends.length - 1];
       const r = Math.min(ELBOW_R, (yBot - yTop) / 2);
-      const into = (i) => fromRight(rects[i].right - 2);
+      const into = (i) => fromRight(rectAt(i).right - 2);
       parts.push(`M ${into(iTop)} ${yTop} L ${xS - r} ${yTop}`
         + ` Q ${xS} ${yTop} ${xS} ${yTop + r} L ${xS} ${yBot - r}`
         + ` Q ${xS} ${yBot} ${xS - r} ${yBot} L ${into(iBot)} ${yBot}`);
@@ -10121,7 +10941,7 @@ function drawMeConnectorTree(content) {
     path.setAttribute("d", parts.join(" "));
     path.setAttribute("fill", "none");
     if (g.anchor) {
-      path.setAttribute("stroke", getComputedStyle(g.anchor).borderLeftColor || "currentColor");
+      path.setAttribute("stroke", spineColour(g.anchor));
     } else {
       path.setAttribute("class", "conflict-tree");
       path.setAttribute("data-conflict-ids", g.kids.map(b => b.dataset.bubbleId).join(" "));
@@ -10141,7 +10961,18 @@ function drawMeConnectorTree(content) {
     ? bg
     : getComputedStyle(document.body).backgroundColor;
   ensureBlurDefs(svg);
-  for (const box of fadeChipBoxes(content, rectIn)) {
+  // A windowed schedule has the chips of the time rows around its drawn rows.
+  let nearHeads = null;
+  if (win) {
+    nearHeads = [];
+    const k0 = Math.max(0, win.bucketOf[win.lo] - 2);
+    const k1 = Math.min(win.buckets.length - 1, win.bucketOf[win.hi - 1] + 2);
+    for (let k = k0; k <= k1; k++) {
+      const t = win.buckets[k].head.querySelector(".th-text");
+      if (t) nearHeads.push(t);
+    }
+  }
+  for (const box of fadeChipBoxes(content, rectIn, nearHeads)) {
     addFadeChip(svg, box, pageBg);
   }
 
@@ -10517,6 +11348,11 @@ function paperViewerUrlFor(id) {
 function renderTopbarExtras(tab, top) {
   const slot = $("#topbar-extra");
   slot.innerHTML = "";
+  // A search with results: "Add all" / "Remove all" (setAddAllHits).
+  if (_addAllHits && tab === "search"
+      && (top.view === "list" || String(top.view).startsWith("searchresults:"))) {
+    slot.appendChild(makeAddAllButton(_addAllHits));
+  }
   const left = $("#topbar-left");
   if (left) left.innerHTML = "";
   // Talk detail in the _papers build: surface the embedded paper via a
@@ -11763,6 +12599,7 @@ function updateScrollIndicatorIn(ind, scope, bodyCls) {
      - which rows are at the top (.stuck), and so are drawn over the list;
      - on the Me schedule, "Conflict(s)" on the topmost day row while any
        conflict connector is drawn. */
+const STUCK_KEEP = 4;   // held day rows, and time rows, kept as drawn layers
 function updateStickyHeaders(scope) {
   if (!scope) return;
   // The rows are the list's own children, or in Find those of its results.
@@ -11792,7 +12629,11 @@ function updateStickyHeaders(scope) {
   const dTops = dates.map(h => h.getBoundingClientRect().top);
   const tTops = times.map(h => h.getBoundingClientRect().top);
   const bg = getComputedStyle(scope).backgroundColor;
-  const conflicts = scope.querySelectorAll("#me-conflict-connectors .conflict-tree").length;
+  // (The overlay says how many conflicts there are: a long schedule draws
+  // only those near the screen.)
+  const conflictOverlay = scope.querySelector("#me-conflict-connectors");
+  const conflicts = conflictOverlay
+    ? (+conflictOverlay.getAttribute("data-conflicts") || 0) : 0;
 
   scope.style.setProperty("--stuck-date-top", (DATE_TOP - padTop) + "px");
   // Where a day row's rule runs, from the list's top edge: the row's middle.
@@ -11815,8 +12656,20 @@ function updateStickyHeaders(scope) {
   }
   // Something brought into view from the keyboard stops below the rows.
   scope.style.scrollPaddingTop = Math.ceil(zone - top + 2) + "px";
-  dates.forEach((h, i) => h.classList.toggle("stuck", dTops[i] < zone));
-  times.forEach((h, i) => h.classList.toggle("stuck", tTops[i] < zone));
+  // The rows at the top are a run from the first; each is covered by those
+  // after it. All but the last STUCK_KEEP of each kind are marked .passed
+  // (see the stylesheet): the last one is what shows, the few before it are
+  // what a scroll back up uncovers before this runs again.
+  const hold = (hs, tops) => {
+    let last = -1;
+    for (let i = 0; i < hs.length; i++) if (tops[i] < zone) last = i;
+    hs.forEach((h, i) => {
+      h.classList.toggle("stuck", tops[i] < zone);
+      h.classList.toggle("passed", i <= last - STUCK_KEEP);
+    });
+  };
+  hold(dates, dTops);
+  hold(times, tTops);
 
   // The topmost day row: the last one that has reached the top, else the first.
   let cur = dates[0] || null;
@@ -12268,6 +13121,7 @@ function initMePaneScroll() {
   if (!pane) return;
   pane.addEventListener("scroll", () => {
     updateScrollIndicatorIn($("#me-scroll-indicator"), pane, "has-me-indicator");
+    winSchedule();
   }, { passive: true });
 }
 
@@ -12280,7 +13134,10 @@ function initMePaneScroll() {
 function renderMePane() {
   const pane = $("#me-content");
   if (!pane) return;
-  if (!isWide()) { disconnectBylineObservers(pane); pane.innerHTML = ""; return; }
+  if (!isWide()) {
+    disconnectBylineObservers(pane); winDrop("me-content"); pane.innerHTML = "";
+    return;
+  }
 
   // Export/Import sync controls live in the pane header. Rebuilt each render
   // so they stay wired after DOM swaps. Same builder the Me tab's top-bar
@@ -12314,8 +13171,11 @@ function renderMePane() {
   };
 
   disconnectBylineObservers(pane);
+  winDrop("me-content");
   pane.innerHTML = "";
-  renderMe(pane);
+  // A long schedule is drawn a screenful at a time, around where it stood.
+  _winPaneAnchor = prevAnchor;
+  try { renderMe(pane); } finally { _winPaneAnchor = null; }
   // Restore the scroll position before measuring anything that depends on
   // it (indicator + connectors are scroll-position-aware).
   restorePane();
@@ -12341,6 +13201,7 @@ function renderMePane() {
   // OTHER late reflow (web-font swap, a scrollbar appearing), redraw once
   // more shortly after, but only if the content height actually changed.
   scheduleMeConnectorSettle(pane, prevScroll);
+  winSchedule();   // a windowed schedule: the rows for where the pane stands
 }
 
 /* One deferred redraw of the Me-pane connector overlay, fired only if the
@@ -13442,6 +14303,19 @@ function render() {
   const stack = state.tabStacks[tab];
   const top = stack[stack.length - 1];
 
+  // Take the outgoing view out of the page before anything below changes
+  // the body's attributes or measures the bars. Those attributes restyle
+  // everything under the body, and a measurement makes the browser finish
+  // that at once: with a long list still in place it restyled and laid out
+  // thousands of rows that were about to be thrown away, which was most of
+  // the wait when leaving such a list.
+  const c = $("#content");
+  disconnectBylineObservers(c);
+  disposeMap();
+  c.innerHTML = "";
+  winDrop("content");
+  c.classList.remove("win-list");
+
   // Set the top-bar title text. (The Me tab's "My Schedule" → "Me" collapse
   // happens AFTER the active-tab/back-button attributes below are applied,
   // since the title's available width depends on them — see fitTitle call.)
@@ -13499,12 +14373,8 @@ function render() {
     state.typesPanelOpen = false;
   }
 
+  _addAllHits = null;
   renderTopbarExtras(tab, top);
-
-  const c = $("#content");
-  disconnectBylineObservers(c);
-  disposeMap();
-  c.innerHTML = "";
 
   if (top.view === "list") {
     if      (tab === "sessions") renderSessionsList(c);
@@ -13560,6 +14430,7 @@ function render() {
   const anchor = top.scrollAnchor || null;
   const place = () => {
     if (!(anchor && restoreListAnchor(anchor))) setLeftScrollTop(target);
+    winSync();   // a windowed list: the rows for where it now stands
   };
   // Restore the scroll position SYNCHRONOUSLY now, before the per-bubble byline
   // fits run. Those fits are queued in makeBubble's requestAnimationFrame (set up
@@ -13941,6 +14812,8 @@ function leftScroller() {
    fall back to absolute scrollY. */
 function captureListAnchor(scroller) {
   if (scroller === undefined) scroller = leftScroller();
+  // A windowed list may not have drawn the rows for where it stands yet.
+  if (!scroller || scroller.id === "content" || scroller.id === "me-content") winSync();
   const topEdge = scroller ? scroller.getBoundingClientRect().top : 0;
   const bubbles = (scroller || document).querySelectorAll(".bubble[data-bubble-id]");
   let best = null;
@@ -13989,6 +14862,12 @@ function captureListAnchor(scroller) {
 function restoreListAnchor(anchor, scroller) {
   if (!anchor) return false;
   if (scroller === undefined) scroller = leftScroller();
+  // A windowed list draws only the rows near the screen: have it draw the
+  // ones around the item wanted.
+  if (!scroller || scroller.id === "content" || scroller.id === "me-content") {
+    winReveal([anchor.id, anchor.sessionId].concat(anchor.fallbacks || []),
+              scroller ? scroller.id : "content");
+  }
   const root = scroller || document;
   const find = (id) =>
     id ? root.querySelector(`.bubble[data-bubble-id="${cssEsc(id)}"]`)
@@ -14216,6 +15095,32 @@ function switchTab(tab) {
   }
 }
 
+/* switchTab for a tap on the tab bar. Building a long list can take a
+   noticeable moment on a slow phone, and until it is done nothing on screen
+   has changed, so the tap looks ignored. Here the tapped tab is lit at once
+   and the switch itself waits for the browser to draw that (one frame).
+   A second tap before then replaces the first. The step in the browser's
+   history is still made within a frame of the tap, by switchTab. */
+let _tabTapped = null;
+function lightTab(tab) {
+  $$("#tabbar .tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tab));
+}
+function switchTabSoon(tab) {
+  if (tab === "me" && isWide()) return;
+  if (_tabTapped === null) {
+    const stack = state.tabStacks[tab];
+    if (tab === state.activeTab && !(stack && stack.length > 1)) return;   // nothing to do
+    requestAnimationFrame(() => setTimeout(() => {
+      const t = _tabTapped;
+      _tabTapped = null;
+      switchTab(t);
+      lightTab(state.activeTab);   // right again if the switch did nothing
+    }, 0));
+  }
+  _tabTapped = tab;
+  lightTab(tab);
+}
+
 /* Click-to-search: used by clickable institutions, author names, and
    presider name/affiliation in the detail views.
 
@@ -14297,7 +15202,7 @@ function focusSearch() {
    Delegated here (one listener) so it covers every button instance without
    touching the three creation sites. */
 document.addEventListener("pointerdown", (e) => {
-  const btn = e.target.closest(".schedule-btn, .dh-add, .add-all-btn");
+  const btn = e.target.closest(".schedule-btn, .dh-add");
   if (!btn) return;
   try { btn.setPointerCapture(e.pointerId); } catch (_) {}
 }, true);
@@ -14556,6 +15461,14 @@ function ctrlClickItem(id, range) {
 function selectRange(items, anchorId, cursorId) {
   const ids = items.map(itemId);
   let a = ids.indexOf(anchorId), b = ids.indexOf(cursorId);
+  // In a windowed list the row the range started on may no longer be drawn:
+  // take the range from the list's own order.
+  const w = (a < 0 || b < 0) ? winLive() : null;
+  if (w && w.index.has(anchorId) && w.index.has(cursorId)) {
+    const i = w.index.get(anchorId), j = w.index.get(cursorId);
+    _selIds = new Set(w.items.slice(Math.min(i, j), Math.max(i, j) + 1).map(it => it.id));
+    return;
+  }
   if (a < 0 || b < 0) { _selIds = new Set(cursorId == null ? [] : [cursorId]); return; }
   if (a > b) { const tmp = a; a = b; b = tmp; }
   _selIds = new Set(ids.slice(a, b + 1));
@@ -14834,6 +15747,10 @@ document.addEventListener("keydown", (e) => {
     }
     case "ArrowDown":
     case "ArrowUp": {
+      // A windowed list: draw the rows for where the last key press left
+      // the list before looking for the next row, or a fast run of presses
+      // reaches the last drawn row and stops there.
+      winSync();
       const items = navItems();
       if (!items.length) {
         // Empty result list on the Search root: ↑ returns to the box.
@@ -15017,7 +15934,7 @@ $("#back-btn").addEventListener("click", () => {
 $$("#tabbar .tab-btn").forEach(b => b.addEventListener("click", () => {
   const t = b.dataset.tab;
   if (t === "search" && isWide()) focusSearch();
-  else switchTab(t);
+  else switchTabSoon(t);
 }));
 $("#show-past").addEventListener("click", () => {
   state.showPast = !state.showPast;
@@ -15038,6 +15955,7 @@ $("#date-range-toggle").addEventListener("click", showDateRangeSheet);
 let _scrollSaveTimer = null;
 function onLeftScroll() {
   updateScrollIndicator();
+  winSchedule();
   clearTimeout(_scrollSaveTimer);
   _scrollSaveTimer = setTimeout(() => {
     snapshotScroll();
@@ -15345,6 +16263,13 @@ window.addEventListener("pageshow", rearmOnWake);
 window.addEventListener("focus", rearmOnWake);
 
 scheduleNextTick();
+
+// The app is up: the page that stands in for it until then goes (.start-note).
+window.__fcaUp = true;
+{
+  const note = document.getElementById("start-note");
+  if (note) note.remove();
+}
 </script>
 <!-- Embedded papers (the _papers build only): one inert element per paper,
      placed AFTER the app script so the page renders before the (large) PDF

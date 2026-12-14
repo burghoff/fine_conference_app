@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>The Fine Conference App</title>
+<!--
+  Opens a conference file in this browser.
+
+  A conference app is one HTML file, and some phones have no way to open a
+  saved HTML file in a full browser. This page is the way in for them: the
+  file is chosen here, kept in this browser's own storage, and then written
+  into this page in place of what is below, so that the app runs as the page
+  itself, at this page's address. Nothing is sent anywhere.
+
+    ./          the list of conferences saved in this browser, and the chooser
+    ./?c=<id>   that conference, opened straight away (so it can be reloaded,
+                bookmarked, or put on a home screen)
+
+  <id> is worked out from the conference's name in the same way the app works
+  out the name it saves a schedule under, so a newer file for the same
+  conference takes the place of the older one and the schedule carries over.
+
+  Everything the script needs is inside one function and nothing is left on
+  the page when the app is written in: the app's script runs in this same
+  window, and a name left behind here could clash with one of its own.
+-->
+<style>
+:root {
+  --bg: #f6f6f4; --surface: #ffffff; --text: #131313; --muted: #6f6e6a;
+  --line: rgba(0,0,0,.08); --accent: #d6541c;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111111; --surface: #1c1c1d; --text: #f0eee9; --muted: #a0a09c;
+    --line: rgba(255,255,255,.08); --accent: #ff8c5c;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--text); }
+body {
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+}
+main, noscript {
+  display: block;
+  max-width: 28em; margin: 0 auto;
+  padding: calc(22px + env(safe-area-inset-top, 0px)) 24px 24px;
+  text-align: center;
+}
+main[hidden] { display: none; }
+h1 { margin: 0 0 18px; font-size: 22px; font-weight: 600; letter-spacing: .01em; }
+h2 { margin: 30px 0 8px; font-size: 15px; font-weight: 400; color: var(--muted); }
+p { margin: 0 0 14px; }
+#note { color: var(--accent); }
+.pick {
+  display: inline-block; margin: 6px 0 0; padding: 10px 20px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  font-weight: 600; cursor: pointer;
+}
+.pick:active { opacity: .6; }
+.pick input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.pick:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+ul { list-style: none; margin: 0; padding: 0; text-align: left; }
+li {
+  display: flex; align-items: center; margin: 0 0 6px;
+  background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+}
+li a { flex: 1; min-width: 0; padding: 11px 14px; color: inherit; text-decoration: none; font-weight: 600; }
+li a:active { opacity: .6; }
+li button {
+  flex: none; padding: 11px 14px; border: 0; background: none;
+  font: inherit; font-size: 13px; color: var(--muted); cursor: pointer;
+}
+li button:active { opacity: .6; }
+.foot { margin: 30px 0 0; font-size: 13px; }
+.foot a { color: var(--muted); }
+</style>
+</head>
+<body>
+<noscript>
+  <h1>The Fine Conference App</h1>
+  <p>This page needs JavaScript to open a conference file.</p>
+</noscript>
+<main id="opener" hidden>
+  <h1>The Fine Conference App</h1>
+  <p>Choose a conference file to open it in this browser. The file stays on this device; nothing is uploaded.</p>
+  <p id="note" hidden></p>
+  <label class="pick"><input type="file" id="file" accept=".html,.htm,text/html">Choose a file</label>
+  <section id="saved" hidden>
+    <h2>Saved in this browser</h2>
+    <ul id="list"></ul>
+  </section>
+  <p class="foot"><a href="https://github.com/burghoff/fine_conference_app">About the app</a></p>
+</main>
+<script>
+(function () {
+  "use strict";
+
+  var DB_NAME = "fca-opener";
+  var MARK = "The Fine Conference App";      // every conference file carries this
+  var main = document.getElementById("opener");
+  var note = document.getElementById("note");
+
+  /* Keeps this page available without a connection (see sw.js). */
+  if ("serviceWorker" in navigator) {
+    try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (_) {}
+  }
+
+  /* ---- the saved files: their names in one store, their contents in another,
+          so that listing them does not read every file ---- */
+  function open() {
+    return new Promise(function (resolve, reject) {
+      var req;
+      try { req = indexedDB.open(DB_NAME, 1); } catch (e) { reject(e); return; }
+      req.onupgradeneeded = function () {
+        req.result.createObjectStore("names", { keyPath: "id" });
+        req.result.createObjectStore("files", { keyPath: "id" });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function withStores(mode, work) {
+    return open().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(["names", "files"], mode);
+        var req = work(tx.objectStore("names"), tx.objectStore("files"));
+        tx.oncomplete = function () { db.close(); resolve(req ? req.result : undefined); };
+        tx.onerror = tx.onabort = function () { db.close(); reject(tx.error); };
+      });
+    });
+  }
+  function save(id, name, html) {
+    return withStores("readwrite", function (names, files) {
+      names.put({ id: id, name: name, saved: Date.now() });
+      files.put({ id: id, html: html });
+    });
+  }
+  function load(id) {
+    return withStores("readonly", function (names, files) { return files.get(id); });
+  }
+  function listSaved() {
+    return withStores("readonly", function (names) { return names.getAll(); });
+  }
+  function remove(id) {
+    return withStores("readwrite", function (names, files) { names.delete(id); files.delete(id); });
+  }
+
+  /* ---- the app takes this page's place ---- */
+  function run(html) {
+    document.open();
+    document.write(html);
+    document.close();
+  }
+  function whenParsed(then) {
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", then);
+    else then();
+  }
+
+  /* ---- a chosen file ---- */
+  function describe(html) {
+    if (html.indexOf(MARK) < 0 || !/^\s*<!DOCTYPE html>/i.test(html.slice(0, 200))) return null;
+    var m = /<title>([^<]*)<\/title>/i.exec(html);
+    var box = document.createElement("textarea");
+    box.innerHTML = m ? m[1] : "";                      // (turns &amp; and the like back into characters)
+    var name = box.value.trim() || "Conference";
+    // The same reduction the app applies to the conference's name for its own saved schedule.
+    var id = name.toLowerCase().replace(/[^a-z0-9]+/g, "") || "conference";
+    return { id: id, name: name };
+  }
+  function readText(file) {
+    if (file.text) return file.text();
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result)); };
+      r.onerror = function () { reject(r.error); };
+      r.readAsText(file);
+    });
+  }
+  function chosen(file) {
+    say("Opening…");
+    readText(file).then(function (html) {
+      var what = describe(html);
+      if (!what) { say("That isn’t a conference file for this app."); return; }
+      save(what.id, what.name, html).then(function () {
+        location.assign("?c=" + encodeURIComponent(what.id));
+      }, function () {
+        // Nothing can be kept in this browser (a private window, say): open it all the same.
+        run(html);
+      });
+    }, function () { say("That file couldn’t be read."); });
+  }
+
+  /* ---- the page itself ---- */
+  function say(text) { note.textContent = text; note.hidden = !text; }
+  function showSaved() {
+    listSaved().then(function (rows) {
+      var list = document.getElementById("list");
+      list.textContent = "";
+      rows.sort(function (a, b) { return b.saved - a.saved; });
+      rows.forEach(function (row) {
+        var li = document.createElement("li");
+        var a = document.createElement("a");
+        a.href = "?c=" + encodeURIComponent(row.id);
+        a.textContent = row.name;
+        var b = document.createElement("button");
+        b.type = "button";
+        b.textContent = "Remove";
+        b.setAttribute("aria-label", "Remove " + row.name);
+        b.addEventListener("click", function () { remove(row.id).then(showSaved, showSaved); });
+        li.appendChild(a); li.appendChild(b); list.appendChild(li);
+      });
+      document.getElementById("saved").hidden = !rows.length;
+    }, function () { document.getElementById("saved").hidden = true; });
+  }
+  function home(text) {
+    say(text || "");
+    main.hidden = false;
+    showSaved();
+  }
+
+  document.getElementById("file").addEventListener("change", function () {
+    var file = this.files && this.files[0];
+    this.value = "";
+    if (file) chosen(file);
+  });
+  // Coming back to this page from a conference: the list may have changed.
+  window.addEventListener("pageshow", function (e) { if (e.persisted && !main.hidden) showSaved(); });
+
+  var want = null;
+  try { want = new URLSearchParams(location.search).get("c"); } catch (_) {}
+  if (!want) { home(); return; }
+  var missing = "That conference isn’t saved in this browser yet. Choose its file to open it.";
+  load(want).then(function (rec) {
+    if (rec && rec.html) whenParsed(function () { run(rec.html); });
+    else home(missing);
+  }, function () { home(missing); });
+})();
+</script>
+</body>
+</html>

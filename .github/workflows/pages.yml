@@ -1,0 +1,56 @@
+name: Opener page
+
+# Publishes the page that opens a conference file in a browser
+# (scripts/docs/index.html, with sw.js beside it) as this repository's site:
+#
+#     https://<owner>.github.io/<repository>/
+#
+# The conference apps link to that address for phones that cannot open a saved
+# HTML file in a full browser. Only those two files are published; the rest of
+# scripts/docs is documentation and stays in the repository.
+#
+# It runs when either file changes on main, and can be run by hand from the
+# Actions tab. It needs, once, in the repository's settings:
+#
+#     Settings > Pages > Build and deployment > Source: GitHub Actions
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/docs/index.html
+      - scripts/docs/sw.js
+      - .github/workflows/pages.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Gather the page
+        run: |
+          mkdir _site
+          cp scripts/docs/index.html scripts/docs/sw.js _site/
+
+      - uses: actions/configure-pages@v6
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+      - id: deployment
+        uses: actions/deploy-pages@v5
