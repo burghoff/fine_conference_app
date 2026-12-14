@@ -56,7 +56,7 @@ get a working app. The keys below are the contract.
 | `talk_types` | Optional | Type registry and colors for the Talks tab. Built-in defaults used if absent. |
 | `affiliation_sources` | Optional | One flat, de-duplicated list of raw affiliation strings the affiliation shortener learns from. |
 | `maps` | Optional | Mapped venue floors for the app's Map view: the curator's mapping, which the processor passes through from a constant. A floor either points into a floor plan in `data/` or carries its outlines. See [Venue maps](#venue-maps-optional). |
-| `acronyms` | Optional | Map of `UPPERCASE -> canonical` acronym casings to preserve through the builder's ALL-CAPS title recasing. Use for acronym-only titles (e.g. single-word session/thrust names) that never appear mixed-case for the builder to learn. Entries override the learned/curated casings. |
+| `acronyms` | Optional | Map of `UPPERCASE -> canonical` acronym casings to preserve through the builder's ALL-CAPS title recasing. Use for acronym-only titles (e.g. single-word session/thrust names) that never appear mixed-case for the builder to learn. Entries override the learned/curated casings. The build prints a `[titles] check:` line listing short words of ALL-CAPS titles that the program's normally-cased text never uses as ordinary words; an acronym among them belongs here. |
 
 ## Timestamps
 

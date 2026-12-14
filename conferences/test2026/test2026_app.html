@@ -625,7 +625,7 @@ body[data-active-view="session-detail"] .abstract-body {
 }
 
 .author-line .author-name.selected,
-.inst-list .inst-short.selected {
+.inst-list .inst-long.selected {
   outline: 1.5px solid var(--sel-ring);
   outline-offset: 2px;
   border-radius: 4px;
@@ -1457,26 +1457,10 @@ body[data-active-view="talk-detail"] #content {
   background: var(--accent-soft);
 }
 
-.inst-list .inst-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.inst-list .inst-long { flex: 0 1 auto; min-width: 0; }
-.inst-list .inst-short {
-  flex: 0 0 auto;
-  max-width: 50%;
-  font-size: calc(11px * var(--fs));
-  font-weight: 600;
-  letter-spacing: .02em;
-  color: var(--accent);
-  background: var(--accent-soft);
-  padding: 2px 8px;
-  
-  border-radius: calc(var(--g-pill-r) * var(--fs));
-  text-align: center;
-  text-wrap: balance;
-  
+.inst-list li.clickable .inst-long {
+  text-decoration: underline solid var(--link-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 .abstract-body {
@@ -1630,38 +1614,56 @@ body.has-indicator #scroll-indicator { display: flex; }
   background: var(--accent-soft); border-color: var(--accent); color: var(--accent);
 }
 
-.dr-range { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 4px; }
-.dr-range-pair { display: flex; gap: 8px; }
-.dr-range-select-day  { flex: 3; min-width: 0; }
-.dr-range-select-hour { flex: 2; min-width: 0; }
-.dr-range-field {
-  flex: 1; display: flex; flex-direction: column; gap: 4px;
-  font-size: calc(11px * var(--fs));
-  font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--muted);
+.dr-range { margin: 14px 0 4px; }
+
+.dr-slider {
+  touch-action: none;
+  -webkit-user-select: none; user-select: none;
+  cursor: pointer;
 }
-.dr-range-day {
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text);
-  font-size: calc(12px * var(--fs));
+.dr-track { position: relative; height: 32px; }
+.dr-track::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 14px;
+  height: 4px; border-radius: 2px; background: var(--line);
 }
-.dr-range-select {
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: calc(14px * var(--fs));
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
+.dr-fill { position: absolute; top: 14px; height: 4px; background: var(--accent); }
+.dr-stop {
+  position: absolute; top: 14px; width: 4px; height: 4px; margin-left: -2px;
+  border-radius: 50%; background: var(--muted); opacity: .7;
 }
+.dr-stop.on { background: var(--surface); opacity: .9; }
+.dr-knob {
+  position: absolute; top: 4px; width: 24px; height: 24px; margin-left: -12px;
+  padding: 0; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0,0,0,.35);
+  cursor: grab;
+}
+.dr-knob:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dr-scale { display: flex; font-size: calc(11px * var(--fs)); color: var(--muted); }
+.dr-scale span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; }
+.dr-scale span.on { color: var(--accent); font-weight: 600; }
+
+.dr-trim {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 6px;
+  font-size: calc(13px * var(--fs)); color: var(--muted);
+}
+.dr-trim label { display: inline-flex; align-items: center; gap: 5px; }
+.dr-trim-pick { position: relative; display: inline-flex; }
+.dr-trim-pick::after {
+  content: ""; position: absolute; right: 1px; top: 50%; margin-top: -2px;
+  border: 4px solid transparent; border-top-color: var(--accent); border-bottom: 0;
+  pointer-events: none;
+}
+.dr-trim select {
+  -webkit-appearance: none; appearance: none;
+  background: none; border: 0; margin: 0;
+  padding: 9px 14px 9px 0;
+  color: var(--accent);
+  font: inherit; font-weight: 600;
+}
+.dr-trim select option { background: var(--surface); color: var(--text); font-weight: 400; }
 
 .dr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .dr-hours-link {
@@ -3487,7 +3489,67 @@ function toggleSessionExpanded(id) {
 
   const svg = document.querySelector("#session-list-connectors");
   if (svg) svg.remove();
-  render();
+  if (!applyExpansionInPlace([id])) render();
+}
+
+function applyExpansionInPlace(ids, anchor) {
+  if (state.activeTab !== "sessions" || currentTopView() !== "list") return false;
+  const c = $("#content");
+  if (!c) return false;
+  const want = new Set(ids);
+  const rows = [...c.querySelectorAll(':scope > .bubble[data-kind="session"]')]
+    .filter(b => want.has(b.getAttribute("data-bubble-id")));
+  if (!rows.length) return false;
+
+  const headers = new Set();
+  for (const old of rows) {
+    const s = sessionMap[old.getAttribute("data-bubble-id")];
+    if (!s) continue;
+
+    let th = old.previousElementSibling;
+    while (th && !th.classList.contains("time-header")) th = th.previousElementSibling;
+    if (th) headers.add(th);
+    
+    const row = makeBubble(s, { inlineTime: false, expandable: true });
+    forgetBylines(old);
+    old.replaceWith(row);
+    const below = row.nextElementSibling;
+    if (below && below.classList.contains("session-expansion")) {
+      forgetBylines(below);
+      below.remove();
+    }
+    if (!s.session_id && isSessionExpanded(s.id)) {
+      const exp = buildSessionExpansion(s);
+      if (exp) row.after(exp);
+    }
+  }
+  for (const th of headers) {
+    const btn = th.querySelector(":scope > .th-toggle");
+    if (btn && btn._bucketIds) btn.replaceWith(makeTimeToggle(btn._bucketIds));
+  }
+
+  const stack = state.tabStacks[state.activeTab];
+  renderTopbarExtras(state.activeTab, stack[stack.length - 1]);
+  applySelection();
+  if (anchor) restoreListAnchor(anchor);
+  updateScrollIndicator();
+
+  requestAnimationFrame(() => {
+    drawSessionListConnectors();
+    updateScrollIndicator();
+  });
+  return true;
+}
+
+function forgetBylines(node) {
+  const root = node.closest("#content, #me-content");
+  if (!root) return;
+  const obs = _bylineObservers.get(root), vis = _bylineVisible.get(root);
+  if (!obs && !vis) return;
+  for (const sub of node.querySelectorAll(".bubble-sub")) {
+    if (obs) obs.unobserve(sub);
+    if (vis) vis.delete(sub);
+  }
 }
 
 const $  = sel => document.querySelector(sel);
@@ -4062,25 +4124,43 @@ function passesDayFilter(it) {
   return !win || itemInTimeWindow(it, win);
 }
 
+function emptyListMessage(candidates, filters) {
+  
+  const masks = candidates.map(it =>
+    filters.reduce((m, [, hides], i) => hides(it) ? m | (1 << i) : m, 0));
+  const bits = (n) => { let c = 0; for (; n; n >>= 1) c += n & 1; return c; };
+  let best = [];
+  for (let set = 1; set < (1 << filters.length); set++) {
+    if (!masks.some(m => (m & ~set) === 0)) continue;   
+    if (!best.length || bits(set) < bits(best[0])) best = [set];
+    else if (bits(set) === bits(best[0])) best.push(set);
+  }
+  if (!best.length) return "No results.";
+  const single = bits(best[0]) === 1;
+  
+  const pick = single ? best.reduce((a, b) => a | b, 0) : best[0];
+  const names = filters.filter((_, i) => pick & (1 << i)).map(([name]) => name);
+  const list = names.length === 1 ? names[0]
+    : names.slice(0, -1).join(", ") + (single ? " or " : " and ") + names[names.length - 1];
+  return `No items here, but some items are hidden by filters. Clear the ${list} `
+       + `filter${single ? "" : "s"} below to see them.`;
+}
+
 function renderTimeGrouped(container, items, opts = {}) {
   const showConcluded = !!state.showPast;
 
-  let filtered = (opts.alwaysAll || showConcluded)
-    ? items
-    : items.filter(it => !isPast(it) && !isWithdrawn(it));
-  if (!opts.ignoreTypes) {
-    filtered = filtered.filter(it => !isTypeHidden(it.color));
-  }
+  const candidates = (opts.alwaysAll || opts.ignoreHidden)
+    ? items : items.filter(it => !isHidden(it));
 
-  if (!opts.alwaysAll && !opts.ignoreHidden) {
-    filtered = filtered.filter(it => !isHidden(it));
-  }
-
-  if (!opts.alwaysAll) filtered = filtered.filter(passesDayFilter);
+  const filters = [
+    ["Past",  it => !opts.alwaysAll && !showConcluded && (isPast(it) || isWithdrawn(it))],
+    ["Days",  it => !opts.alwaysAll && !passesDayFilter(it)],
+    ["Types", it => !opts.ignoreTypes && isTypeHidden(it.color)],
+  ];
+  let filtered = candidates.filter(it => !filters.some(([, hides]) => hides(it)));
 
   if (filtered.length === 0) {
-    container.appendChild(el("p", { class: "empty" },
-      showConcluded ? "Nothing scheduled here." : "Nothing upcoming."));
+    container.appendChild(el("p", { class: "empty" }, emptyListMessage(candidates, filters)));
     return;
   }
 
@@ -4281,7 +4361,8 @@ function renderTalksList(c) {
 }
 
 function appendListHint(c) {
-  c.appendChild(el("div", { class: "sess-list-hint" }, "Hold + for more"));
+  if (!c.querySelector(".bubble")) return;
+  c.appendChild(el("div", { class: "sess-list-hint" }, "Hold \u00b1 for more"));
 }
 
 const TUNE_CODE = "/tune";
@@ -4315,7 +4396,7 @@ const TUNE_VARS = [
   ["Type", "--g-title", "Talk title", 10, 22, 0.25, "px"],
   ["Type", "--g-sub", "Second line", 8, 18, 0.25, "px"],
   ["Type", "--g-sub-gap", "Gap above the second line", 0, 10, 0.5, "px"],
-  ["Pills", "--g-pill-r", "Corner radius (affiliations, Find's suggestions and kind tag)", 0, 20, 0.5, "px"],
+  ["Pills", "--g-pill-r", "Corner radius (Find's suggestions and kind tag)", 0, 20, 0.5, "px"],
   ["Top bar", "--g-top-h", "Height", 36, 56, 1, "px"],
   ["Top bar", "--g-tuck", "List reaches up under it by", 0, 24, 1, "px"],
   ["Top bar", "--g-top-lift", "Title and buttons: up by", 0, 8, 0.5, "px"],
@@ -4554,7 +4635,6 @@ function tunerMain(init) {
 function appendWhereWhen(container, item, loc, isTalk) {
   const sd = tsToDate(item.start_ts);
   if (!sd) return;
-  if (loc) container.appendChild(el("div", { class: "dh-meta" }, [locationNode(loc)]));
 
   const key = isTalk ? "talkDelays" : "sessionDelays";
   if (!state[key]) state[key] = {};
@@ -4598,6 +4678,7 @@ function appendWhereWhen(container, item, loc, isTalk) {
     el("span", { class: "delay-unit" }, "min"),
   ]);
   container.appendChild(row);
+  if (loc) container.appendChild(el("div", { class: "dh-meta" }, [locationNode(loc)]));
 
   const toggle = (e) => {
     e.stopPropagation();
@@ -4850,13 +4931,9 @@ function renderTalkDetail(c, tid) {
         title: shortForm ? `Search for “${shortForm}”` : "",
       });
 
-      const row = el("span", { class: "inst-row" });
-      row.appendChild(el("span", { class: "inst-long" }, longForm));
-
-      if (shortForm) {
-        row.appendChild(el("span", { class: "inst-short", "data-navkey": "pill:" + i }, shortForm));
-      }
-      li.appendChild(row);
+      const long = el("span", { class: "inst-long" }, longForm);
+      if (shortForm) long.dataset.navkey = "inst:" + i;
+      li.appendChild(long);
       if (shortForm) {
         li.addEventListener("click", () => searchFor(shortForm, "affil"));
       }
@@ -7147,50 +7224,152 @@ function showDateRangeSheet() {
                      && bDay === last  && bH >= spanOf(last)[1] + 1;
 
   const body = el("div", { class: "dr-range" });
+  const n = ALL_DATES.length;
+  const at = (iso) => ALL_DATES.indexOf(iso);
+  
+  const keepOrderFromA = () => {
+    if (afterIsLater()) { bDay = aDay; bH = Math.min(aH + 1, spanOf(bDay)[1] + 1); }
+  };
+  const keepOrderFromB = () => {
+    if (afterIsLater()) { aDay = bDay; aH = Math.max(bH - 1, spanOf(aDay)[0]); }
+  };
 
-  const render = () => {
-    body.innerHTML = "";
-    const row = (label, day, hour, hourMin, hourMax, onDay, onHour) => {
-      const field = el("div", { class: "dr-range-field" });
-      field.appendChild(el("span", { class: "dr-range-label" }, label));
-      const pair = el("div", { class: "dr-range-pair" });
-      const daySel = el("select", { class: "dr-range-select dr-range-select-day", "aria-label": label + " day" });
-      for (const iso of ALL_DATES) {
-        const o = el("option", { value: iso }, _fmtDayShort(iso));
-        if (iso === day) o.selected = true;
-        daySel.appendChild(o);
+  const tick = (iso) => {
+    const d = new Date(iso + "T00:00:00");
+    return n > 8 ? String(d.getDate()) : `${_DAY[d.getDay()].slice(0, 3)} ${d.getDate()}`;
+  };
+  const weekday = (iso) => _DAY[new Date(iso + "T00:00:00").getDay()].slice(0, 3);
+
+  let paintSlider = () => {};
+  if (n > 1) {
+    const slider = el("div", { class: "dr-slider" });
+    const track  = el("div", { class: "dr-track" });
+    const fill   = el("div", { class: "dr-fill" });
+    track.appendChild(fill);
+    const pos = (i) => ((i + 0.5) / n * 100) + "%";
+    const stops = ALL_DATES.map((iso, i) => {
+      const dot = el("span", { class: "dr-stop" });
+      dot.style.left = pos(i);
+      track.appendChild(dot);
+      return dot;
+    });
+    const knob = (label) => el("button", {
+      class: "dr-knob", type: "button", role: "slider", "aria-label": label,
+      "aria-valuemin": "0", "aria-valuemax": String(n - 1) });
+    const kA = knob("First day"), kB = knob("Last day");
+    track.appendChild(kA);
+    track.appendChild(kB);
+    slider.appendChild(track);
+    const scale = el("div", { class: "dr-scale" });
+    const names = ALL_DATES.map(iso => {
+      const m = el("span", {}, tick(iso));
+      scale.appendChild(m);
+      return m;
+    });
+    slider.appendChild(scale);
+    body.appendChild(slider);
+
+    paintSlider = () => {
+      const a = at(aDay), b = at(bDay);
+      kA.style.left = pos(a);
+      kB.style.left = pos(b);
+      fill.style.left = pos(a);
+      fill.style.width = ((b - a) / n * 100) + "%";
+      for (const [k, i, iso] of [[kA, a, aDay], [kB, b, bDay]]) {
+        k.setAttribute("aria-valuenow", String(i));
+        k.setAttribute("aria-valuetext", _fmtDayShort(iso));
       }
-      daySel.addEventListener("change", () => { onDay(daySel.value); render(); });
-      const hourSel = el("select", { class: "dr-range-select dr-range-select-hour", "aria-label": label + " time" });
+      names.forEach((m, i) => m.classList.toggle("on", i >= a && i <= b));
+      stops.forEach((d, i) => d.classList.toggle("on", i > a && i < b));
+    };
+
+    const moveEnd = (end, i) => {
+      if (end === "a") {
+        i = Math.min(i, at(bDay));
+        if (i === at(aDay)) return;
+        aDay = ALL_DATES[i]; aH = spanOf(aDay)[0]; keepOrderFromA();
+      } else {
+        i = Math.max(i, at(aDay));
+        if (i === at(bDay)) return;
+        bDay = ALL_DATES[i]; bH = spanOf(bDay)[1] + 1; keepOrderFromB();
+      }
+      paint();
+    };
+    const dayAt = (x) => {
+      const r = track.getBoundingClientRect();
+      return Math.max(0, Math.min(n - 1, Math.floor((x - r.left) / r.width * n)));
+    };
+
+    const endFor = (i, x) => {
+      const a = at(aDay), b = at(bDay);
+      if (a === b) return i < a ? "a" : (i > b ? "b" : null);
+      const r = track.getBoundingClientRect();
+      const xa = r.left + (a + 0.5) / n * r.width, xb = r.left + (b + 0.5) / n * r.width;
+      return Math.abs(x - xa) <= Math.abs(x - xb) ? "a" : "b";
+    };
+    let held = false, end = null;
+    slider.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      held = true;
+      try { slider.setPointerCapture(e.pointerId); } catch (_) {}
+      const i = dayAt(e.clientX);
+      end = endFor(i, e.clientX);
+      if (end) moveEnd(end, i);
+    });
+    slider.addEventListener("pointermove", (e) => {
+      if (!held) return;
+      const i = dayAt(e.clientX);
+      if (!end) end = endFor(i, e.clientX);
+      if (end) moveEnd(end, i);
+    });
+    const letGo = () => { held = false; end = null; };
+    slider.addEventListener("pointerup", letGo);
+    slider.addEventListener("pointercancel", letGo);
+    
+    for (const [k, which] of [[kA, "a"], [kB, "b"]]) {
+      k.addEventListener("keydown", (e) => {
+        const i = at(which === "a" ? aDay : bDay);
+        const to = { ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1,
+                     Home: 0, End: n - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        moveEnd(which, Math.max(0, Math.min(n - 1, to)));
+      });
+    }
+  }
+
+  const trim = el("div", { class: "dr-trim" });
+  body.appendChild(trim);
+  const paintTrim = () => {
+    trim.innerHTML = "";
+    const hourPick = (text, label, hour, hourMin, hourMax, onHour) => {
+      const lab = el("label", {}, text);
+      const wrap = el("span", { class: "dr-trim-pick" });
+      const sel = el("select", { "aria-label": label });
       for (let h = hourMin; h <= hourMax; h++) {
         const o = el("option", { value: String(h) }, _fmtHour(h));
         if (h === hour) o.selected = true;
-        hourSel.appendChild(o);
+        sel.appendChild(o);
       }
-      hourSel.addEventListener("change", () => { onHour(+hourSel.value); render(); });
-      pair.appendChild(daySel);
-      pair.appendChild(hourSel);
-      field.appendChild(pair);
-      return field;
+      sel.addEventListener("change", () => { onHour(+sel.value); paint(); });
+      wrap.appendChild(sel);
+      lab.appendChild(wrap);
+      return lab;
     };
     const [aLo, aHi] = spanOf(aDay), [bLo, bHi] = spanOf(bDay);
-    body.appendChild(row("After", aDay, aH, aLo, aHi,
-      (d) => { aDay = d; aH = spanOf(aDay)[0];
-               if (afterIsLater()) { bDay = aDay; bH = Math.min(aH + 1, spanOf(bDay)[1] + 1); } },
-      (h) => { aH = h;
-               if (afterIsLater()) { bDay = aDay; bH = Math.min(aH + 1, spanOf(bDay)[1] + 1); } }));
-    body.appendChild(row("Before", bDay, bH, bLo + 1, bHi + 1,
-      (d) => { bDay = d; bH = spanOf(bDay)[1] + 1;
-               if (afterIsLater()) { aDay = bDay; aH = Math.max(bH - 1, spanOf(aDay)[0]); } },
-      (h) => { bH = h;
-               if (afterIsLater()) { aDay = bDay; aH = Math.max(bH - 1, spanOf(aDay)[0]); } }));
-    whole.disabled = isWhole();
+    const one = aDay === bDay;
+    trim.appendChild(hourPick((n > 1 ? weekday(aDay) + " from" : "From"),
+      "Starting hour", aH, aLo, aHi, (h) => { aH = h; keepOrderFromA(); }));
+    trim.appendChild(hourPick((n > 1 && !one ? weekday(bDay) + " until" : "until"),
+      "Ending hour", bH, bLo + 1, bHi + 1, (h) => { bH = h; keepOrderFromB(); }));
   };
+
+  const paint = () => { paintSlider(); paintTrim(); whole.disabled = isWhole(); };
   const whole = el("button", { class: "dr-hours-link", type: "button",
-    onclick: () => { aDay = first; aH = spanOf(first)[0]; bDay = last; bH = spanOf(last)[1] + 1; render(); } },
+    onclick: () => { aDay = first; aH = spanOf(first)[0]; bDay = last; bH = spanOf(last)[1] + 1; paint(); } },
     "Whole conference");
   head.appendChild(whole);
-  render();
+  paint();
   card.appendChild(body);
 
   const btns   = el("div", { class: "sheet-btns" });
@@ -9053,6 +9232,7 @@ function toggleTimeBucketSessions(ids) {
 
   const svg = document.querySelector("#session-list-connectors");
   if (svg) svg.remove();
+  if (applyExpansionInPlace(ids, anchor)) return;
   render();
 
   if (anchor) {
@@ -9085,6 +9265,8 @@ function makeTimeToggle(ids) {
     },
   });
   if (disabled) btn.setAttribute("aria-disabled", "true");
+  
+  btn._bucketIds = ids;
   return btn;
 }
 
@@ -9341,7 +9523,7 @@ function toggleExpandSessions(ids) {
   saveState();
   const svg = document.querySelector("#session-list-connectors");
   if (svg) svg.remove();
-  render();
+  if (!applyExpansionInPlace(expandable)) render();
 }
 
 function selectOriginOnBack() {
@@ -9640,7 +9822,7 @@ document.addEventListener("keydown", (e) => {
       }
 
       const ids = (_selIds.size ? [..._selIds] : (cur ? [_selCursorId] : []))
-        .filter(id => !String(id).startsWith("author:") && !String(id).startsWith("pill:"));
+        .filter(id => !String(id).startsWith("author:") && !String(id).startsWith("inst:"));
       if (!ids.length) return;
       e.preventDefault();
       _selActive = true;        

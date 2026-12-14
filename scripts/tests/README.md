@@ -100,3 +100,14 @@ Its programs are invented, so it needs no fixture or golden file:
 ```bash
 pytest tests/test_item_ids.py
 ```
+
+`test_title_case.py` checks `title_case.py`, which turns the titles a program
+prints in ALL CAPS into Title Case: roman numerals stay capital while words
+that merely start like one do not, acronyms get the casing the program's own
+text gives them, and an institution's name cannot put an ordinary word in
+capitals. It also checks that the builder defines no module-level name twice.
+Its titles are invented:
+
+```bash
+pytest tests/test_title_case.py
+```

@@ -90,6 +90,14 @@ CONFERENCE_NAME = "Hilton Head 2026"
 # in. It goes out as "timezone", and tells the app what "now" is on a device
 # whose clock is set to another zone.
 CONFERENCE_TIMEZONE = "America/New_York"
+
+# Acronyms and product names in the program's ALL-CAPS titles that the builder
+# has no normally-cased text to learn from, and would Capitalize like ordinary
+# words. UPPERCASE -> as written. A key with a digit or hyphen is matched
+# against the whole word.
+TITLE_ACRONYMS = {
+    "DLR": "DLR", "DALP": "DALP", "V-LAP": "V-LAP", "CA19-9": "CA19-9",
+}
 YEAR = 2026
 
 # Optional curator credit (see CONFERENCE_JSON.md). Leave name empty / set to
@@ -1303,6 +1311,7 @@ def build_conference_data() -> dict:
         "session_types": SESSION_TYPE_REGISTRY,
         "talk_types": TALK_TYPE_REGISTRY,
         "affiliation_sources": sorted(aff_pool),
+        "acronyms": TITLE_ACRONYMS,
     }
     if CURATOR and (CURATOR.get("name") or "").strip():
         data["curator"] = {

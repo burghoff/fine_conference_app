@@ -25,7 +25,7 @@
 
 This script lives in `scripts/`, beside the shared pipeline it drives
 (build_conference_app.py, build_affiliation_map.py, item_ids.py,
-venue_map_vector.py), and operates on a conference SUBDIRECTORY (or several)
+title_case.py, venue_map_vector.py), and operates on a conference SUBDIRECTORY (or several)
 named on the command line. Conference subdirectories live in `conferences/`,
 next to `scripts/`. From the root of the repository:
 
@@ -113,6 +113,7 @@ Assumed layout:
     |   |-- build_affiliation_map.py
     |   |-- build_conference_app.py
     |   |-- item_ids.py
+    |   |-- title_case.py
     |   `-- tests/
     `-- conferences/
         |-- cleo2025/

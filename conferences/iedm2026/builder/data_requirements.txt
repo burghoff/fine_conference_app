@@ -33,5 +33,7 @@ description: The conference's program book, one PDF: the welcome letter,
   (with pdfplumber).
 manual: Open the conference website's Program page in a browser and download
   the program book PDF it links to (at the time of writing
-  https://ieee-iedm.org/wp-content/uploads/2026/11/2026_IEDM_Program_v3.pdf ).
+  https://ieee-iedm.org/wp-content/uploads/2026/11/2026_IEDM_Program_v3.pdf ;
+  a saved copy of that file is at
+  https://web.archive.org/web/20261213003621/https://ieee-iedm.org/wp-content/uploads/2026/11/2026_IEDM_Program_v3.pdf ).
   Save it as data/program.pdf .

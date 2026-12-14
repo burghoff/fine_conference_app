@@ -117,6 +117,7 @@ import zlib
 from pathlib import Path
 
 import item_ids
+import title_case
 
 
 SCRIPT_DIR      = Path(__file__).resolve().parent
@@ -1863,150 +1864,6 @@ def _clean_location(loc: str) -> str:
     return loc.strip()
 
 
-# --- ALL-CAPS title casing (centralized from conference processors) ----------
-# A program that prints titles in ALL CAPS still writes its acronyms in normal
-# mixed case elsewhere (other titles, session details, institution names), so
-# that correctly-cased text is a ready-made dictionary of how each acronym is
-# actually written ("QCLs", "THz", "GaAs", "OCT"). We learn that casing from the
-# data and use it to render the SHOUTING titles. Nothing conference-specific is
-# learned; the only hardcoded data is the CURATED_ACRONYMS seed below.
-_TITLE_MINOR = {"a", "an", "and", "as", "at", "but", "by", "for", "from", "in",
-                "of", "on", "or", "the", "to", "via", "with", "vs", "nor"}
-
-# A seed of well-known field acronyms / materials / units that may never appear
-# in mixed case in an all-caps-titled program, so they can't be learned from the
-# corpus. These are GENERIC domain vocabulary (not conference content); extend
-# as needed. Keyed UPPERCASE -> canonical; curated entries override the learned
-# casing. Alpha runs inside a hyphen/slash compound are looked up individually.
-CURATED_ACRONYMS = {
-    # MEMS / NEMS family
-    "MEMS": "MEMS", "NEMS": "NEMS", "FERRONEMS": "FerroNEMS", "MEM": "MEM",
-    "CMOS": "CMOS", "MBE": "MBE", "BIOMEMS": "BioMEMS",
-    # piezoelectric / wide-bandgap materials & compounds
-    "ALN": "AlN", "ALSCN": "AlScN", "SCALN": "ScAlN", "SC": "Sc", "SIC": "SiC",
-    "GAN": "GaN", "GAAS": "GaAs", "PZT": "PZT", "PMN": "PMN", "PT": "PT",
-    "HZO": "HZO", "HFO": "HfO", "SIO": "SiO", "LITAO": "LiTaO", "LINBO": "LiNbO",
-    "ZNO": "ZnO",
-    # transducers / detectors
-    "PMUT": "PMUT", "PMUTS": "PMUTs", "CMUT": "CMUT", "BAW": "BAW", "SAW": "SAW",
-    "SFAT": "SFAT", "SPAD": "SPAD",
-    # devices / processes / measurement
-    "DLP": "DLP", "LDV": "LDV", "DOF": "DOF", "IMU": "IMU", "SOI": "SOI",
-    "PDMS": "PDMS", "PECVD": "PECVD", "VHF": "VHF", "FET": "FET",
-    "BIOFET": "BioFET", "CNT": "CNT", "RF": "RF", "LC": "LC", "DC": "DC",
-    "IR": "IR", "VNC": "VNC", "SU": "SU", "TPP": "TPP", "PP": "PP", "DLW": "DLW",
-    "ML": "ML", "AI": "AI", "RT": "RT", "LAMP": "LAMP", "TCF": "TCF",
-    "TCQ": "TCQ",
-    # chemistry / biology
-    "DNA": "DNA", "RNA": "RNA", "PFOS": "PFOS", "PFAS": "PFAS", "PH": "pH",
-    "OTC": "OTC",
-    # units (lower/mixed case)
-    "MHZ": "MHz", "GHZ": "GHz", "KHZ": "kHz", "MK": "mK", "PPM": "ppm",
-    "NM": "nm",
-    # well-known organizations / brands
-    "ADI": "ADI", "NIST": "NIST", "NRL": "NRL", "CEA": "CEA", "NANOSI": "NanoSI",
-}
-
-
-def _is_allcaps_title(s: str) -> bool:
-    """True when a title's alphabetic content is essentially all upper-case —
-    the signal that it is a SHOUTING title needing acronym-aware recasing rather
-    than a normally-cased one (which is left untouched)."""
-    letters = [c for c in s if c.isalpha()]
-    if len(letters) < 3:
-        return False
-    upper = sum(1 for c in letters if c.isupper())
-    return upper / len(letters) >= 0.8
-
-
-def learn_acronyms(corpus: list[str]) -> dict[str, str]:
-    """Learn canonical acronym casing from already-correctly-cased text. Maps
-    each token's UPPERCASE form to its most common observed casing, keeping only
-    those whose canonical form is genuinely acronym-cased (has an uppercase
-    letter and is not just an ordinary Capitalized word)."""
-    from collections import Counter
-    forms: dict[str, "Counter"] = {}
-    for text in corpus:
-        for tok in (text or "").split():
-            core = tok.strip(".,;:!?()[]{}\"'")
-            if len(core) < 2 or not any(c.isalpha() for c in core):
-                continue
-            forms.setdefault(core.upper(), Counter())[core] += 1
-    acr: dict[str, str] = {}
-    for up, counter in forms.items():
-        canon = counter.most_common(1)[0][0]
-        if any(c.isupper() for c in canon) and \
-                canon != canon[:1].upper() + canon[1:].lower():
-            acr[up] = canon
-    return acr
-
-
-# Strict roman-numeral matcher (so an ordinary word that happens to be made of
-# the letters i/v/x/l/c/d/m — e.g. "VILLI", "CIVIL", "MILL" — is NOT mistaken
-# for a numeral and frozen uppercase).
-_ROMAN_RE = re.compile(
-    r"^M{0,4}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})$", re.I)
-
-
-def _recase_token(core: str, acr: dict[str, str]) -> str:
-    """Apply acronym casing to one UPPERCASE token, falling back to roman-numeral
-    preservation and ordinary Capitalization. Alpha runs inside a hyphen/slash
-    compound are recased independently so a buried acronym still restores, and a
-    minor joining word inside a compound (not its first run) is lowercased
-    (a fabricated example: "ABX-ON-XYZ" -> "AbX-on-XyZ")."""
-    up = core.upper()
-    if up in acr:
-        return acr[up]
-    if up.endswith("S") and up[:-1] in acr:
-        return acr[up[:-1]] + "s"
-    alpha = re.sub(r"[^A-Za-z]", "", core)
-    if len(alpha) >= 2 and _ROMAN_RE.match(alpha):  # roman numeral (II, XVIII)
-        return core.upper()
-
-    idx = [0]
-
-    def _run(m: "re.Match") -> str:
-        seg = m.group(0)
-        first = idx[0] == 0
-        idx[0] += 1
-        u = seg.upper()
-        if u in acr:
-            return acr[u]
-        if u.endswith("S") and u[:-1] in acr:
-            return acr[u[:-1]] + "s"
-        if not first and seg.lower() in _TITLE_MINOR:
-            return seg.lower()
-        return seg[:1].upper() + seg[1:].lower()
-    out = re.sub(r"[A-Za-z]+", _run, core)
-    # Possessive: "ADI'S" -> "ADI's".
-    return re.sub(r"'S\b", "'s", out)
-
-
-def _smart_title(t: str, acr: dict[str, str]) -> str:
-    """Render an all-UPPERCASE title for display: restore learned acronym
-    casing, lowercase minor joining words (except at the start/end), and
-    capitalize the first word and any word after a colon."""
-    toks = t.split()
-    n = len(toks)
-    out = []
-    at_start = True   # first word, or first word after a ':'
-    for i, tok in enumerate(toks):
-        alpha = re.sub(r"[^A-Za-z]", "", tok).lower()
-        if not (tok.upper() in acr or
-                (tok.upper().endswith("S") and tok.upper()[:-1] in acr)) \
-                and 0 < i < n - 1 and alpha in _TITLE_MINOR:
-            rep = tok.lower()
-        else:
-            rep = _recase_token(tok, acr)
-        if at_start:
-            j = next((k for k, c in enumerate(rep) if c.isalpha()), None)
-            if j is not None and rep[j].islower():
-                rep = rep[:j] + rep[j].upper() + rep[j + 1:]
-        out.append(rep)
-        at_start = tok.endswith(":")
-    return " ".join(out)
-
-
 def normalize_presentation(data: dict) -> None:
     """Run every source-agnostic title/location transform over the data, in
     place. Order matters: text hygiene first, then trailing-period strip, then
@@ -2053,22 +1910,24 @@ def normalize_presentation(data: dict) -> None:
     #    the formula pass so subscripting sees normally-cased text — otherwise a
     #    word like "OF 2" inside an all-caps title would parse as the formula
     #    O·F₂ ('O' and 'F' are element symbols).
-    # Corpus = the conference's own normally-cased text: every non-shouting
-    # title, plus session details and institution names. The latter two carry
+    # The conference's own normally-cased text: every non-shouting title and
+    # the session details (prose), and the institution names. The names carry
     # brand/product/company casings (e.g. "NanoSystems", "LioniX", "MDPI") that
     # may never appear mixed-case in a title, so excluding them would lose those
-    # casings. (Trade-off: an institution-specific ALL-CAPS lab acronym can
-    # occasionally be mis-learned and applied to an ordinary word.)
-    corpus: list[str] = [
+    # casings. They are kept apart from the prose so that a laboratory whose
+    # all-capitals name is an ordinary word cannot outvote the prose's own use
+    # of that word (see title_case.learn_acronyms).
+    prose: list[str] = [
         it["title"] for it in items
-        if it.get("title") and not _is_allcaps_title(it["title"])]
+        if it.get("title") and not title_case.is_allcaps_title(it["title"])]
     for s in sessions:
         if s.get("details"):
-            corpus.append(s["details"])
+            prose.append(s["details"])
+    names: list[str] = []
     for t in talks:
         for inst in t.get("institutions") or []:
             if inst.get("name"):
-                corpus.append(inst["name"])
+                names.append(inst["name"])
     # A conference may also supply its own acronyms to preserve, keyed
     # UPPERCASE -> canonical, via an optional top-level "acronyms" map in the
     # data. This covers acronym-only titles (e.g. single-word session/thrust
@@ -2076,18 +1935,30 @@ def normalize_presentation(data: dict) -> None:
     # pick up. Data-supplied entries take precedence over learned/curated ones.
     data_acr = {str(k).upper(): str(v)
                 for k, v in (data.get("acronyms") or {}).items()}
-    acr = {**learn_acronyms(corpus), **CURATED_ACRONYMS, **data_acr}
+    acr = {**title_case.learn_acronyms(prose, names),
+           **title_case.CURATED_ACRONYMS, **data_acr}
     n_recased = 0
+    shouted: list[str] = []
     for it in items:
         ti = it.get("title")
-        if ti and _is_allcaps_title(ti):
-            recased = _smart_title(ti, acr)
+        if ti and title_case.is_allcaps_title(ti):
+            shouted.append(ti)
+            recased = title_case.smart_title(ti, acr)
             if recased != ti:
                 it["title"] = recased
                 n_recased += 1
     if n_recased:
         print(f"[titles] recased {n_recased} ALL-CAPS title(s) "
               f"(learned {len(acr)} acronym(s))")
+    # Where a missed acronym would be: short words that were Capitalized like
+    # any other although the program never writes them as an ordinary word. A
+    # curator who sees an acronym among them names it in the data's "acronyms".
+    odd = title_case.unfamiliar_short_words(shouted, prose, acr)
+    if odd:
+        print(f"[titles] check: {len(odd)} short word(s) of ALL-CAPS titles are "
+              f"not used as ordinary words elsewhere in the program. Any that "
+              f"is an acronym belongs in the data's \"acronyms\": "
+              + ", ".join(odd[:40]) + (", ..." if len(odd) > 40 else ""))
 
     # 3. Chemical-formula subscripts (a single chokepoint over all titles).
     n_formula = 0
@@ -2523,7 +2394,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --g-title: 14px;
   --g-sub: 12px;          /* a bubble's second line */
   --g-sub-gap: 2px;       /* above the second line */
-  --g-pill-r: 6px;        /* every pill's corners: affiliations, Find's suggestions and kind tag */
+  --g-pill-r: 6px;        /* every pill's corners: Find's suggestions and kind tag */
   --g-top-h: 48px;        /* the top bar (its buttons are 36px) */
   --g-tuck: 14px;         /* how far the list reaches up under the top bar */
   --g-top-lift: 0px;      /* the top bar's title and buttons, above the bar's middle */
@@ -3052,13 +2923,14 @@ body[data-active-view="session-detail"] .date-header,
 .measuring-headers > #search-results > .time-header {
   position: relative !important; top: auto !important;
 }
-/* "Conflict(s)" is on the topmost day row, at the right, centred on the
-   height the day row and the time row take together (--stuck-mid, from the
-   day row's top). The row is lifted over the time rows so that it shows. */
+/* "Conflict(s)" is on the topmost day row, at the right, centred in the band
+   between the day's rule and the first bubble (measured from the day
+   row's top). updateStickyHeaders sets its top, in whole pixels so that the
+   word and its bracket are drawn sharp. The row is lifted over the time rows
+   so that it shows. */
 #content > .date-header.has-flag, #me-content > .date-header.has-flag { z-index: 6; }
 .date-header .conflict-flag {
-  position: absolute; right: 0; top: var(--stuck-mid, 50%);
-  transform: translateY(-50%);
+  position: absolute; right: 0; top: 0;
 }
 
 /* ── Bubble (the calendar entry) ───────────────────────────────────── */
@@ -3342,10 +3214,11 @@ body[data-active-view="session-detail"] .abstract-body {
   outline: 1.5px solid var(--sel-ring);
   outline-offset: 2px;
 }
-/* Keyboard selection of an author name / affiliation pill inside a Talk detail
-   (the ↓ from the header walks authors → pills → session). Same blue ring. */
+/* Keyboard selection of an author name / affiliation inside a Talk detail
+   (the ↓ from the header walks authors → affiliations → session). Same blue
+   ring. */
 .author-line .author-name.selected,
-.inst-list .inst-short.selected {
+.inst-list .inst-long.selected {
   outline: 1.5px solid var(--sel-ring);
   outline-offset: 2px;
   border-radius: 4px;
@@ -3942,7 +3815,7 @@ body[data-active-view="schedule"] #content .bubble:not(.conflict) {
   border-color: var(--accent);
 }
 /* One-tap suggestion bubbles under the search box — exact affiliation /
-   co-author jumps that mirror the clickable short-affiliation pills in the
+   co-author jumps that mirror the tappable names and affiliations in the
    detail views. Sits between the (sticky) input and the results list. */
 .search-suggest {
   display: flex;
@@ -4320,35 +4193,13 @@ body[data-active-view="talk-detail"] #content {
 .inst-list li.clickable:active {
   background: var(--accent-soft);
 }
-/* Affiliation text + its chip on one flex row. Baseline alignment ties the
-   chip to the affiliation's FIRST line, so the chip sits at the same vertical
-   spot whether the affiliation is one line or wraps to several. inst-long won't
-   grow (flex-grow 0) so a SHORT affiliation keeps the chip right beside it; a
-   LONG one shrinks the text column and the chip rides at the top-right. The
-   chip takes at most half the row: a short name longer than that (a
-   laboratory that has no shorter one, on a phone) wraps inside its chip
-   instead of crowding the affiliation into a one-word column. */
-.inst-list .inst-row {
-  display: flex;
-  align-items: baseline;
-  gap: 8px;
-}
-.inst-list .inst-long { flex: 0 1 auto; min-width: 0; }
-.inst-list .inst-short {
-  flex: 0 0 auto;
-  max-width: 50%;
-  font-size: calc(11px * var(--fs));
-  font-weight: 600;
-  letter-spacing: .02em;
-  color: var(--accent);
-  background: var(--accent-soft);
-  padding: 2px 8px;
-  /* The pills' shared corner radius: a rounded box, on one line or wrapped. */
-  border-radius: calc(var(--g-pill-r) * var(--fs));
-  text-align: center;
-  text-wrap: balance;
-  /* No vertical nudge: the flex row's `align-items: baseline` already sits the
-     chip's text baseline on the affiliation's first-line baseline. */
+/* An affiliation that has a short name is a link: a tap on its row searches
+   for everyone from there. It carries the same hairline as a name or a room
+   that can be tapped. */
+.inst-list li.clickable .inst-long {
+  text-decoration: underline solid var(--link-line);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
 }
 
 /* A talk's Abstract and a session's Details: flowing prose, set justified. */
@@ -4509,9 +4360,12 @@ body.has-indicator #scroll-indicator { display: flex; }
   color: var(--conflict-line);
   font-size: calc(12px * var(--fs)); font-weight: 600;
 }
-.conflict-flag svg {
-  height: 0.71em; width: calc(0.71em * 10 / 12);
+.conflict-bracket {
+  box-sizing: border-box;
+  height: 0.71em; width: calc(0.71em * 8 / 12);
   flex: 0 0 auto;
+  border: solid currentColor; border-width: 1.5px 1.5px 1.5px 0;
+  border-radius: 0 1.5px 1.5px 0;
 }
 
 /* ── Types filter panel ────────────────────────────────────────────── */
@@ -4539,41 +4393,62 @@ body.has-indicator #scroll-indicator { display: flex; }
 }
 
 /* Date-range sheet. Reuses .sheet-overlay / .sheet-card / .sheet-btns
-   from the sync sheet so the visual is consistent — just adds the
-   toggleable day grid. Each tile is a button; .selected fills it with
-   the accent color. */
-.dr-range { display: flex; flex-direction: column; gap: 12px; margin: 14px 0 4px; }
-.dr-range-pair { display: flex; gap: 8px; }
-.dr-range-select-day  { flex: 3; min-width: 0; }
-.dr-range-select-hour { flex: 2; min-width: 0; }
-.dr-range-field {
-  flex: 1; display: flex; flex-direction: column; gap: 4px;
-  font-size: calc(11px * var(--fs));
-  font-weight: 600;
-  letter-spacing: .04em;
-  text-transform: uppercase;
-  color: var(--muted);
+   from the sync sheet so the visual is consistent. The days are one slider:
+   a track with a stop for each conference day and a handle at each end of
+   the range; under it, the hour the first day starts from and the hour the
+   last day runs until. */
+.dr-range { margin: 14px 0 4px; }
+/* The whole block takes the press, the day names under the track included,
+   so a tap on a name moves the nearer handle there. */
+.dr-slider {
+  touch-action: none;
+  -webkit-user-select: none; user-select: none;
+  cursor: pointer;
 }
-.dr-range-day {
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--text);
-  font-size: calc(12px * var(--fs));
+.dr-track { position: relative; height: 32px; }
+.dr-track::before {
+  content: ""; position: absolute; left: 0; right: 0; top: 14px;
+  height: 4px; border-radius: 2px; background: var(--line);
 }
-.dr-range-select {
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: var(--radius);
-  border: 1px solid var(--line);
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: calc(14px * var(--fs));
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
+.dr-fill { position: absolute; top: 14px; height: 4px; background: var(--accent); }
+.dr-stop {
+  position: absolute; top: 14px; width: 4px; height: 4px; margin-left: -2px;
+  border-radius: 50%; background: var(--muted); opacity: .7;
 }
+.dr-stop.on { background: var(--surface); opacity: .9; }
+.dr-knob {
+  position: absolute; top: 4px; width: 24px; height: 24px; margin-left: -12px;
+  padding: 0; border-radius: 50%;
+  background: var(--surface); border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0,0,0,.35);
+  cursor: grab;
+}
+.dr-knob:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.dr-scale { display: flex; font-size: calc(11px * var(--fs)); color: var(--muted); }
+.dr-scale span { flex: 1; min-width: 0; text-align: center; white-space: nowrap; }
+.dr-scale span.on { color: var(--accent); font-weight: 600; }
+/* "Mon from 2 PM" at the left, "Tue until 6 PM" at the right: each hour is
+   a menu drawn as a link. */
+.dr-trim {
+  display: flex; justify-content: space-between; align-items: center;
+  margin-top: 6px;
+  font-size: calc(13px * var(--fs)); color: var(--muted);
+}
+.dr-trim label { display: inline-flex; align-items: center; gap: 5px; }
+.dr-trim-pick { position: relative; display: inline-flex; }
+.dr-trim-pick::after {
+  content: ""; position: absolute; right: 1px; top: 50%; margin-top: -2px;
+  border: 4px solid transparent; border-top-color: var(--accent); border-bottom: 0;
+  pointer-events: none;
+}
+.dr-trim select {
+  -webkit-appearance: none; appearance: none;
+  background: none; border: 0; margin: 0;
+  padding: 9px 14px 9px 0;
+  color: var(--accent);
+  font: inherit; font-weight: 600;
+}
+.dr-trim select option { background: var(--surface); color: var(--text); font-weight: 400; }
 /* The Days sheet's top row: its title, and "Whole conference" across from it. */
 .dr-head { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
 .dr-hours-link {
@@ -6571,7 +6446,85 @@ function toggleSessionExpanded(id) {
   // length.
   const svg = document.querySelector("#session-list-connectors");
   if (svg) svg.remove();
-  render();
+  if (!applyExpansionInPlace([id])) render();
+}
+
+/* Open or close sessions on the Sessions list where they stand, to match
+   state.expandedSessions: each of the `ids` shown there gets a fresh row,
+   and its talks are put under it or taken away. Everything else in the list
+   is left as it is. A big conference's list has thousands of rows and
+   hundreds of day and time rows held at the top; building all of that again
+   to show one session's talks takes a phone a second or more, and makes the
+   held rows blink.
+
+   `anchor` (from captureListAnchor, taken before the state changed) is put
+   back afterwards, for a change that may alter the list above the fold.
+
+   Returns false, having changed nothing, when the Sessions list is not what
+   is showing or none of the sessions is in it; the caller then renders. */
+function applyExpansionInPlace(ids, anchor) {
+  if (state.activeTab !== "sessions" || currentTopView() !== "list") return false;
+  const c = $("#content");
+  if (!c) return false;
+  const want = new Set(ids);
+  const rows = [...c.querySelectorAll(':scope > .bubble[data-kind="session"]')]
+    .filter(b => want.has(b.getAttribute("data-bubble-id")));
+  if (!rows.length) return false;
+
+  const headers = new Set();
+  for (const old of rows) {
+    const s = sessionMap[old.getAttribute("data-bubble-id")];
+    if (!s) continue;
+    // The time row this session stands under: its button says whether any
+    // session at that time is open.
+    let th = old.previousElementSibling;
+    while (th && !th.classList.contains("time-header")) th = th.previousElementSibling;
+    if (th) headers.add(th);
+    // The row itself, as renderSessionsList makes it.
+    const row = makeBubble(s, { inlineTime: false, expandable: true });
+    forgetBylines(old);
+    old.replaceWith(row);
+    const below = row.nextElementSibling;
+    if (below && below.classList.contains("session-expansion")) {
+      forgetBylines(below);
+      below.remove();
+    }
+    if (!s.session_id && isSessionExpanded(s.id)) {
+      const exp = buildSessionExpansion(s);
+      if (exp) row.after(exp);
+    }
+  }
+  for (const th of headers) {
+    const btn = th.querySelector(":scope > .th-toggle");
+    if (btn && btn._bucketIds) btn.replaceWith(makeTimeToggle(btn._bucketIds));
+  }
+
+  // The corner's Expand all / Collapse all follows whether anything is open.
+  const stack = state.tabStacks[state.activeTab];
+  renderTopbarExtras(state.activeTab, stack[stack.length - 1]);
+  applySelection();
+  if (anchor) restoreListAnchor(anchor);
+  updateScrollIndicator();
+  // The new rows fit their bylines in the next frame (makeBubble asked for
+  // that first); the connectors are drawn after them, on settled rows.
+  requestAnimationFrame(() => {
+    drawSessionListConnectors();
+    updateScrollIndicator();
+  });
+  return true;
+}
+
+/* Stop watching the bylines inside `node`, which is about to leave the list
+   (see observeBylineForFit); an observer would otherwise keep them. */
+function forgetBylines(node) {
+  const root = node.closest("#content, #me-content");
+  if (!root) return;
+  const obs = _bylineObservers.get(root), vis = _bylineVisible.get(root);
+  if (!obs && !vis) return;
+  for (const sub of node.querySelectorAll(".bubble-sub")) {
+    if (obs) obs.unobserve(sub);
+    if (vis) vis.delete(sub);
+  }
 }
 
 /* =============================================================== */
@@ -7446,6 +7399,32 @@ function passesDayFilter(it) {
   return !win || itemInTimeWindow(it, win);
 }
 
+/* What an empty list says. "No results." when nothing belongs in it; when
+   items do but the filters of the bar below hide every one, it says so and
+   names the filters to clear: the fewest that bring something back. If more
+   than one filter would do that alone, it names them as alternatives. */
+function emptyListMessage(candidates, filters) {
+  // Per item, the set of filters hiding it (bit i = filters[i]).
+  const masks = candidates.map(it =>
+    filters.reduce((m, [, hides], i) => hides(it) ? m | (1 << i) : m, 0));
+  const bits = (n) => { let c = 0; for (; n; n >>= 1) c += n & 1; return c; };
+  let best = [];
+  for (let set = 1; set < (1 << filters.length); set++) {
+    if (!masks.some(m => (m & ~set) === 0)) continue;   // clearing these shows nothing
+    if (!best.length || bits(set) < bits(best[0])) best = [set];
+    else if (bits(set) === bits(best[0])) best.push(set);
+  }
+  if (!best.length) return "No results.";
+  const single = bits(best[0]) === 1;
+  // One filter is enough: every filter that would do. Else the first set.
+  const pick = single ? best.reduce((a, b) => a | b, 0) : best[0];
+  const names = filters.filter((_, i) => pick & (1 << i)).map(([name]) => name);
+  const list = names.length === 1 ? names[0]
+    : names.slice(0, -1).join(", ") + (single ? " or " : " and ") + names[names.length - 1];
+  return `No items here, but some items are hidden by filters. Clear the ${list} `
+       + `filter${single ? "" : "s"} below to see them.`;
+}
+
 function renderTimeGrouped(container, items, opts = {}) {
   const showConcluded = !!state.showPast;
   // When the toggle is off we hide BOTH past and withdrawn items (neither can
@@ -7454,25 +7433,23 @@ function renderTimeGrouped(container, items, opts = {}) {
   // hiding entirely: a session is the unit of visibility there, so once a
   // session is shown it lists its full agenda — past and withdrawn talks
   // included — regardless of the Concluded toggle.
-  let filtered = (opts.alwaysAll || showConcluded)
-    ? items
-    : items.filter(it => !isPast(it) && !isWithdrawn(it));
-  if (!opts.ignoreTypes) {
-    filtered = filtered.filter(it => !isTypeHidden(it.color));
-  }
-  // Hidden items (see isHidden) leave every browsing list. A session's own
-  // agenda (alwaysAll) and the Me schedule (ignoreHidden) keep theirs;
-  // makeBubble dims them.
-  if (!opts.alwaysAll && !opts.ignoreHidden) {
-    filtered = filtered.filter(it => !isHidden(it));
-  }
-  // Day filter — global, applies on every list view but bypassed for
-  // detail-view talks-of-a-session (which set alwaysAll).
-  if (!opts.alwaysAll) filtered = filtered.filter(passesDayFilter);
+  // What the list could show: hidden items (see isHidden) leave every browsing
+  // list. A session's own agenda (alwaysAll) and the Me schedule
+  // (ignoreHidden) keep theirs; makeBubble dims them.
+  const candidates = (opts.alwaysAll || opts.ignoreHidden)
+    ? items : items.filter(it => !isHidden(it));
+  // The three filters of the bar under the lists, each as a test of what it
+  // hides here. The Days filter is global, but bypassed for the talks of a
+  // session (which set alwaysAll), as the Past filter is.
+  const filters = [
+    ["Past",  it => !opts.alwaysAll && !showConcluded && (isPast(it) || isWithdrawn(it))],
+    ["Days",  it => !opts.alwaysAll && !passesDayFilter(it)],
+    ["Types", it => !opts.ignoreTypes && isTypeHidden(it.color)],
+  ];
+  let filtered = candidates.filter(it => !filters.some(([, hides]) => hides(it)));
 
   if (filtered.length === 0) {
-    container.appendChild(el("p", { class: "empty" },
-      showConcluded ? "Nothing scheduled here." : "Nothing upcoming."));
+    container.appendChild(el("p", { class: "empty" }, emptyListMessage(candidates, filters)));
     return;
   }
 
@@ -7737,10 +7714,12 @@ function renderTalksList(c) {
 }
 
 /* Static footer note at the bottom of the Sessions and Talks lists naming the
-   one press a person may not find alone: a hold on a +, which opens a small
-   menu (see openAddMenu). */
+   one press a person may not find alone: a hold on a + (a \u2212 once the
+   item is added), which opens a small menu (see openAddMenu). A list with no
+   rows has nothing to hold, and gets no note. */
 function appendListHint(c) {
-  c.appendChild(el("div", { class: "sess-list-hint" }, "Hold + for more"));
+  if (!c.querySelector(".bubble")) return;
+  c.appendChild(el("div", { class: "sess-list-hint" }, "Hold \u00b1 for more"));
 }
 
 /* =============================================================== */
@@ -7787,7 +7766,7 @@ const TUNE_VARS = [
   ["Type", "--g-title", "Talk title", 10, 22, 0.25, "px"],
   ["Type", "--g-sub", "Second line", 8, 18, 0.25, "px"],
   ["Type", "--g-sub-gap", "Gap above the second line", 0, 10, 0.5, "px"],
-  ["Pills", "--g-pill-r", "Corner radius (affiliations, Find's suggestions and kind tag)", 0, 20, 0.5, "px"],
+  ["Pills", "--g-pill-r", "Corner radius (Find's suggestions and kind tag)", 0, 20, 0.5, "px"],
   ["Top bar", "--g-top-h", "Height", 36, 56, 1, "px"],
   ["Top bar", "--g-tuck", "List reaches up under it by", 0, 24, 1, "px"],
   ["Top bar", "--g-top-lift", "Title and buttons: up by", 0, 8, 0.5, "px"],
@@ -8048,8 +8027,8 @@ function tunerMain(init) {
    in-bubble inline expansion so they stay identical. The session id is
    intentionally not rendered here — it's already the page title in the top
    bar for session-detail views (see pageTitleFor). */
-/* The "where" and "when" lines of a detail head: the location on one line
-   (a link to the map when the map has it), the date and time on the next.
+/* The "when" and "where" lines of a detail head: the date and time on one
+   line, the location on the next (a link to the map when the map has it).
 
    The time is a link too: it opens a row under it for delaying the start, to
    cope with a session running behind (a negative number moves it earlier).
@@ -8063,7 +8042,6 @@ function tunerMain(init) {
 function appendWhereWhen(container, item, loc, isTalk) {
   const sd = tsToDate(item.start_ts);
   if (!sd) return;
-  if (loc) container.appendChild(el("div", { class: "dh-meta" }, [locationNode(loc)]));
 
   const key = isTalk ? "talkDelays" : "sessionDelays";
   if (!state[key]) state[key] = {};
@@ -8107,6 +8085,7 @@ function appendWhereWhen(container, item, loc, isTalk) {
     el("span", { class: "delay-unit" }, "min"),
   ]);
   container.appendChild(row);
+  if (loc) container.appendChild(el("div", { class: "dh-meta" }, [locationNode(loc)]));
 
   const toggle = (e) => {
     e.stopPropagation();
@@ -8427,19 +8406,12 @@ function renderTalkDetail(c, tid) {
         value: num,
         title: shortForm ? `Search for “${shortForm}”` : "",
       });
-      // Long affiliation text and its short-form chip share a flex row so the
-      // chip stays pinned to the FIRST line of the (often multi-line) text via
-      // baseline alignment. Left inline, the chip flows onto the LAST wrapped
-      // line, so its vertical position jumped around from row to row.
-      const row = el("span", { class: "inst-row" });
-      row.appendChild(el("span", { class: "inst-long" }, longForm));
-      // Always show the short-form chip when one exists — even when it's
-      // identical to the (full) affiliation — so every institution row carries
-      // its clickable chip consistently.
-      if (shortForm) {
-        row.appendChild(el("span", { class: "inst-short", "data-navkey": "pill:" + i }, shortForm));
-      }
-      li.appendChild(row);
+      // The affiliation as the program gives it. With a short name it is a
+      // link (underlined, see .inst-long) and a keyboard-nav target: a tap
+      // anywhere on its row searches for that short name.
+      const long = el("span", { class: "inst-long" }, longForm);
+      if (shortForm) long.dataset.navkey = "inst:" + i;
+      li.appendChild(long);
       if (shortForm) {
         li.addEventListener("click", () => searchFor(shortForm, "affil"));
       }
@@ -11554,50 +11526,159 @@ function showDateRangeSheet() {
                      && bDay === last  && bH >= spanOf(last)[1] + 1;
 
   const body = el("div", { class: "dr-range" });
+  const n = ALL_DATES.length;
+  const at = (iso) => ALL_DATES.indexOf(iso);
+  // Either end may have been set past the other: bring the other end along.
+  const keepOrderFromA = () => {
+    if (afterIsLater()) { bDay = aDay; bH = Math.min(aH + 1, spanOf(bDay)[1] + 1); }
+  };
+  const keepOrderFromB = () => {
+    if (afterIsLater()) { aDay = bDay; aH = Math.max(bH - 1, spanOf(aDay)[0]); }
+  };
+  // A day's name under the track: "Mon 14", or the date alone when there are
+  // too many days for names to fit.
+  const tick = (iso) => {
+    const d = new Date(iso + "T00:00:00");
+    return n > 8 ? String(d.getDate()) : `${_DAY[d.getDay()].slice(0, 3)} ${d.getDate()}`;
+  };
+  const weekday = (iso) => _DAY[new Date(iso + "T00:00:00").getDay()].slice(0, 3);
 
-  const render = () => {
-    body.innerHTML = "";
-    const row = (label, day, hour, hourMin, hourMax, onDay, onHour) => {
-      const field = el("div", { class: "dr-range-field" });
-      field.appendChild(el("span", { class: "dr-range-label" }, label));
-      const pair = el("div", { class: "dr-range-pair" });
-      const daySel = el("select", { class: "dr-range-select dr-range-select-day", "aria-label": label + " day" });
-      for (const iso of ALL_DATES) {
-        const o = el("option", { value: iso }, _fmtDayShort(iso));
-        if (iso === day) o.selected = true;
-        daySel.appendChild(o);
+  // The days. A conference of one day has none to choose between.
+  let paintSlider = () => {};
+  if (n > 1) {
+    const slider = el("div", { class: "dr-slider" });
+    const track  = el("div", { class: "dr-track" });
+    const fill   = el("div", { class: "dr-fill" });
+    track.appendChild(fill);
+    const pos = (i) => ((i + 0.5) / n * 100) + "%";
+    const stops = ALL_DATES.map((iso, i) => {
+      const dot = el("span", { class: "dr-stop" });
+      dot.style.left = pos(i);
+      track.appendChild(dot);
+      return dot;
+    });
+    const knob = (label) => el("button", {
+      class: "dr-knob", type: "button", role: "slider", "aria-label": label,
+      "aria-valuemin": "0", "aria-valuemax": String(n - 1) });
+    const kA = knob("First day"), kB = knob("Last day");
+    track.appendChild(kA);
+    track.appendChild(kB);
+    slider.appendChild(track);
+    const scale = el("div", { class: "dr-scale" });
+    const names = ALL_DATES.map(iso => {
+      const m = el("span", {}, tick(iso));
+      scale.appendChild(m);
+      return m;
+    });
+    slider.appendChild(scale);
+    body.appendChild(slider);
+
+    paintSlider = () => {
+      const a = at(aDay), b = at(bDay);
+      kA.style.left = pos(a);
+      kB.style.left = pos(b);
+      fill.style.left = pos(a);
+      fill.style.width = ((b - a) / n * 100) + "%";
+      for (const [k, i, iso] of [[kA, a, aDay], [kB, b, bDay]]) {
+        k.setAttribute("aria-valuenow", String(i));
+        k.setAttribute("aria-valuetext", _fmtDayShort(iso));
       }
-      daySel.addEventListener("change", () => { onDay(daySel.value); render(); });
-      const hourSel = el("select", { class: "dr-range-select dr-range-select-hour", "aria-label": label + " time" });
+      names.forEach((m, i) => m.classList.toggle("on", i >= a && i <= b));
+      stops.forEach((d, i) => d.classList.toggle("on", i > a && i < b));
+    };
+
+    // Move one end to day `i`. The ends do not pass each other. A day that
+    // changes starts from (or runs until) that day's own first (last) hour.
+    const moveEnd = (end, i) => {
+      if (end === "a") {
+        i = Math.min(i, at(bDay));
+        if (i === at(aDay)) return;
+        aDay = ALL_DATES[i]; aH = spanOf(aDay)[0]; keepOrderFromA();
+      } else {
+        i = Math.max(i, at(aDay));
+        if (i === at(bDay)) return;
+        bDay = ALL_DATES[i]; bH = spanOf(bDay)[1] + 1; keepOrderFromB();
+      }
+      paint();
+    };
+    const dayAt = (x) => {
+      const r = track.getBoundingClientRect();
+      return Math.max(0, Math.min(n - 1, Math.floor((x - r.left) / r.width * n)));
+    };
+    // Which end a press at `x` (over day `i`) takes: the nearer one. With
+    // both ends on one day, the side the finger goes to says which; a press
+    // on that day itself waits for the finger to move.
+    const endFor = (i, x) => {
+      const a = at(aDay), b = at(bDay);
+      if (a === b) return i < a ? "a" : (i > b ? "b" : null);
+      const r = track.getBoundingClientRect();
+      const xa = r.left + (a + 0.5) / n * r.width, xb = r.left + (b + 0.5) / n * r.width;
+      return Math.abs(x - xa) <= Math.abs(x - xb) ? "a" : "b";
+    };
+    let held = false, end = null;
+    slider.addEventListener("pointerdown", (e) => {
+      if (e.button) return;
+      held = true;
+      try { slider.setPointerCapture(e.pointerId); } catch (_) {}
+      const i = dayAt(e.clientX);
+      end = endFor(i, e.clientX);
+      if (end) moveEnd(end, i);
+    });
+    slider.addEventListener("pointermove", (e) => {
+      if (!held) return;
+      const i = dayAt(e.clientX);
+      if (!end) end = endFor(i, e.clientX);
+      if (end) moveEnd(end, i);
+    });
+    const letGo = () => { held = false; end = null; };
+    slider.addEventListener("pointerup", letGo);
+    slider.addEventListener("pointercancel", letGo);
+    // From the keyboard: the arrows move the handle that has the focus.
+    for (const [k, which] of [[kA, "a"], [kB, "b"]]) {
+      k.addEventListener("keydown", (e) => {
+        const i = at(which === "a" ? aDay : bDay);
+        const to = { ArrowLeft: i - 1, ArrowDown: i - 1, ArrowRight: i + 1, ArrowUp: i + 1,
+                     Home: 0, End: n - 1 }[e.key];
+        if (to === undefined) return;
+        e.preventDefault();
+        moveEnd(which, Math.max(0, Math.min(n - 1, to)));
+      });
+    }
+  }
+
+  // The hours: when the first day starts from, and when the last runs until.
+  const trim = el("div", { class: "dr-trim" });
+  body.appendChild(trim);
+  const paintTrim = () => {
+    trim.innerHTML = "";
+    const hourPick = (text, label, hour, hourMin, hourMax, onHour) => {
+      const lab = el("label", {}, text);
+      const wrap = el("span", { class: "dr-trim-pick" });
+      const sel = el("select", { "aria-label": label });
       for (let h = hourMin; h <= hourMax; h++) {
         const o = el("option", { value: String(h) }, _fmtHour(h));
         if (h === hour) o.selected = true;
-        hourSel.appendChild(o);
+        sel.appendChild(o);
       }
-      hourSel.addEventListener("change", () => { onHour(+hourSel.value); render(); });
-      pair.appendChild(daySel);
-      pair.appendChild(hourSel);
-      field.appendChild(pair);
-      return field;
+      sel.addEventListener("change", () => { onHour(+sel.value); paint(); });
+      wrap.appendChild(sel);
+      lab.appendChild(wrap);
+      return lab;
     };
     const [aLo, aHi] = spanOf(aDay), [bLo, bHi] = spanOf(bDay);
-    body.appendChild(row("After", aDay, aH, aLo, aHi,
-      (d) => { aDay = d; aH = spanOf(aDay)[0];
-               if (afterIsLater()) { bDay = aDay; bH = Math.min(aH + 1, spanOf(bDay)[1] + 1); } },
-      (h) => { aH = h;
-               if (afterIsLater()) { bDay = aDay; bH = Math.min(aH + 1, spanOf(bDay)[1] + 1); } }));
-    body.appendChild(row("Before", bDay, bH, bLo + 1, bHi + 1,
-      (d) => { bDay = d; bH = spanOf(bDay)[1] + 1;
-               if (afterIsLater()) { aDay = bDay; aH = Math.max(bH - 1, spanOf(aDay)[0]); } },
-      (h) => { bH = h;
-               if (afterIsLater()) { aDay = bDay; aH = Math.max(bH - 1, spanOf(aDay)[0]); } }));
-    whole.disabled = isWhole();
+    const one = aDay === bDay;
+    trim.appendChild(hourPick((n > 1 ? weekday(aDay) + " from" : "From"),
+      "Starting hour", aH, aLo, aHi, (h) => { aH = h; keepOrderFromA(); }));
+    trim.appendChild(hourPick((n > 1 && !one ? weekday(bDay) + " until" : "until"),
+      "Ending hour", bH, bLo + 1, bHi + 1, (h) => { bH = h; keepOrderFromB(); }));
   };
+
+  const paint = () => { paintSlider(); paintTrim(); whole.disabled = isWhole(); };
   const whole = el("button", { class: "dr-hours-link", type: "button",
-    onclick: () => { aDay = first; aH = spanOf(first)[0]; bDay = last; bH = spanOf(last)[1] + 1; render(); } },
+    onclick: () => { aDay = first; aH = spanOf(first)[0]; bDay = last; bH = spanOf(last)[1] + 1; paint(); } },
     "Whole conference");
   head.appendChild(whole);
-  render();
+  paint();
   card.appendChild(body);
 
   const btns   = el("div", { class: "sheet-btns" });
@@ -11661,14 +11742,13 @@ function flashToast(msg) {
    `bodyCls` — body class toggled when there are any headers (controls
                whether the bar is shown + reserves layout space). */
 // The bracket beside "Conflict(s)": the shape the conflict connectors draw
-// down the right of the schedule. The stroke fills its box top to bottom
-// (1.5 wide, centred 0.75 in from the edges), so the box's height is the
-// bracket's. Its spine is at x = 8.25 of 10 (ICON_SPINE), which
-// updateStickyHeaders lines up with the connectors.
-const CONFLICT_FLAG_ICON =
-  '<svg viewBox="0 0 10 12" aria-hidden="true"><path d="M1.5 0.75H7.25Q8.25 0.75 8.25 1.75V10.25Q8.25 11.25 7.25 11.25H1.5"'
-  + ' fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const ICON_SPINE = 8.25 / 10;
+// down the right of the schedule. It is a box with a top, right and bottom
+// border (see .conflict-bracket), not a drawing: a browser draws borders on
+// whole pixels, all the same width, where a scaled drawing's three lines
+// each fell differently across the pixels and came out unequal. Its spine is
+// the middle of its right border, which updateStickyHeaders lines up with
+// the connectors.
+const CONFLICT_FLAG_ICON = '<span class="conflict-bracket" aria-hidden="true"></span>';
 function updateScrollIndicatorIn(ind, scope, bodyCls) {
   // The bar is no longer shown: the list's own rows stick in its place.
   if (bodyCls) document.body.classList.remove(bodyCls);
@@ -11721,9 +11801,13 @@ function updateStickyHeaders(scope) {
     document.documentElement.style.setProperty("--day-rule", (DATE_TOP + dateH / 2 - 0.5) + "px");
   scope.style.setProperty("--stuck-date-h", (timeTop - padTop) + "px");
   scope.style.setProperty("--stuck-cover", search ? "4px" : "12px");
-  // The middle of the two rows together, from the day row's top.
-  scope.style.setProperty("--stuck-mid",
-    (((times.length ? timeTop + timeH : DATE_TOP + dateH) - DATE_TOP) / 2) + "px");
+  // The middle of the band between the day's rule and the first bubble under
+  // the time row (a bubble starts its top margin below the row), from the day
+  // row's top. With no time rows, the day row's own middle.
+  const firstBubble = scope.querySelector(".bubble");
+  const bubbleGap = firstBubble ? parseFloat(getComputedStyle(firstBubble).marginTop) || 0 : 5;
+  const stuckMid = times.length
+    ? (dateH / 2 + (timeTop - DATE_TOP) + timeH + bubbleGap) / 2 : dateH / 2;
   if (bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") {
     scope.style.setProperty("--stuck-bg", bg);
   } else {
@@ -11756,16 +11840,24 @@ function updateStickyHeaders(scope) {
   // right padding, 6 px out from the bubbles (drawMeConnectorTree's outer
   // column), or 2 px inside them when the padding is too narrow for that.
   // The list's clientWidth leaves out its scrollbar, as the connectors do.
-  const icon = flag.querySelector("svg");
+  const icon = flag.querySelector(".conflict-bracket");
   if (icon) {
     icon.style.marginRight = "";
     const padR = parseFloat(getComputedStyle(scope).paddingRight) || 0;
     const spineX = scope.clientWidth - padR + (padR >= 9 ? 6 : -2);
     const left = scope.getBoundingClientRect().left + scope.clientLeft;
     const ir = icon.getBoundingClientRect();
-    const now = ir.left - left + ir.width * ICON_SPINE;
-    icon.style.marginRight = `${Math.round(now - spineX)}px`;
+    const spineW = parseFloat(getComputedStyle(icon).borderRightWidth) || 0;
+    const now = ir.right - left - spineW / 2;
+    // To the nearest pixel of the screen, which is finer than a CSS pixel
+    // on a phone.
+    const dpr = window.devicePixelRatio || 1;
+    icon.style.marginRight = `${Math.round((now - spineX) * dpr) / dpr}px`;
   }
+  // Centre the word on the band. Its letters sit a little below the middle
+  // of its line box, which the 0.05em makes up for.
+  const em = parseFloat(getComputedStyle(flag).fontSize) || 12;
+  flag.style.top = Math.round(stuckMid - flag.offsetHeight / 2 - 0.05 * em) + "px";
 }
 
 /* Set `el`'s text to `full`, but fall back to `short` if `full` can't fit on
@@ -14039,6 +14131,7 @@ function toggleTimeBucketSessions(ids) {
   // bucket's old spine doesn't flash before the post-layout redraw.
   const svg = document.querySelector("#session-list-connectors");
   if (svg) svg.remove();
+  if (applyExpansionInPlace(ids, anchor)) return;
   render();
 
   if (anchor) {
@@ -14078,6 +14171,8 @@ function makeTimeToggle(ids) {
     },
   });
   if (disabled) btn.setAttribute("aria-disabled", "true");
+  // Kept for applyExpansionInPlace, which makes this button again.
+  btn._bucketIds = ids;
   return btn;
 }
 
@@ -14336,14 +14431,14 @@ function navItems() {
     + "#content [data-navkey]")];
 }
 /* The key identifying a navigable element: a real schedule id for bubbles/detail
-   headers, or a synthetic "author:N" / "pill:N" for the in-detail text targets. */
+   headers, or a synthetic "author:N" / "inst:N" for the in-detail text targets. */
 function itemId(elc) {
   return elc.dataset.navkey != null ? elc.dataset.navkey
        : elc.dataset.bubbleId != null ? elc.dataset.bubbleId
        : elc.dataset.detailId;
 }
 /* Can this element be added to / removed from the schedule (a real session/talk
-   bubble or detail header)? Authors and affiliation pills cannot. */
+   bubble or detail header)? Authors and affiliations cannot. */
 function isSchedulable(elc) {
   return !!elc && (elc.dataset.bubbleId != null || elc.dataset.detailId != null);
 }
@@ -14480,7 +14575,7 @@ function toggleExpandSessions(ids) {
   saveState();
   const svg = document.querySelector("#session-list-connectors");
   if (svg) svg.remove();
-  render();
+  if (!applyExpansionInPlace(expandable)) render();
 }
 /* Leaving a Talk/Session detail via Back: the bubble that opened it becomes the
    cursor so it's re-selected in whatever list/detail we return to. Does NOT touch
@@ -14853,9 +14948,9 @@ document.addEventListener("keydown", (e) => {
         return;
       }
       // Otherwise: add (→) / remove (←) the schedule for EVERY selected item.
-      // Filter out any non-schedulable keys (author:/pill:) defensively.
+      // Filter out any non-schedulable keys (author:/inst:) defensively.
       const ids = (_selIds.size ? [..._selIds] : (cur ? [_selCursorId] : []))
-        .filter(id => !String(id).startsWith("author:") && !String(id).startsWith("pill:"));
+        .filter(id => !String(id).startsWith("author:") && !String(id).startsWith("inst:"));
       if (!ids.length) return;
       e.preventDefault();
       _selActive = true;        // →/← engages and shows the ring on the item(s)
@@ -15561,7 +15656,7 @@ _CODE_SLUG_STOPWORDS = {"the", "of", "and", "a", "an", "in", "on", "for",
 
 # A standalone Roman numeral (I, II, …, IV, IX, XII, …). Used to keep a trailing
 # session-number whole in the acronym: "Summer Session IV" -> "SSIV".
-_ROMAN_RE = re.compile(
+_CODE_ROMAN_RE = re.compile(
     r"(?=[MDCLXVI])M{0,3}(?:C[MD]|D?C{0,3})(?:X[CL]|L?X{0,3})(?:I[XV]|V?I{0,3})",
     re.I)
 
@@ -15574,7 +15669,7 @@ _BREAK_RE = re.compile(
 
 
 def _is_roman(word: str) -> bool:
-    return bool(word) and _ROMAN_RE.fullmatch(word) is not None
+    return bool(word) and _CODE_ROMAN_RE.fullmatch(word) is not None
 
 
 def _is_break_title(title: str) -> bool:

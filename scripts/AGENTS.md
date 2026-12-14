@@ -286,6 +286,12 @@ identifiers.
    detail page (still worth checking, but secondary). Watch for the usual
    extraction damage:
 
+   - **ALL-CAPS titles:** the builder turns them into Title Case and learns
+     how acronyms are written from the program's normally-cased text. An
+     acronym that text never spells out comes out Capitalized like a word.
+     The build's `[titles] check:` line lists the short words where that
+     may have happened (most are names and plain words); give any that is
+     an acronym its casing in the data's `acronyms` map.
    - **Titles:** leftover HTML entities (`&mu;`, `&amp;`), encoding mojibake
      (`Ã©` for `é`), hyphen-split words from line breaks (`broad- band`),
      missing or doubled spaces, stray markup/LaTeX, embedded newlines, and

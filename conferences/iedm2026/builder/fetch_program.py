@@ -30,10 +30,11 @@ every technical session with its papers' authors, affiliations and
 abstracts, and the evening panel). That single file is the processor's only
 source, so this downloader just fetches it into data/program.pdf.
 
-If the download fails (the file moves between program revisions, say), the
-script prints how to fetch it by hand: open the conference website's
-Program page, download the program PDF it links to, and save it as
-data/program.pdf.
+If the conference's own address does not answer with a PDF (the file moves
+between program revisions, say), a saved copy of the same file is tried. If
+that fails too, the script prints how to fetch it by hand: open the
+conference website's Program page, download the program PDF it links to, and
+save it as data/program.pdf.
 
 Run directly:  python fetch_program.py   (or let make_app.py run it).
 """
@@ -48,6 +49,14 @@ from pathlib import Path
 # only place the host is named). When the organisers publish a revised
 # book the file name changes; update this one constant.
 PROGRAM_PDF_URL = (
+    "https://ieee-iedm.org/wp-content/uploads/2026/11/2026_IEDM_Program_v3.pdf"
+)
+
+# A saved copy of that same file, tried when the address above does not
+# answer with a PDF. The "id_" after the timestamp asks for the file's own
+# bytes; without it the address answers with a page that shows the file.
+PROGRAM_PDF_BACKUP_URL = (
+    "https://web.archive.org/web/20261213003621id_/"
     "https://ieee-iedm.org/wp-content/uploads/2026/11/2026_IEDM_Program_v3.pdf"
 )
 
@@ -77,18 +86,30 @@ def _fail(detail: str) -> None:
     raise SystemExit(1)
 
 
-def fetch() -> None:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    print(f"[fetch] downloading {PROGRAM_PDF_URL}", flush=True)
-    req = urllib.request.Request(PROGRAM_PDF_URL,
-                                 headers={"User-Agent": USER_AGENT})
+def _download(url: str) -> tuple[bytes | None, str]:
+    """The PDF at `url`, or None and why not."""
+    print(f"[fetch] downloading {url}", flush=True)
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=180) as resp:
-            pdf = resp.read()
+            body = resp.read()
     except Exception as e:  # network error, 404, etc.
-        _fail(f"could not download the program PDF: {e}")
-    if not pdf.startswith(b"%PDF"):
-        _fail("the download did not return a PDF (the address may have moved).")
+        return None, f"could not download the program PDF: {e}"
+    if not body.startswith(b"%PDF"):
+        return None, ("the download did not return a PDF (the address may "
+                      "have moved).")
+    return body, ""
+
+
+def fetch() -> None:
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    pdf, why = _download(PROGRAM_PDF_URL)
+    if pdf is None:
+        print(f"[fetch] {why}", flush=True)
+        print("[fetch] trying the saved copy instead", flush=True)
+        pdf, why = _download(PROGRAM_PDF_BACKUP_URL)
+    if pdf is None:
+        _fail(why)
     PROGRAM_PDF.write_bytes(pdf)
     print(f"[fetch] wrote {PROGRAM_PDF.name} ({len(pdf):,} bytes)", flush=True)
     print("[fetch] done.", flush=True)

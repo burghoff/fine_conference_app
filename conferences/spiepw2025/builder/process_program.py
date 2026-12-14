@@ -98,6 +98,14 @@ CONFERENCE_NAME = "Photonics West 2025"
 # whose clock is set to another zone.
 CONFERENCE_TIMEZONE = "America/Los_Angeles"
 
+# Acronyms in the program's ALL-CAPS session titles that its normally-cased
+# text never spells out, so the builder cannot learn how they are written and
+# would Capitalize them like ordinary words. UPPERCASE -> as written.
+TITLE_ACRONYMS = {
+    "LASE": "LASE", "OPTO": "OPTO", "LAMOM": "LAMOM",
+    "POF": "PoF", "INS": "INS", "NTE": "NTE",
+}
+
 # Optional curator credit shown at the bottom of the app's About section.
 # Set to a {"name", "affiliation"?, "link"?} dict to show one; None omits it.
 CURATOR = None
@@ -1505,6 +1513,7 @@ def run(pdf_path: Path) -> dict:
         "talk_types": _with_rgb(TALK_TYPES),
         "sessions": sessions,
         "affiliation_sources": aff_sources,
+        "acronyms": TITLE_ACRONYMS,
     }
     if CURATOR and (CURATOR.get("name") or "").strip():
         out["curator"] = CURATOR

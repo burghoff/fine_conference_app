@@ -1087,8 +1087,9 @@ def main() -> None:
         "session_types": SESSION_TYPES,
         "talk_types": TALK_TYPES,
         # Keep the program's "to be announced" placeholder in its usual
-        # all-caps form through the builder's ALL-CAPS title recasing.
-        "acronyms": {"TBA": "TBA"},
+        # all-caps form through the builder's ALL-CAPS title recasing, and
+        # give a molecule's formula its casing.
+        "acronyms": {"TBA": "TBA", "KXE": "KXe"},
     }
     if CURATOR and CURATOR.get("name"):
         cur = {"name": CURATOR["name"]}
