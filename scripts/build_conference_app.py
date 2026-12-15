@@ -11600,14 +11600,19 @@ function importState(code) {
       break;
     }
   }
+  // Some phone browsers take a copied "WORD:rest" for a web address and hand
+  // it back with the part before the colon in lower case, so the prefix is
+  // matched in any case. The rest of the code is case-sensitive and is not
+  // touched.
+  const head = /^conf([12])\s*:\s*/i.exec(code);
+  if (!head) throw new Error("Not a valid sync code.");
+  const body = code.slice(head[0].length);
   let data;
-  if (code.startsWith("CONF2:")) {
-    data = unpackSyncPayload(code.slice(6));
-  } else if (code.startsWith("CONF1:")) {
-    // The earlier form: base64 of the payload's JSON.
-    data = JSON.parse(decodeURIComponent(escape(atob(code.slice(6)))));
+  if (head[1] === "2") {
+    data = unpackSyncPayload(body);
   } else {
-    throw new Error("Not a valid sync code.");
+    // The earlier form: base64 of the payload's JSON.
+    data = JSON.parse(decodeURIComponent(escape(atob(body))));
   }
   if (data.v !== 1) throw new Error("Unsupported version.");
 

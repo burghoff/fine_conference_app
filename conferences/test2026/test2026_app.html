@@ -7297,14 +7297,16 @@ function importState(code) {
       break;
     }
   }
+
+  const head = /^conf([12])\s*:\s*/i.exec(code);
+  if (!head) throw new Error("Not a valid sync code.");
+  const body = code.slice(head[0].length);
   let data;
-  if (code.startsWith("CONF2:")) {
-    data = unpackSyncPayload(code.slice(6));
-  } else if (code.startsWith("CONF1:")) {
-    
-    data = JSON.parse(decodeURIComponent(escape(atob(code.slice(6)))));
+  if (head[1] === "2") {
+    data = unpackSyncPayload(body);
   } else {
-    throw new Error("Not a valid sync code.");
+    
+    data = JSON.parse(decodeURIComponent(escape(atob(body))));
   }
   if (data.v !== 1) throw new Error("Unsupported version.");
 
