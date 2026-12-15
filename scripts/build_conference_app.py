@@ -2319,26 +2319,17 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
    TEXT INSTEAD OF IN A BROWSER.
   =====================================================================
 
-   The conference program is inside this one file. Open it in a web
-   browser and it becomes the app. There is nothing to install, and no account needed.
+   The conference program is inside this one file. Open it in a full
+   web browser, such as Chrome, Safari or Firefox, and it becomes
+   the app. There is nothing to install, and no account needed.
 
-   ANDROID
-     Long-press the file (or tap its menu) -> "Open with" -> Chrome,
-     Firefox or Samsung Internet. From a messaging app, save the
-     file first, then open it from the Files / My Files app.
+   In a mobile browser, it may be easier to load the conference
+   from the file opener page:
 
-   IPHONE / IPAD
-     Save the file to the Files app, then tap it there. If it still
-     shows text, tap the Share icon and choose Safari, Chrome or
-     another browser from the list.
-
-   WINDOWS / MAC / LINUX
-     Double-click the file, or right-click -> "Open with" -> your
-     browser. Dragging the file onto an open browser window also
-     works.
+     https://burghoff.github.io/fine_conference_app/
 
    Your schedule and notes are saved in that browser, so keep
-   opening the file the same way on the same device.
+   opening the conference the same way on the same device.
   =====================================================================
 -->
 <html lang="en">
@@ -4392,7 +4383,7 @@ body.has-indicator #scroll-indicator { display: flex; }
 .start-note ul { list-style: none; padding: 0; margin-top: 0; margin-bottom: 0; }
 .start-note li { margin: 0 0 12px; }
 .start-note li span { display: block; color: var(--muted); }
-.start-note a { color: var(--accent); }
+.start-note a { color: var(--accent); overflow-wrap: anywhere; }
 /* "Conflict(s)" at the right of the topmost day row, with a small bracket
    like the conflict connectors, in the red of the Me schedule's conflict rings
    and connectors, while the schedule has any conflict connector drawn (see
@@ -5047,12 +5038,9 @@ body[data-empty-style="hatch"] .bubble.empty-session[data-kind="session"] {
 <div id="start-note" class="start-note">
   <h1>The Fine Conference App</h1>
   <p class="sn-conf">__CONFERENCE_NAME__</p>
-  <p>This was opened in a viewer that doesn&rsquo;t run JavaScript, usually a file preview inside another app rather than a full web browser. To use it, open the file in a web browser:</p>
-  <ul>
-    <li><span>Computer (Windows or Mac)</span> Open it in Chrome, Edge, Firefox or Safari.</li>
-    <li><span>Android</span> In your files app, tap &#8942; beside the file (or touch and hold it), then Open with &rsaquo; Chrome.</li>
-    <li><span>iPhone or iPad</span> Either open it in Safari directly (if you are having difficulty opening a local file, <a href="https://burghoff.github.io/fine_conference_app/" target="_blank" rel="noopener">this page</a> may help), or download Microsoft Edge and share the file to it.</li>
-  </ul>
+  <p>This was opened in a viewer that doesn&rsquo;t run JavaScript, usually a file preview inside another app. To use it, open the file in a full web browser, such as Chrome, Safari, or Firefox.</p>
+  <p>In a mobile browser, it may be easier to load the conference from the file opener page:</p>
+  <p class="sn-link"><a href="https://burghoff.github.io/fine_conference_app/" target="_blank" rel="noopener">burghoff.github.io/fine_conference_app</a></p>
 </div>
 
 <script>
