@@ -30,7 +30,7 @@ Conferences often ship a large app that requires an install, an account, and a n
 
 Download the builder for your system from the [latest release](https://github.com/burghoff/fine_conference_app/releases/latest), unpack it, and open *Fine Conference App Builder*. Nothing needs to be installed. Select your conference and press **Build**. This downloads the program, processes it, and builds the app. Then press **Open app**.
 
-The app is a single file, `<conference_name>_app.html`. You can open it on your phone, put it on a static web server, or send the file itself to attendees (if you are organizing the conference). On mobile browsers that restrict access to local files, load the conference using the [file opener page](https://burghoff.github.io/fine_conference_app).
+The app is a single file, `<conference_name>_app.html`. You can open it on your phone, put it on a static web server, or send the file itself to attendees (if you are organizing the conference). On mobile browsers that restrict access to local files, instead load the conference using the [file opener page](https://burghoff.github.io/fine_conference_app).
 
 If your conference does **not** yet have a subdirectory, it will need to be set up first. See [Curation: Adding a new conference](#curation-adding-a-new-conference) below. 
 
