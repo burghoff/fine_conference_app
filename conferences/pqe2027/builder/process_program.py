@@ -65,7 +65,7 @@ Type mapping onto the standard taxonomy: every talk in a parallel column is a
 solicited talk, so Invited (the whole meeting is invitation-only; there is no
 Contributed tier); the plenary rows are Plenary sessions with Plenary talks;
 the poster session and its posters are Poster; breakfasts, breaks, receptions
-and dinners are Event.
+and dinners are Event. The breaks start off hidden in the app.
 
 Nothing from the program (titles, names, affiliations, session titles, rooms)
 is hardcoded here; it is all extracted from the saved PDF at runtime.
@@ -948,7 +948,10 @@ def parse_schedule_page(page, prog: Program, carry_day: date | None,
             continue
         if r["kind"] == "break":
             end = iso(row_day, parse_time(nxt)) if (nxt and row_day) else None
-            prog.new_session("Break", "rose", start_ts=start, end_ts=end)
+            # A break only takes up room in the schedule, so it starts off
+            # hidden in the app.
+            prog.new_session("Break", "rose", start_ts=start, end_ts=end,
+                             hidden=True)
             continue
         # Standalone event: "<label> [<room>]" / "<label> — <room>" /
         # "<label> at <room>".
