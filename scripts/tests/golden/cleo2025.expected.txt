@@ -74,7 +74,7 @@ Advanced ICT Research Institute, National Institute of Information and Communica
 Advanced Institute for Materials Research	Advanced Institute for Materials Research
 Advanced Institute for Materials Research, Tohoku, Japan	Advanced Institute for Materials Research
 Advanced Laser Light Source (ALLS), Institut National de la Recherche Scientifique (INRS-EMT), Montreal, QC, Canada	INRS
-Advanced Laser Manufacturing Technologies, University of Dayton Research Institute, Dayton, OH, United States	Advanced Laser Manufacturing Technologies
+Advanced Laser Manufacturing Technologies, University of Dayton Research Institute, Dayton, OH, United States	Dayton Research Institute
 Advanced Materials Laboratory, National Institute of Materials Science, Tsukuba, 1-1 Namiki, Japan	Tsukuba
 Advanced Micro Foundry Pte Ltd	Advanced Micro Foundry
 Advanced Micro Foundry Pte Ltd, Singapore, Singapore	Advanced Micro Foundry
@@ -226,10 +226,10 @@ Beijing University of Posts and Telecommunications, Beijing, BEIJING, China	BUPT
 Beijing University of Posts and Telecommunications, Beijing, Beijing, China	BUPT
 Beijing University of Posts and Telecommunications, Beijing, China	BUPT
 Beijing University of Posts and Telecommunications, China Beijing, China	BUPT
-Beijing University of Posts and Telecoms	Beijing
-Beijing University of Posts and Telecoms, Beijing, BEIJING, China	Beijing
-Beijing University of Technology	Beijing
-Beijing University of Technology, Beijing, China	Beijing
+Beijing University of Posts and Telecoms	BUPT
+Beijing University of Posts and Telecoms, Beijing, BEIJING, China	BUPT
+Beijing University of Technology	BJUT
+Beijing University of Technology, Beijing, China	BJUT
 Ben-Gurion University of the Negev	Ben-Gurion
 Ben-Gurion University of the Negev, Be'er Sheva, Israel	Ben-Gurion
 Bergen County Academies	Bergen County Academies
@@ -241,14 +241,14 @@ Berkeley Lab, Berkeley, CA, United States	Berkeley Lab
 Bern University of Applied Sciences	BFH
 Bern University of Applied Sciences, Burgdorf, Switzerland	BFH
 Bharat Electronics Limited	Bharat Electronics
-Bilkent University- UNAM	UNAM
-Bilkent University-UNAM, Ankara, Turkey	UNAM
+Bilkent University- UNAM	Bilkent
+Bilkent University-UNAM, Ankara, Turkey	Bilkent
 Bioengineering, Imperial College London, London, United Kingdom	Imperial
 Bioengineering, The University of Tokyo, Tokyo, Japan	Tokyo
 Bioengineering, UCLA, Los Angeles, CA, United States	UCLA
 Bioengineering, University of California, Los Angeles, Los Angeles, CA, United States	UCLA
 Bioinformatics, UT Southwestern Medical School, Dallas, TX, United States	Bioinformatics
-Biological Sciences, SUNY at Buffalo, Buffalo, NY, United States	Biological Sciences
+Biological Sciences, SUNY at Buffalo, Buffalo, NY, United States	SUNY Buffalo
 Biology, University of Utah, Salt Lake City, UT, United States	Utah
 Biomedical Engineering, Duke University, Durham, NC, United States	Duke
 Biomedical Engineering, Texas A&M University, College Station, TX, United States	Texas A&M
@@ -257,7 +257,7 @@ Biomedical Engineering, University of California, Davis, Davis, CA, United State
 Biomedical Engineering, Washington University in St. Louis, Saint Louis, MO, United States	WashU
 Biomedical Research Foundation of the Academy of Athens	Biomedical Research Foundation of the Academy of Athens
 Biomedical Research Foundation of the Academy of Athens, Athens, Greece	Biomedical Research Foundation of the Academy of Athens
-Biomedical Science, Florida Atlantic University (FAU), Boca Raton, FL, United States	Biomedical Science
+Biomedical Science, Florida Atlantic University (FAU), Boca Raton, FL, United States	Florida Atlantic
 Birck Nanotechnology Center	Birck Nanotechnology Center
 Birck Nanotechnology Center, West Lafayette, IN, United States	Birck Nanotechnology Center
 Bloomington, High School, South	Bloomington
@@ -386,8 +386,8 @@ Cellid, Inc.	Cellid
 Cellid, Inc., Tokyo, Japan	Cellid
 Center for Astronautical Physics and Engineering, National Central University, Jhongli, Taiwan	National Central
 Center for Exoplanets and Habitable Worlds, Pennsylvania State University, University Park, PA, United States	Penn State
-Center for Free Electron Laser Science	Center for Free Electron Laser Science
-Center for Free Electron Laser Science, Hamburg, Germany	Center for Free Electron Laser Science
+Center for Free Electron Laser Science	Center for Free-Electron Laser Science
+Center for Free Electron Laser Science, Hamburg, Germany	Center for Free-Electron Laser Science
 Center for Free-Electron Laser Science	Center for Free-Electron Laser Science
 Center for Free-Electron Laser Science CFEL, Deutsches Elektronen-Synchrotron, Hamburg, Germany	DESY
 Center for Free-Electron Laser Science, Deutsches Elektronen-Synchrotron DESY	DESY
@@ -495,7 +495,7 @@ Chemistry, University of Toronto, Toronto, ON, Canada	Toronto
 Chengdu Dien Photoelectric Technology Co.	Chengdu
 Chengdu Dien Photoelectric Technology Co., Chengdu, China	Chengdu
 Chiba Institute of Technology	Chiba Institute of Technology
-Chiba Institute of Technology, Chiba, Chiba, Japan	Chiba
+Chiba Institute of Technology, Chiba, Chiba, Japan	Chiba Institute of Technology
 Chiba University	Chiba
 Chiba University, Inage, Chiba, Japan	Chiba
 China Information and Communication Technologies Group Corporation	China Information and Communication Technologies Group
@@ -616,8 +616,8 @@ DTU Electro, Technical University of Denmark, Lyngby, Not Applicable, Denmark	DT
 Dallas Quantum Devices	Dallas Quantum Devices
 Dallas Quantum Devices, McKinney, TX, United States	Dallas Quantum Devices
 Dana and David Dornsife College of Letters, Arts and Sciences Department of Chemistry, University of Southern California, Los Angeles, CA, United States	USC
-Danmark technical university	Danmark technical
-Danmark technical university, Kongens Lyngby, Denmark	Danmark technical
+Danmark technical university	DTU
+Danmark technical university, Kongens Lyngby, Denmark	DTU
 Danmarks Tekniske Universitet	DTU
 Danmarks Tekniske Universitet, Kgs Lyngby, Denmark	DTU
 Dartmouth College	Dartmouth
@@ -629,14 +629,14 @@ Deeplight S.A. / GmbH, Lausanne / Karlsruhe, Switzerland	DeepLight SA/GmbH
 Del'Haye Lab, Max Planck Institute for the Science of Light, Erlangen, Bavaria, Germany	MPI Light
 Delft University of Technology	TU Delft
 Delft University of Technology, Delft, Netherlands	TU Delft
-Denmark Technical University	Denmark Technical
-Denmark Technical University, Copenhagen, Denmark	Denmark Technical
+Denmark Technical University	DTU
+Denmark Technical University, Copenhagen, Denmark	DTU
 Deparment of Electronics and Electrical Communication Engineering, Indian Institute of Technology Kharagpur, Kharagpur, West Bengal, India	IIT Kharagpur
 Departament of Physics, Federal University of Paraná, Curitiba, Brazil	Federal
 Departament of Physics, Federal University of Santa Catarina, Florianópolis, Brazil	Federal
 Departamento de Engenharia Eletrônica, UFMG, Belo Horizonte, Minas Gerais, Brazil	UFMG
 Departamento de Engenharia Eletrônica, Universidade Federal de Minas Gerais, Belo Horizonte, Minas Gerais, Brazil	Federal de Minas Gerais
-Departamento de Física, Facultad de Ciencias Físicas y Matemáticas, Universidad de Chile, Chile, Santiago de Chile, Chile	Facultad de Ciencias Físicas y Matemáticas
+Departamento de Física, Facultad de Ciencias Físicas y Matemáticas, Universidad de Chile, Chile, Santiago de Chile, Chile	Chile
 Departamento de Física, UFMG, Belo Horizonte, Minas Gerais, Brazil	UFMG
 Departamento de Física, Universidade Federal de Minas Gerais, Belo Horizonte, Brazil	Federal de Minas Gerais
 Department and Solid State Institute, Technion-Israel Institute of Technology, Haifa, Israel	Technion
@@ -655,7 +655,7 @@ Department of Bioengineering, University of Illinois at Urbana-Champaign, Urbana
 Department of Biomedical Engineering, University of Arizona, Tucson, AZ, United States	Arizona
 Department of Biomedical Engineering, University of Michigan, Ann Arbor, MI, United States	Michigan
 Department of Biomedical Science, Florida Atlantic University, Boca Raton, FL, United States	Florida Atlantic
-Department of Biosciences, Biotechnologies and Biopharmaceutics, University of Bari Aldo Moro, Bari, Italy	Biotechnologies and Biopharmaceutics
+Department of Biosciences, Biotechnologies and Biopharmaceutics, University of Bari Aldo Moro, Bari, Italy	Bari Aldo Moro
 Department of Cell and Developmental Biology, University of Colorado Anschutz Medical Campus, Aurora, CO, United States	Colorado
 Department of Chemical Engineering and Materials Science, University of California, Irvine, Irvine, CA, United States	UC Irvine
 Department of Chemical and Biological Engineering, University of Colorado Boulder, Boulder, CO, United States	CU Boulder
@@ -663,7 +663,7 @@ Department of Chemical and Biomolecular Engineering, National University of Sing
 Department of Chemistry & Chemical Biology, Harvard University, Cambridge, MA, United States	Harvard
 Department of Chemistry and Industrial Chemistry, University of Genoa, 16146 Genova, Italy	Genoa
 Department of Chemistry and Industrial Chemistry, University of Genoa, 16146 Genova, Italy, Genova, Italy	Genoa
-Department of Chemistry, Guangdong Technion Israel Institute of Technology, Shantou, Guangdong Province, China	Technion
+Department of Chemistry, Guangdong Technion Israel Institute of Technology, Shantou, Guangdong Province, China	GTIIT
 Department of Chemistry, Massachusetts Institute of Technology, Cambridge, MA, United States	MIT
 Department of Chemistry, Stanford University, Stanford, CA, United States	Stanford
 Department of Chemistry, Tokyo University of Science, Tokyo, Japan	Tokyo Science
@@ -767,7 +767,7 @@ Department of Industrial and Information Engineering, University of Pavia, Pavia
 Department of Informatics - CIRI, Aristotle University of Thessaloniki, Thessaloniki, Greece	Aristotle
 Department of Information Technology and Electrical Engineering, ETH Zurich, Zuerich, Switzerland	ETH Zürich
 Department of Information Technology, Ghent University - imec, Ghent, Belgium	imec
-Department of Inorganic Chemistry, University of Chemistry and Technology Prague, Prague, Czechia	Chemistry and Technology Prague
+Department of Inorganic Chemistry, University of Chemistry and Technology Prague, Prague, Czechia	UCT Prague
 Department of Materials Science and Engineering, City University of Hong Kong, Hong Kong, China	CityU HK
 Department of Materials Science and Engineering, Fontana Laboratories, The Ohio State University, Columbus, OH, United States	Ohio State
 Department of Materials Science and Engineering, Massachusetts Institute of Technology, Cambridge, MA, United States	MIT
@@ -801,7 +801,7 @@ Department of Pathology and Laboratory Medicine, David Geffen School of Medicine
 Department of Photonics, College of Electrical and Computer Engineering, National Yang Ming Chiao Tung University, Hsinchu, Taiwan	NYCU
 Department of Photonics, National Yang Ming Chiao Tung University, Hsinchu City, Taiwan	NYCU
 Department of Physical Sciences, University of Central Florida, Orlando, FL, United States	UCF
-Department of Physical and Chemical Sciences, University of L’ Aquila, L’ Aquila, Italy	L’ Aquila
+Department of Physical and Chemical Sciences, University of L’ Aquila, L’ Aquila, Italy	L'Aquila
 Department of Physics	Department of Physics
 Department of Physics & Astronomy, University of California - Irvine, Irvine, CA, United States	UC Irvine
 Department of Physics & Astronomy, University of Southern California, Los Angeles, CA, United States	USC
@@ -812,7 +812,7 @@ Department of Physics and Astronomy and Institute of Applied Physics,, Seoul Nat
 Department of Physics and Astronomy, Louisiana State University, Baton Rouge, LA, United States	Louisiana State
 Department of Physics and Astronomy, Purdue University, West Lafayette, IN, United States	Purdue
 Department of Physics and Astronomy, Seoul National University, Seoul, Korea (the Republic of)	Seoul National
-Department of Physics and Astronomy, The University of British Columbia,, Vancouver, BC, Canada	Columbia
+Department of Physics and Astronomy, The University of British Columbia,, Vancouver, BC, Canada	British Columbia
 Department of Physics and Astronomy, Univeristy of Rochester, Rochester, NY, United States	Rochester
 Department of Physics and Astronomy, University of Calgary, Calgary, AB, Canada	Calgary
 Department of Physics and Astronomy, University of California, Davis, Davis, CA, United States	UC Davis
@@ -860,7 +860,7 @@ Department of Physics, Indian Institute of Technology, Roorkee, Roorkee, India	I
 Department of Physics, Institute of Science Tokyo, Meguro-ku, Tokyo, Japan	Tokyo Tech
 Department of Physics, KAIST, Daejeon, Korea (the Republic of)	KAIST
 Department of Physics, Keio University, Yokohama, Kanagawa, Japan	Keio
-Department of Physics, Korea University, Seoul, Korea (the Republic of)	Korea
+Department of Physics, Korea University, Seoul, Korea (the Republic of)	Korea Univ
 Department of Physics, Ludwig Maximilian University of Munich, Garching, Germany	LMU Munich
 Department of Physics, Massachusetts Institue of Technology, Cambridge, MA, United States	MIT
 Department of Physics, Massachusetts Institute of Technology, Cambridge, MA, United States	MIT
@@ -920,7 +920,7 @@ Department of Physics, University of Washington, Seattle, WA, United States	UW S
 Department of Physics, University of Zagreb, Zagreb, Croatia	Zagreb
 Department of Physics, Universität Hamburg, Hamburg, Germany	Hamburg
 Department of Physics, Uniwersity of Warsaw, Warsaw, Poland	Warsaw
-Department of Physics, Vilnius Gediminas Technical University, Vilnius, Lithuania	Vilnius
+Department of Physics, Vilnius Gediminas Technical University, Vilnius, Lithuania	Vilnius Tech
 Department of Physics, Worcester Polytechnic Institute, Worcester, MA, United States	Worcester Polytechnic Institute
 Department of Physics, Yale University, New Haven, CT, United States	Yale
 Department of Physics, Yonsei University, Seoul, Korea (the Republic of)	Yonsei
@@ -933,12 +933,12 @@ Department of information technology, Ghent University, Gent, East Flanders, Bel
 Department of information technology, Ghent University-imec, Ghent, East Flanders, Belgium	imec
 Department of physics, Institute of Science Tokyo, Meguro-ku, Tokyo, Japan	Tokyo Tech
 Department of physics, University of Warsaw, Warsaw, Poland	Warsaw
-Departmento de Ingeniería Eléctrica y Electrónica, Facultad de Ingeniería, Universidad del Bío-Bío, 4051381 Avenida Collao, Concepción 1202, Chile	Facultad de Ingeniería
+Departmento de Ingeniería Eléctrica y Electrónica, Facultad de Ingeniería, Universidad del Bío-Bío, 4051381 Avenida Collao, Concepción 1202, Chile	Bío-Bío
 Dept of Med Phys & Biomedical Eng, Universitry College London, London, United Kingdom	UCL
 Dept. of Applied Physics and Applied Mathematics, Columbia University, New York City, NY, United States	Columbia
 Dept. of Electrical and Computer Engineering, The University of Texas at Austin, TX, USA, Austin, TX, United States	UT Austin
 Dept. of Electrical and Computer Engineering, University of Maryland, College Park, MD, United States	Maryland
-Dept. of Electronics and Electrical Communication Engineering, Indian Institute of Technology Kharagour, Kharagpur, West Bengal, India	Indian Institute of Technology
+Dept. of Electronics and Electrical Communication Engineering, Indian Institute of Technology Kharagour, Kharagpur, West Bengal, India	IIT Kharagpur
 Dept. of Electronics, Peking University, Beijing, BEIJING, China	Peking
 Deptartment of Electrical Engineering and Computer Science, University of Michigan, Ann Arbor, MI, United States	Michigan
 Deutsche Telekom Chair, Technische Universität Dresden, Dresden, Germany	TU Dresden
@@ -957,8 +957,8 @@ Dipartimento di Fisica, Università di Pavia, Pavia, Italy	Pavia
 Dipartimento di Fisica, Università di Pavia, Pavia, Pavia, Italy	Pavia
 Dipartimento di Ingegneria Industriale e dell’Informazione, Università di Pavia, Pavia, Italy	Pavia
 Dipartimento di Ingegneria dell'Informazione, University of Pisa, Certaldo, Italy, Italy	Pisa
-Dipartimento di Ingegneria, Università di Palermo	Dipartimento di Ingegneria
-Dipartimento di Ingegneria, Università di Palermo, Palermo, Italy	Dipartimento di Ingegneria
+Dipartimento di Ingegneria, Università di Palermo	Palermo
+Dipartimento di Ingegneria, Università di Palermo, Palermo, Italy	Palermo
 Division of Physics and Applied Physics, School of Physical and Mathematical Sciences, Nanyang Technological University	NTU Singapore
 Division of Physics and Applied Physics, School of Physical and Mathematical Sciences, Nanyang Technological University, Singapore, Singapore	NTU Singapore
 Division of Quantum Information, KIST School, Korea University of Science and Technology, Seoul, Korea (the Republic of)	UST
@@ -1048,7 +1048,7 @@ Ecole Polytechnique Fédérale de Lausanne	EPFL
 Ecole Polytechnique Fédérale de Lausanne, Lausanne, Switzerland	EPFL
 Ecole Polytechnique, Palaiseau, France	IP Paris
 Ecole Polytechnique, Paris, France	IP Paris
-Ecole polytechnique	Ecole polytechnique
+Ecole polytechnique	Ecole Polytechnique
 Ecole polytechnique, Palaiseau cedex, France	IP Paris
 Edge Device Materials Laboratory, JSR corporation, Yokkaichi, Mie, Japan	JSR
 Edward L. Ginzton Laboratory, Stanford University, Stanford, CA, United States	Stanford
@@ -1070,7 +1070,7 @@ Electrical Communication Engineering, Indian Institute of Science, Bengaluru, Ka
 Electrical Computer & Energy Engineering, CU Boulder, Denver, CO, United States	CU Boulder
 Electrical Computer & Energy Engineering, University of Colorado, Boulder, Boulder, CO, United States	CU Boulder
 Electrical Engineer, Unviersity of Notre Dame, Notre Dame, IN, United States	Notre Dame
-Electrical Engineering & Computer Science, Florida Atlantic University (FAU), Boca Raton, FL, United States	Electrical Engineering & Computer Science
+Electrical Engineering & Computer Science, Florida Atlantic University (FAU), Boca Raton, FL, United States	Florida Atlantic
 Electrical Engineering , Columbia university, New York, NY, United States	Columbia
 Electrical Engineering Department, Princeton University	Princeton
 Electrical Engineering Department, Princeton University, Princeton, NJ, United States	Princeton
@@ -1136,7 +1136,7 @@ Electrical and Computer Engineering, United States Military Academy, West Point,
 Electrical and Computer Engineering, University of California San Diego, La Jolla, CA, United States	UC San Diego
 Electrical and Computer Engineering, University of California San Diego, San Diego, CA, United States	UC San Diego
 Electrical and Computer Engineering, University of California Santa Barbara, Santa Barbara, CA, United States	UC Santa Barbara
-Electrical and Computer Engineering, University of California in San diego, San Diego, CA, United States	UC
+Electrical and Computer Engineering, University of California in San diego, San Diego, CA, United States	UC San Diego
 Electrical and Computer Engineering, University of California, Davis, Davis, CA, United States	UC Davis
 Electrical and Computer Engineering, University of California, Los Angeles, Los Angeles, CA, United States	UCLA
 Electrical and Computer Engineering, University of California, Santa Barbara, Santa Barbara , CA, United States	UC Santa Barbara
@@ -1173,11 +1173,11 @@ Electrical, Computer and Energy Engineering, University of Colorado, Boulder, Bo
 Electrical, Computer and Energy Engineering, University of Colorado, Boulder, CO, United States	CU Boulder
 Electrical, Computer, and Energy Engineering, University of Colorado Boulder, Boulder, CO, United States	CU Boulder
 Electrical, Computer, and Energy Engineering, University of Colorado, Boulder, CO, United States	CU Boulder
-Electro, Denmark Technical University, Lyngby, Copenhagen, Denmark	Electro
+Electro, Denmark Technical University, Lyngby, Copenhagen, Denmark	DTU
 Electro, Technical university of Denmark, Kgs. Lyngby, Denmark	DTU
 Electro-optics and Applied Physics, Jerusalem College of Technology, Jerusalem, Israel	Electro-optics and Applied Physics
 Electronic Engineering Institute, National University of Defense Technology, Hefei, Anhui, China	NUDT
-Electronic Engineering, Chang Gung University, Taoyuan, Taoyuan, Taiwan	Electronic Engineering
+Electronic Engineering, Chang Gung University, Taoyuan, Taoyuan, Taiwan	Chang Gung
 Electronic Engineering, The Chinese University of Hong Kong, Hong Kong, N.A., China	CUHK
 Electronic Engineering, Tsinghua University, Beijing, China	Tsinghua
 Electronic Materials Engineering, Australian National University, Canberra, ACT, Australia	ANU
@@ -1188,7 +1188,7 @@ Electronics Engineering, National Tsing Hua University, Hsinchu, Taiwan	NTHU
 Electronics and Communication Engineering, koneru lakshmaiah education foundation, Bhopal, Madhya Pradesh, India	Electronics and Communication Engineering
 Element Six	Element Six
 Element Six, Harwell, United Kingdom	Element Six
-Elettra Sinchrotrone Trieste	Elettra Sinchrotrone Trieste
+Elettra Sinchrotrone Trieste	Elettra Sincrotrone Trieste
 Elettra Sincrotrone Trieste	Elettra Sincrotrone Trieste
 Elettra Sincrotrone Trieste, Trieste, Italy	Elettra Sincrotrone Trieste
 Ellison Institute of Technology	Ellison Institute of Technology
@@ -1199,7 +1199,7 @@ Embrapa Instrumentation	Embrapa Instrumentation
 Emerging Science and Technology Directorate, Agency for Defense Development, Daejeon, Korea (the Republic of)	Emerging Science and Technology Directorate
 Emerging Technologies, The MITRE Corporation, Bedford, MA, United States	MITRE
 Empa	Empa
-Engineering College, Westlake University, Hangzhou, Zhejiang, China	Engineering College
+Engineering College, Westlake University, Hangzhou, Zhejiang, China	Westlake
 Engineering Department, University of Sannio, Benevento, Benevento, Italy	Sannio
 Engineering Physics, Polytechnique Montréal, Montréal, QC, Canada	Polytechnique Montreal
 Engineering Science, University of Oxford, Oxford, United Kingdom	Oxford
@@ -1208,7 +1208,7 @@ Engineering, LIGENTEC SA, St.-Sulpice, Switzerland	Ligentec
 Enrico Fermi Reasearch Center	Enrico Fermi Research Center
 Enrico Fermi Reasearch Center, Rome, Italy, Italy	Enrico Fermi Research Center
 Ephos, Inc.	Ephos
-Ephos, Inc., San Francisco, CA, United States	Cisco
+Ephos, Inc., San Francisco, CA, United States	Ephos
 Erik Jonsson School of Engineering and Computer Science, The University of Texas at Dallas, Richardson, TX, United States	UT Dallas
 Escuela Politecnica Nacional	Escuela Politecnica Nacional
 Escuela Politecnica Nacional, Quito, Ecuador	Escuela Politecnica Nacional
@@ -1234,8 +1234,8 @@ FYLA LASER SL	FYLA LASER SL
 FYLA LASER SL, Paterna, Valencia, Spain	FYLA LASER SL
 Fachbereich Physik, Universität Konstanz, Konstanz, Germany	Konstanz
 Fachgebiet Theoretische Elektrotechnik, Brandenburgische Technische Universität Cottbus-Senftenberg, Cottbus, Germany	BTU Cottbus
-Facultad de Ciencias Físicas y Matemáticas, Universidad de Chile, Chile	Facultad de Ciencias Físicas y Matemáticas
-Facultad de Ingeniería, Universidad del Bío-Bío	Facultad de Ingeniería
+Facultad de Ciencias Físicas y Matemáticas, Universidad de Chile, Chile	Chile
+Facultad de Ingeniería, Universidad del Bío-Bío	Bío-Bío
 Faculty for Mathematics and Physics, University of Ljubljana	Ljubljana
 Faculty of Electrical Engineering, Helmut Schmidt University, Hamburg, Germany	Helmut Schmidt
 Faculty of Electrical Engineering, Helmut Schmidt University, Hamburg, Hamburg, Germany	Helmut Schmidt
@@ -1260,8 +1260,8 @@ Ferdinand-Braun-Institut	FBH
 Ferdinand-Braun-Institut (FBH)	FBH
 Ferdinand-Braun-Institut (FBH), Berlin, Germany	FBH
 Ferdinand-Braun-Institut, Berlin, Germany	FBH
-Fiber Optics, RISE-Research Institute of Sweden, Electrum 236, 16440, Kista, Sweden	Fiber Optics
-Fiberlab, RISE-Research Institutes of Sweden, Fibervägen 2-6, 82450, Hudiksvall, Sweden	Fiberlab
+Fiber Optics, RISE-Research Institute of Sweden, Electrum 236, 16440, Kista, Sweden	RISE
+Fiberlab, RISE-Research Institutes of Sweden, Fibervägen 2-6, 82450, Hudiksvall, Sweden	RISE
 Fine Electronic Materials Development Center, JSR corporation, Yokkaichi-shi, Mie, Japan	JSR
 Florida Atlantic University	Florida Atlantic
 Florida Atlantic University (FAU)	FAU
@@ -1330,7 +1330,7 @@ Fujian Normal University, Fuzhou, China	Fujian Normal
 Fujian Normal University, Fuzhou, Fujian, China	Fujian Normal
 Fujitsu Optical Components Ltd.	Fujitsu Optical Components
 Fujitsu Optical Components Ltd., Kawasaki, Kanagawa, Japan	Fujitsu Optical Components
-Future Industries Institute, University of South Australia, Mawson Lakes, SA, Australia	Future Industries Institute
+Future Industries Institute, University of South Australia, Mawson Lakes, SA, Australia	South Australia
 GDSFactory	GDSFactory
 GDSFactory, Los Altos, CA, United States	GDSFactory
 GIST	GIST
@@ -1361,8 +1361,8 @@ Ginzton Laboratory, Stanford University, Stanford, CA, United States	Stanford
 Gleb Wataghin Physics Institute, State University of Campinas, Campinas, São Paulo, Brazil	Unicamp
 GlitterinTech Limited	GlitterinTech
 GlitterinTech Limited, Xuzhou, China	GlitterinTech
-GlobalFoundires	GlobalFoundires
-GlobalFoundires, Malta, NY, United States	GlobalFoundires
+GlobalFoundires	GlobalFoundries
+GlobalFoundires, Malta, NY, United States	GlobalFoundries
 GlobalFoundries	GlobalFoundries
 GlobalFoundries,	GlobalFoundries
 GlobalFoundries,, Malta, NY, United States	GlobalFoundries
@@ -1371,7 +1371,7 @@ Google Quantum AI, Harvard Physics, Cambridge, MA, United States	Harvard
 Gothenburg University	Gothenburg
 Gothenburg University, Gothenburg, Sweden	Gothenburg
 Graduate Center	Graduate Center
-Graduate Center, CUNY	Graduate Center
+Graduate Center, CUNY	CUNY
 Graduate Center, CUNY, New York, NY, United States	CUNY
 Graduate Center, the City University of New York	CUNY
 Graduate Center, the City University of New York, New York City, NY, United States	CUNY
@@ -1396,7 +1396,7 @@ Graz University of Technology	TU Graz
 Greater Bay Area Institute for Innovation, Hunan University, Guangzhou, Guangdong, China	Hunan
 Guangdong Laboratory of Artificial Intelligence and Digital Economy (SZ)	GDLAB AI SZ
 Guangdong Laboratory of Artificial Intelligence and Digital Economy (SZ), Shenzhen, Guangdong, China	GDLAB AI SZ
-Guangdong Technion Israel Institute of Technology	Technion
+Guangdong Technion Israel Institute of Technology	GTIIT
 Guangdong University of Technology	Guangdong Tech
 Guangdong University of Technology, Guangzhou, GUANGDONG, China	Guangdong Tech
 H. H. Wills Physics Laboratory and Department of Electrical & Electronic Engineering, University of Bristol	Bristol
@@ -1475,11 +1475,11 @@ Hong Kong Baptist University	HK Baptist
 Hong Kong Baptist University, Hong Kong, Hong Kong	HK Baptist
 Hong Kong Polytechnic University	PolyU HK
 Hong Kong Polytechnic University, Hong Kong, Hong Kong	PolyU HK
-Hong Kong University of Sci & Tech	Hong Kong
-Hong Kong University of Sci & Tech, Sai Kung, New Territories, Hong Kong	Hong Kong
+Hong Kong University of Sci & Tech	HKUST
+Hong Kong University of Sci & Tech, Sai Kung, New Territories, Hong Kong	HKUST
 Hong Kong University of Science and Technology	HKUST
 Howard Community College	Howard Community College
-Howard Community College, Columbia, MD, United States	Columbia
+Howard Community College, Columbia, MD, United States	Howard Community College
 Huawei	Huawei
 Huawei Technologies	Huawei
 Huawei Technologies Co., Ltd	Huawei
@@ -1512,7 +1512,7 @@ Hubei Key Laboratory of Optical Information and Pattern Recognition, Wuhan Insti
 Hubei Key Laboratory of Optical Information and Pattern Recognition, Wuhan Institute of Technology, Wuhan, Hubei, China	Wuhan Institute of Technology
 Hubei Optical Fundamental Research Center	HUST
 Hubei Optical Fundamental Research Center, Wuhan, China	HUST
-Humbholdt	Humbholdt
+Humbholdt	Humboldt
 Humboldt University Berlin	Humboldt
 Humboldt University Berlin, Berlin, Berlin, Germany	Humboldt
 Humboldt University Berlin, Berlin, Germany	Humboldt
@@ -1595,7 +1595,7 @@ IQOQI Vienna, Vienna, Austria	IQOQI
 IREAP, University of Maryland, College Park, MD, United States	Maryland
 ITAMP, Harvard–Smithsonian Center for Astrophysics, Cambridge, MA, United States	Harvard
 ITMO University	ITMO
-ITMO University, Saint Petersburg, Russian Federation	SPb State
+ITMO University, Saint Petersburg, Russian Federation	ITMO
 ITMO University, St. Petersburg, Russian Federation	ITMO
 Icarus Quantum	Icarus Quantum
 Icarus Quantum Inc	Icarus Quantum
@@ -1621,7 +1621,7 @@ Indian Institute of Technology Bombay	IIT Bombay
 Indian Institute of Technology Bombay, Mumbai, India	IIT Bombay
 Indian Institute of Technology Delhi	IIT Delhi
 Indian Institute of Technology Jodhpur	IIT Jodhpur
-Indian Institute of Technology Kharagour	Indian Institute of Technology
+Indian Institute of Technology Kharagour	IIT Kharagpur
 Indian Institute of Technology Kharagpur	IIT Kharagpur
 Indian Institute of Technology Kharagpur, Kolkata, West Bengal, India	IIT Kharagpur
 Indian Institute of Technology Madras	IIT Madras
@@ -1644,8 +1644,8 @@ Innovative Solutions Center for Information & Communication Technology, R&D Cent
 Institue for Energy Efficiency, UCSB, Santa Barbara, CA, United States	UC Santa Barbara
 Institut Courtois	Institut Courtois
 Institut Courtois, Montréal, QC, Canada	Institut Courtois
-Institut FEMTO-ST	Institut FEMTO-ST
-Institut FEMTO-ST, Besançon, France	Institut FEMTO-ST
+Institut FEMTO-ST	FEMTO-ST
+Institut FEMTO-ST, Besançon, France	FEMTO-ST
 Institut Interdisciplinaire d'Innovation Technologique, Université de Sherbrooke, Sherbrooke, QC, Canada	Sherbrooke
 Institut National de la Recherche Scientifique	INRS
 Institut National de la Recherche Scientifique (INRS-EMT)	INRS
@@ -1656,24 +1656,24 @@ Institut des Nanotechnologies de Lyon	Institut des Nanotechnologies de Lyon
 Institut des Nanotechnologies de Lyon (INL, CNRS)	CNRS
 Institut des Nanotechnologies de Lyon (INL, CNRS), Ecully, France	CNRS
 Institut des Nanotechnologies de Lyon, Ecully, France	Institut des Nanotechnologies de Lyon
-Institut des nanotechnologies de Lyon	Institut des nanotechnologies de Lyon
-Institut des nanotechnologies de Lyon, Lyon, France	Institut des nanotechnologies de Lyon
+Institut des nanotechnologies de Lyon	Institut des Nanotechnologies de Lyon
+Institut des nanotechnologies de Lyon, Lyon, France	Institut des Nanotechnologies de Lyon
 Institut fur Physik, Humboldt-Universitaet zu Berlin	Humboldt
 Institut fur Physik, Humboldt-Universitaet zu Berlin, Berlin, Germany	Humboldt
-Institut fur Quantenoptik, Ulm University	Institut fur Quantenoptik
-Institut fur Quantenoptik, Ulm University, Ulm, Germany	Institut fur Quantenoptik
+Institut fur Quantenoptik, Ulm University	Ulm
+Institut fur Quantenoptik, Ulm University, Ulm, Germany	Ulm
 Institut für Festkörperphysik, Technische Universität Berlin, Berlin, Germany	TU Berlin
 Institut für Halbleiteroptik und Funktionelle Grenzflächen	Institut für Halbleiteroptik und Funktionelle Grenzflächen
 Institut für Halbleitertechnik	Institut für Halbleitertechnik
 Institut für Physik, Humboldt-Universität zu Berlin, Berlin, Berlin, Germany	Humboldt
 Institut für Physik, Universität Rostock, Rostock, Germany	Rostock
-Institut für Theoretische Physik, Heinrich-Heine-Universität Düsseldorf, Düsseldorf, Germany	Institut für Theoretische Physik
+Institut für Theoretische Physik, Heinrich-Heine-Universität Düsseldorf, Düsseldorf, Germany	Heinrich-Heine
 Institut national de la recherche scientifique	INRS
 Institut national de la recherche scientifique, Montreal, QC, Canada	INRS
 Institut national de la recherche scientifique, Varennes, QC, Canada	INRS
 Institut of Physics, University of São Paulo, São Paulo, São Paulo, Brazil	São Paulo
-Institute Femto-ST, Université Franche-Comté, Besançon, France	Institute Femto-ST
-Institute for Advanced Academic Research, Chiba University, Chiba, Chiba, Japan	Institute for Advanced Academic Research
+Institute Femto-ST, Université Franche-Comté, Besançon, France	FEMTO-ST
+Institute for Advanced Academic Research, Chiba University, Chiba, Chiba, Japan	Chiba
 Institute for Applied Laser, Photonics and Surface Technologies ALPS, Bern University of Applied Sciences, Burgdorf, Switzerland	BFH
 Institute for Applied Science, Technical University of Darmstadt, Darmstadt, Hesse, Germany	TU Darmstadt
 Institute for Biomedical Engineering and Institute of Pharmacology and Toxicology, Faculty of Medicine, University of Zurich, Zurich, Zurich, Switzerland	Zurich
@@ -1700,7 +1700,7 @@ Institute for Quantum Optics, Ulm, Germany	Institute for Quantum Optics
 Institute for Quantum Science and Engineering, Department of Physics and Astronomy, Texas A&M University, College Station, TX, United States	Texas A&M
 Institute for Quantum Science and Technology, Department of Physics, Shanghai University, Shanghai, China	Shanghai
 Institute for Quantum Science and Technology, University of Calgary, Calgary, AB, Canada	Calgary
-Institute for Quantum Studies, Chapman University, Orange, CA, United States	Institute for Quantum Studies
+Institute for Quantum Studies, Chapman University, Orange, CA, United States	Chapman
 Institute for Research Electronics & Applied Physics, University of Maryland, College Park, MD, United States	Maryland
 Institute for Research in Electronics & Applied Physics	Maryland
 Institute for Research in Electronics & Applied Physics, College Park, MD, United States	Maryland
@@ -1787,7 +1787,7 @@ Institute of Physics, Polish Academy of Sciences	Polish Academy
 Institute of Physics, Polish Academy of Sciences, Warszawa, Poland	Polish Academy
 Institute of Physics, Swiss Federal Institute of Technology Lausanne (EPFL)	EPFL
 Institute of Physics, Swiss Federal Institute of Technology Lausanne (EPFL), Lausanne, Switzerland	EPFL
-Institute of Physics, University of Muenster, Muenster, Germany	Muenster
+Institute of Physics, University of Muenster, Muenster, Germany	Münster
 Institute of Physics, University of Sao Paulo (USP), São Paulo, São Paulo, Brazil	São Paulo
 Institute of Plasma Physics and Laser Microfusion	Institute of Plasma Physics and Laser Microfusion
 Institute of Plasma Physics and Laser Microfusion, Warsaw, Poland	Warsaw
@@ -1896,7 +1896,7 @@ Jiangsu Key Laboratory of Advanced Laser Materials and Devices, Jiangsu Normal U
 Jiangsu Key Laboratory of Advanced Laser Materials and Devices, Jiangsu Normal University, Jiangsu, Xuzhou, China	Jiangsu Normal
 Jiangsu Key Laboratory of Advanced Laser Materials and Devices, Jiangsu Normal University, Xuzhou, China	Jiangsu Normal
 Jiangsu Normal University	Jiangsu Normal
-Jihua Laboratory	Jihua Laboratory
+Jihua Laboratory	Ji Hua Laboratory
 Jihua Laboratory, Foshan, Guangdong, China	Foshan
 Jilin University	Jilin
 Jilin University, Changchun, China	Jilin
@@ -1947,7 +1947,7 @@ KBR, Beavercreek, OH, United States	KBR
 KTH	KTH
 KTH Royal Institute of Technology	KTH
 KTH Royal Institute of Technology, Stockholm, Sweden	KTH
-KU-KIST Graduate School of Converging Science and Technology, Korea University, Seoul, Korea (the Republic of)	Korea
+KU-KIST Graduate School of Converging Science and Technology, Korea University, Seoul, Korea (the Republic of)	Korea Univ
 Kagawa University	Kagawa
 Kagawa University, Takamatsu, Japan	Kagawa
 Kansas State University	Kansas State
@@ -2004,12 +2004,12 @@ Korea Photonics Technology Institute	Korea Photonics Technology Institute
 Korea Photonics Technology Institute, Gwangju, Korea (the Republic of)	Korea Photonics Technology Institute
 Korea Research Institute of Standards and Science	KRISS
 Korea Research Institute of Standards and Science, Daejeon, Korea (the Republic of)	KRISS
-Korea University	Korea
+Korea University	Korea Univ
 Korea University of Science and Technology	UST
 Korea advanced institute of science and technology (KAIST)	KAIST
 Koç University	Koç
 Koç University, Sariyer, Istanbul, Turkey	Koç
-Krembil Brain Institute, University Health Network, Toronto, ON, Canada	Krembil Brain Institute
+Krembil Brain Institute, University Health Network, Toronto, ON, Canada	UHN
 Kwansei Gakuin Univ.	Kwansei Gakuin
 Kwansei Gakuin Univ., Hyogo, Japan	Kwansei Gakuin
 Kyoto University	Kyoto
@@ -2026,7 +2026,7 @@ LAYERTEC GmbH, Mellingen, Germany	LAYERTEC
 LCLS, SLAC, Palo Alto, CA, United States	SLAC
 LCM-CNAM	LCM-CNAM
 LCM-CNAM, Paris, France	LCM-CNAM
-LCPNano, Universidade Federal de Minas Gerais, Belo Horizonte, Brazil	LCPNano
+LCPNano, Universidade Federal de Minas Gerais, Belo Horizonte, Brazil	Federal de Minas Gerais
 LIGENTEC SA	Ligentec
 LIGENTEC SA, Ecublens, Switzerland	Ligentec
 LIGO Labs, MIT, Cambridge, MA, United States	MIT
@@ -2044,10 +2044,10 @@ LULI, Saclay, France	LULI
 LULI, Sorbonne Université, CNRS, Ecole Polytechnique, CEA	Sorbonne
 LULI, Sorbonne Université, CNRS, Ecole Polytechnique, CEA, Paris, France	Sorbonne
 LULLI, CNRS, Ecole Polytechnique	CNRS
-LUXTELLIGENCE SA	LUXTELLIGENCE SA
-LUXTELLIGENCE SA, Saint Sulpice, Switzerland	LUXTELLIGENCE SA
-La Luce Crystallina Inc.	La Luce Crystallina
-La Luce Crystallina Inc., Austin, TX, United States	La Luce Crystallina
+LUXTELLIGENCE SA	Luxtelligence SA
+LUXTELLIGENCE SA, Saint Sulpice, Switzerland	Luxtelligence SA
+La Luce Crystallina Inc.	La Luce Cristallina
+La Luce Crystallina Inc., Austin, TX, United States	La Luce Cristallina
 Lab for Gassensors - IMTEK, University of Freiburg, Freiburg, Germany	Freiburg
 Laboratoire Albert Fert	Laboratoire Albert Fert
 Laboratoire Albert Fert, Palaiseau, France	Laboratoire Albert Fert
@@ -2121,8 +2121,8 @@ Lodz University of Technology	Lodz
 Lodz University of Technology, Lodz, Poland	Lodz
 LongPath Technologies	LongPath Technologies
 LongPath Technologies, Boulder, CO, United States	LongPath Technologies
-Longpath Technologies	Longpath Technologies
-Longpath Technologies, Boulder, CO, United States	Longpath Technologies
+Longpath Technologies	LongPath Technologies
+Longpath Technologies, Boulder, CO, United States	LongPath Technologies
 Los Alamos	Los Alamos
 Los Alamos National Lab	LANL
 Los Alamos National Laboratories	LANL
@@ -2140,7 +2140,7 @@ Ludwig-Maximilian University of Munich	Ludwig-Maximilian
 Ludwig-Maximilian University of Munich, Munich, Germany	Ludwig-Maximilian
 Lukasiewicz Research Network, Institute of Microelectronics and Photonics	Lukasiewicz IMiF
 Lukasiewicz Research Network, Institute of Microelectronics and Photonics, Warsaw, Poland	Lukasiewicz IMiF
-Luminar Semiconductor	Lumina
+Luminar Semiconductor	Luminar Semiconductor
 Lund University	Lund
 Luxtelligence SA	Luxtelligence SA
 Luxtelligence SA, Lausanne, Switzerland	Luxtelligence SA
@@ -2175,11 +2175,11 @@ Massachusetts Institute of Technology, Arlington, MA, United States	MIT
 Massachusetts Institute of Technology, Boston, MA, United States	MIT
 Massachusetts Institute of Technology, Cambridge, MA, United States	MIT
 Massachusetts Institute of Technology, Redwood City, CA, United States	MIT
-Massachussetts Institute of Technology	Massachussetts Institute of Technology
-Massachussetts Institute of Technology, Cambridge, MA, United States	Massachussetts Institute of Technology
+Massachussetts Institute of Technology	MIT
+Massachussetts Institute of Technology, Cambridge, MA, United States	MIT
 Material Science and Engineering, University of California, Irvine, Irvine, CA, United States	UC Irvine
 Materials Department, University of California, Santa Barbara, Santa Barbara, CA, United States	UC Santa Barbara
-Materials Engineering, Ming Chi University of Technology, New Taipei City, Taiwan	Materials Engineering
+Materials Engineering, Ming Chi University of Technology, New Taipei City, Taiwan	Ming Chi
 Materials Engineering, Purdue University, West Lafayette, IN, United States	Purdue
 Materials Research Laboratory, Massachusetts Institute of Technology, Cambridge, MA, United States	MIT
 Materials Science & Engineering, University of Pennsylvania, Philadelphia, PA, United States	UPenn
@@ -2242,15 +2242,15 @@ Max-Born-Institut für Nichtlineare Optik und Kurzzeitspektroskopie	Max Born
 Max-Born-Institut für Nichtlineare Optik und Kurzzeitspektroskopie, Berlin, Germany	Max Born
 Max-Born-Institute Berlin	Max Born
 Max-Born-Institute Berlin, Berlin, Select State, Germany	Max Born
-Max-Planck Institute of Quantum Optics	Max-Planck Institute of Quantum Optics
-Max-Planck Institute of Quantum Optics, Garching, Germany	Max-Planck Institute of Quantum Optics
+Max-Planck Institute of Quantum Optics	MPQ
+Max-Planck Institute of Quantum Optics, Garching, Germany	MPQ
 Max-Planck-Inst Physik des Lichts	MPI Light
 Max-Planck-Inst Physik des Lichts, Erlangen, Bavaria, Germany	MPI Light
 Max-Planck-Inst Physik des Lichts, Erlangen, Germany	MPI Light
 Max-Planck-Institut für Quantenoptik	MPQ
 Max-Planck-Institut für Quantenoptik, Garching, Germany	MPQ
-Max-Planck-Institute of Quantum Optics	Max-Planck-Institute of Quantum Optics
-Max-Planck-Institute of Quantum Optics, Garching, Germany	Max-Planck-Institute of Quantum Optics
+Max-Planck-Institute of Quantum Optics	MPQ
+Max-Planck-Institute of Quantum Optics, Garching, Germany	MPQ
 Mayo Clinic Florida	Mayo Clinic Florida
 McGill University	McGill
 McGill University, Montreal, QC, Canada	McGill
@@ -2321,7 +2321,7 @@ Missouri S&T University	Missouri S&T
 Mitsui Chemicals, Inc.	Mitsui Chemicals
 Moldnano (Hangzhou) Technology Co., LTD.	Moldnano Technology
 Moldnano (Hangzhou) Technology Co., LTD., Hangzhou, Zhejiang, China	Moldnano Technology
-Molecular Chirality Research Cetre, Chiba University, Chiba, Chiba, Japan	Molecular Chirality Research Cetre
+Molecular Chirality Research Cetre, Chiba University, Chiba, Chiba, Japan	Chiba
 Molecular Foundry, Lawrence Berkeley National Laboratory, Berkeley, CA, United States	LBNL
 Monash University	Monash
 Montana State University	Montana State
@@ -2444,8 +2444,8 @@ National Inst of Standards & Technology	NIST
 National Inst of Standards & Technology, Montgomery Village, MD, United States	NIST
 National Institite of Information and Communications Technology	NICT
 National Institite of Information and Communications Technology, Tokyo, Japan	NICT
-National Institue for Materials Science	National Institue for Materials Science
-National Institue for Materials Science, Tsukuba, Japan	National Institue for Materials Science
+National Institue for Materials Science	National Institute for Materials Science
+National Institue for Materials Science, Tsukuba, Japan	National Institute for Materials Science
 National Institute for Materials Science	National Institute for Materials Science
 National Institute of Advanced Industria	National Institute of Advanced Industria
 National Institute of Advanced Industria, Tsukuba, IBARAKI, Japan	Tsukuba
@@ -2503,8 +2503,8 @@ National Science Foundation, Alexandria, VA, United States	National Science Foun
 National Science and Technology Council	National Science and Technology Council
 National Semiconductor Translation and Innovation Centre (NSTIC)	NSTIC Singapore
 National Semiconductor Translation and Innovation Centre (NSTIC), Singapore, Singapore	NSTIC Singapore
-National Sun Yat-Sen University	Sun Yat-sen
-National Sun Yat-Sen University, Kaohsiung, Taiwan	Sun Yat-sen
+National Sun Yat-Sen University	NSYSU
+National Sun Yat-Sen University, Kaohsiung, Taiwan	NSYSU
 National Taipei University of Technology	National Taipei
 National Taipei University of Technology, Taipei, Taiwan	National Taipei
 National Taiwan Univ of Science & Tech	NTUST
@@ -2585,8 +2585,8 @@ NuCrypt LLC, Park Ridge, IL, United States	NuCrypt
 O/E Land Inc.	O/E Land
 O/E Land Inc., Montreal, QC, Canada	O/E Land
 OFS	OFS
-OFS Fitel	OFS Fitel
-OFS Fitel, Brondby, Denmark	OFS Fitel
+OFS Fitel	OFS-Fitel
+OFS Fitel, Brondby, Denmark	OFS-Fitel
 OFS Laboratories	OFS Laboratories
 OFS Laboratories, Hillsborough, NJ, United States	OFS Laboratories
 OFS Laboratories, Somerset, NJ, United States	OFS Laboratories
@@ -2627,7 +2627,7 @@ Omega Optics, Inc.	Omega Optics
 Omega Optics, Inc., Austin, TX, United States	Omega Optics
 Optical Engineering, Kongju National University, Cheonan-si, Korea (the Republic of)	Kongju National
 Optical Quantum Computing Research Team, RIKEN Center for Quantum Computing, Saitama, Japan	RIKEN
-Optical Science and Engineering, University of North Carolina, Harrisburg, NC, United States	NC State
+Optical Science and Engineering, University of North Carolina, Harrisburg, NC, United States	North Carolina
 Optical Sciences Division, U.S. Naval Research Laboratory, SW Washington, DC, United States	NRL
 Optical Sciences Division, U.S. Naval Research Laboratory, Washington, DC, United States	NRL
 Optical Sciences, The University of Arizona, Tucson, AZ, United States	Arizona
@@ -2638,7 +2638,7 @@ Optical science and engineering , University of New Mexico, Albuquerque, NM, Uni
 Optics Valley Laboratory	Optics Valley Lab
 Optics Valley Laboratory, Wuhan, China	Optics Valley Lab
 Optics Valley Laboratory, Wuhan, Hubei, China	Optics Valley Lab
-Optics and Photonics Centre, Indian Institute of Technology, New Delhi, Delhi, India	Indian Institute of Technology
+Optics and Photonics Centre, Indian Institute of Technology, New Delhi, Delhi, India	IIT Delhi
 Optics and photonics, IIT Delhi, Delhi, Delhi, India	IIT Delhi
 Optics, CICESE, Ensenada, Baja California, Mexico	CICESE
 Optics, CONAHCYT-CICESE, Ensenada, Baja California, Mexico	CONAHCYT-CICESE
@@ -2654,7 +2654,7 @@ Optoelectronics Research Centre, University of Southampton, Southampton, United 
 Optoelectronics, Ferdinand-Braun-Institut (FBH), Berlin, Berlin, Germany	FBH
 Optos PLC	Optos
 Optos PLC, Dunfermline, United Kingdom	Optos
-Oregon Center for Optical, Molecular & Quantum Science, University of Oregon, Eugene, OR, United States	Molecular & Quantum Science
+Oregon Center for Optical, Molecular & Quantum Science, University of Oregon, Eugene, OR, United States	Oregon
 Oregon State University	Oregon State
 Oregon State University, United States	Oregon State
 Osaka University	Osaka
@@ -2726,7 +2726,7 @@ Photonics, National Tsing Hua University,Taiwan, Hsinchu, Taiwan	NTHU
 Physic, Stevens Institute of Technology, Fort Lee, NJ, United States	Stevens
 Physical Measurement Laboratory, National Institute of Standards and Technology, Gaithersburg, MD, United States	NIST
 Physical Research Laboratory	Physical Research Laboratory
-Physics & Engineering Physics, The University of Tulsa, Tulsa, OK, United States	Physics & Engineering Physics
+Physics & Engineering Physics, The University of Tulsa, Tulsa, OK, United States	Tulsa
 Physics & Informatics Laboratories, NTT Research, Inc., Sunnyvale, CA, United States	NTT
 Physics , Penn State University, State College, PA, United States	Penn State
 Physics , University of Toronto, Toronto , ON, Canada	Toronto
@@ -2752,7 +2752,7 @@ Physics and Astronomy, Carleton College, Northfield, MN, United States	Carleton 
 Physics and Astronomy, Pennsylvania State University, University Park, PA, United States	Penn State
 Physics and Astronomy, Seoul National University, Seoul, Korea (the Republic of)	Seoul National
 Physics and Astronomy, University of Calgary, Calgary, AB, Canada	Calgary
-Physics and Engineering, University of Tulsa, Tulsa, OK, United States	Physics and Engineering
+Physics and Engineering, University of Tulsa, Tulsa, OK, United States	Tulsa
 Physics and Photon Science, GIST, Gwangju, Korea (the Republic of)	GIST
 Physics, Aristotle University of Thessaloniki, Thessaloniki, Greece	Aristotle
 Physics, Bar-Ilan University, Petakh Tikva, Israel	Bar-Ilan
@@ -2766,7 +2766,7 @@ Physics, ETH Zürich, Zurich, Zurich, Switzerland	ETH Zürich
 Physics, Engineering Physics and Astronomy, Queen's University, Kingston, ON, Canada	Queen’s
 Physics, Friedrich Alexander universtat, Erlangen, Erlangen, Germany	FAU
 Physics, Friedrich-Alexander-University of Erlangen-Nürnberg, Erlangen, Bavaria, Germany	FAU
-Physics, GTIIT, Shantou, Guangdong, China	IIT
+Physics, GTIIT, Shantou, Guangdong, China	GTIIT
 Physics, HKUST, Clear Water Bay, Kowloon, Hong Kong	HKUST
 Physics, Harvard University, Cambridge, MA, United States	Harvard
 Physics, IIT Roorkee, Haridwar, Uttarakhand, India	IIT Roorkee
@@ -2790,7 +2790,7 @@ Physics, Purdue University, West Lafayette, IN, United States	Purdue
 Physics, Queens College CUNY, Flushing, NY, United States	CUNY
 Physics, RPTU University Kaiserslautern-Landau, Kaiserslautern, Germany	RPTU
 Physics, Rice University, Houston, TX, United States	Rice
-Physics, SUNY at Buffalo, Buffalo, NY, United States	SUNY at Buffalo
+Physics, SUNY at Buffalo, Buffalo, NY, United States	SUNY Buffalo
 Physics, Sapienza Università di Roma, Roma, Italy	Sapienza
 Physics, Seoul National University, Seoul, Seoul, Korea (the Republic of)	Seoul National
 Physics, Stanford University, Stanford, CA, United States	Stanford
@@ -2875,8 +2875,8 @@ Princeton University	Princeton
 Princeton University, Princeton, NJ, United States	Princeton
 Pritzker School of Molecular Engineering, The University of Chicago, Chicago, IL, United States	Chicago
 Pritzker School of Molecular Engineering, University of Chicago, Chicago, IL, United States	Chicago
-Programa de Pós-Graduação em Engenharia Elétrica, Universidade Federal de Minas Gerais, Belo Horizonte, Brazil	Programa de Pós-Graduação em Engenharia Elétrica
-Programa de Pós-Graduação em Física, Universidade Federal de Minas Gerais, Belo Horizonte, Brazil	Programa de Pós-Graduação em Física
+Programa de Pós-Graduação em Engenharia Elétrica, Universidade Federal de Minas Gerais, Belo Horizonte, Brazil	Federal de Minas Gerais
+Programa de Pós-Graduação em Física, Universidade Federal de Minas Gerais, Belo Horizonte, Brazil	Federal de Minas Gerais
 PsiQuantum	PsiQuantum
 PsiQuantum, Mountain View, CA, United States	PsiQuantum
 Purdue Quantum Science and Engineering Institute, Purdue University, West Lafayette, IN, United States	Purdue
@@ -2934,8 +2934,8 @@ Quantum Sensing and Computing Group, Oak Ridge National Laboratory,, Nashville, 
 Quantum Technology Center, National Central University, Jhongli, Taiwan	National Central
 Quantum and Computer Engineering, Delft University of Technology, Delft, Netherlands	TU Delft
 Queen's University	Queen’s
-Queen's University Belfast	Queen’s
-Queen's University Belfast, Belfast, United Kingdom	Queen’s
+Queen's University Belfast	Queen’s Belfast
+Queen's University Belfast, Belfast, United Kingdom	Queen’s Belfast
 Queens College CUNY	CUNY
 Queens College, CUNY	CUNY
 Queens College, CUNY, Flushing, NY, United States	CUNY
@@ -2954,8 +2954,8 @@ RIEC, Tohoku Univ., Aoba-ku, Sendai, MIYAGI, Japan	Tohoku
 RIKEN	RIKEN
 RIKEN Center for Quantum Computing	RIKEN
 RIKEN center for Advanced Photonics, RIKEN, Saitama, Wako-shi, Japan	RIKEN
-RISE-Research Institute of Sweden	RISE-Research Institute of Sweden
-RISE-Research Institutes of Sweden	RISE-Research Institutes of Sweden
+RISE-Research Institute of Sweden	RISE
+RISE-Research Institutes of Sweden	RISE
 RLE, MIT, Cambridge, MA, United States	MIT
 RMIT University	RMIT
 RMIT University, Melbourne, VIC, Australia	RMIT
@@ -2992,11 +2992,11 @@ Research Center for Advanced Science and Technology, The University of Tokyo, To
 Research Center for Applied Sciences, Academia Sinica, Taipei 11529, Taiwan	Academia Sinica
 Research Center for Functional Materials, National Institute for Materials Science, Namiki, Tsukuba, Japan	National Institute for Materials Science
 Research Center for Functional Materials, National Institute for Materials Science, Tsukuba, Japan	National Institute for Materials Science
-Research Foundation for the State University of New York	Research Foundation for the State
-Research Foundation for the State University of New York and AIM Photonics	Research Foundation for the State
-Research Foundation for the State University of New York and AIM Photonics, Albany, NY, United States	Research Foundation for the State
-Research Foundation for the State University of New York, Albany, NY, United States	Research Foundation for the State
-Research Foundation, The State University of New York, Albany, NY, United States	Research Foundation
+Research Foundation for the State University of New York	SUNY
+Research Foundation for the State University of New York and AIM Photonics	SUNY
+Research Foundation for the State University of New York and AIM Photonics, Albany, NY, United States	SUNY
+Research Foundation for the State University of New York, Albany, NY, United States	SUNY
+Research Foundation, The State University of New York, Albany, NY, United States	SUNY
 Research Institute for Advanced Electronics and Photonics, National Institute of Advanced Industrial Science and Technology (AIST), Tsukuba, Ibaraki, Japan	AIST Japan
 Research Institute for Nanoscale Science & Technology, Chungbuk National University, Cheongju, Chungbuk, Korea (the Republic of)	Chungbuk National
 Research Institute for Nanoscale Science & Technology, Chungbuk National University, Cheongju, Korea (the Republic of)	Chungbuk National
@@ -3061,7 +3061,7 @@ STMicroelectronics, Crolles, France	STMicro
 SUN YAT-SEN UNIVERSITY	Sun Yat-sen
 SUNY Binghamton	Binghamton
 SUNY Binghamton, Binghamton, NY, United States	Binghamton
-SUNY at Buffalo	SUNY at Buffalo
+SUNY at Buffalo	SUNY Buffalo
 SYSU	SYSU
 SYSU, GuangZhou, GuangDong, China	SYSU
 Saarland University	Saarland
@@ -3221,8 +3221,8 @@ Shenzhen Technology University, Shenzhen, China	Shenzhen Tech
 Shenzhen University	Shenzhen
 Shenzhen University, Shenzhen, China	Shenzhen
 Shizuoka University	Shizuoka
-Shizuoka University, Hamamatsu, Japan	Hamamatsu
-Shizuoka University, Hamamatsu, SHIZUOKA, Japan	Hamamatsu
+Shizuoka University, Hamamatsu, Japan	Shizuoka
+Shizuoka University, Hamamatsu, SHIZUOKA, Japan	Shizuoka
 SiPhotonIC ApS	SiPhotonIC ApS
 SiPhotonIC ApS, Virum, Copenhagen, Denmark	SiPhotonIC ApS
 SiPhox Health	SiPhox Health
@@ -3307,8 +3307,8 @@ State Key Laboratory of Precision Spectral Science and Technology, East China No
 State Key Laboratory of Precision Spectroscopy, East China Normal University, Shanghai, China	East China Normal
 State Key Laboratory on Integrated Optoelectronics, Institute of Semiconductors Chinese Academy of Sciences, Beijng, China	CAS
 State University of Campinas	Unicamp
-State University of New York Polytechnic Institute	State
-State University of New York Polytechnic Institute, Albany, NY, United States	State
+State University of New York Polytechnic Institute	SUNY Poly
+State University of New York Polytechnic Institute, Albany, NY, United States	SUNY Poly
 Stevens Insitute of Technology	Stevens
 Stevens Institute of Technology	Stevens
 Stevens Institute of Technology, Hoboken, NJ, United States	Stevens
@@ -3318,7 +3318,7 @@ Stiller Research Group, Max Planck Institute for the Science of Light, Erlangen,
 Stockholm University	Stockholm
 Stockholm University, Stockholm, Sweden	Stockholm
 Stonehill College	Stonehill College
-Stonehill College, Easton, MA, United States	Aston
+Stonehill College, Easton, MA, United States	Stonehill College
 Sumitomo Electric Industries, Ltd	Sumitomo Electric Industries
 Sumitomo Electric Industries, Ltd, Yokohama, Kanagawa, Japan	Sumitomo Electric Industries
 Sun Yat-Sen University	Sun Yat-sen
@@ -3329,8 +3329,8 @@ Sun Yat-sen University, Guangzhou, Guangdong, China	Sun Yat-sen
 Suzhou Institute of Nano-Tech and Nano-Bionics	Suzhou Institute of Nano-Tech and Nano-Bionics
 Suzhou Institute of Nano-Tech and Nano-Bionics, Suzhou, China	Suzhou Institute of Nano-Tech and Nano-Bionics
 Suzhou Institute of Nano-tech and Nano-bionics, Chinese Academy of Sciences, Suzhou, China	CAS
-Svenska Laserfabriken AB	RIKEN
-Svenska Laserfabriken AB, Stockholm, Sweden	RIKEN
+Svenska Laserfabriken AB	Svenska Laserfabriken
+Svenska Laserfabriken AB, Stockholm, Sweden	Svenska Laserfabriken
 Swinburne University of Technology	Swinburne
 Swinburne University of Technology, Hawthorn, VIC, Australia	Swinburne
 Swinburne University of Technology, Melbourne, VIC, Australia	Swinburne
@@ -3491,7 +3491,7 @@ The Institute of Cancer Research	Institute of Cancer Research
 The Institute of Optics, University of Rochester, Rochester, NY, United States	Rochester
 The Institute of Photonics and Quantum Sciences (IPAQS), Heriot-Watt, Edinburgh, MIDLOTHIAN, United Kingdom	Heriot-Watt
 The Johns Hopkins University	Johns Hopkins
-The Kennedy Chair in Physics, Chapman University, Orange, CA, United States	Kennedy Chair in Physics
+The Kennedy Chair in Physics, Chapman University, Orange, CA, United States	Chapman
 The MITRE Corporation	MITRE
 The MITRE Corporation, Bedford, MA, United States	MITRE
 The MITRE Corporation, McLean, VA, United States	MITRE
@@ -3502,7 +3502,7 @@ The Ohio State University	Ohio State
 The Ohio State University, Columbus, OH, United States	Ohio State
 The Pennsylvania State University	Penn State
 The Pennsylvania State University, University Park, PA, United States	Penn State
-The State University of New York	State
+The State University of New York	SUNY
 The Univ. of Electro-Communications	Electro-Comm Tokyo
 The Univ. of Electro-Communications, Chofu, TOKYO, Japan	Electro-Comm Tokyo
 The Univ. of North Carolina at Charlotte	UNC Charlotte
@@ -3510,7 +3510,7 @@ The Univ. of North Carolina at Charlotte, Charlotte, NC, United States	UNC Charl
 The University of Adelaide	Adelaide
 The University of Arizona	Arizona
 The University of Arizona, Tucson, AZ, United States	Arizona
-The University of British Columbia,	Columbia
+The University of British Columbia,	British Columbia
 The University of Chicago	Chicago
 The University of Hong Kong	HKU
 The University of Hong Kong (HKU)	HKU
@@ -3746,14 +3746,14 @@ University College London	UCL
 University College London (UCL)	UCL
 University College London (UCL), London, United Kingdom	UCL
 University College London, London, United Kingdom	UCL
-University Health Network	Health Network
+University Health Network	UHN
 University Konstanz	Konstanz
 University Medical Center Hamburg-Eppendorf (UKE)	UKE
 University Of Brescia	Brescia
 University Of Brescia, Brescia, Italy	Brescia
 University Sapienza	Sapienza
-University of Abeerden	Abeerden
-University of Abeerden, Abeerden, United Kingdom	Abeerden
+University of Abeerden	Aberdeen
+University of Abeerden, Abeerden, United Kingdom	Aberdeen
 University of Adelaide	Adelaide
 University of Alabama at Birmingham	UAB
 University of Alabama at Birmingham, Birmingham, IA, United States	UAB
@@ -3781,7 +3781,7 @@ University of Brescia	Brescia
 University of Brescia, Brescia, Italy	Brescia
 University of Bristol	Bristol
 University of British Columbia	British Columbia
-University of British Columbia, Vancouver, BC, Canada	Columbia
+University of British Columbia, Vancouver, BC, Canada	British Columbia
 University of Calabria	Calabria
 University of Calabria, Rende, Italy	Calabria
 University of Calgary	Calgary
@@ -3805,7 +3805,7 @@ University of California Santa Barbara, Santa Barbara, CA, United States	UC Sant
 University of California at Berkeley	UC Berkeley
 University of California at Berkeley, Berkeley, CA, United States	UC Berkeley
 University of California at Riverside	UC Riverside
-University of California in San diego	UC
+University of California in San diego	UC San Diego
 University of California, Berkeley	UC Berkeley
 University of California, Berkeley, Berkeley, CA, United States	UC Berkeley
 University of California, Davis	UC Davis
@@ -3832,8 +3832,8 @@ University of Central Florida, CREOL	UCF
 University of Central Florida, CREOL, Orlando, FL, United States	UCF
 University of Central Florida, Orlando, FL, United States	UCF
 University of Central Florida, Oviedo, FL, United States	UCF
-University of Chemistry and Technology Prague	Chemistry and Technology Prague
-University of Chemistry and Technology Prague, Prague, Czechia	Chemistry and Technology Prague
+University of Chemistry and Technology Prague	UCT Prague
+University of Chemistry and Technology Prague, Prague, Czechia	UCT Prague
 University of Chicago	Chicago
 University of Chinese Academy of Science	UCAS
 University of Chinese Academy of Sciences	UCAS
@@ -3898,7 +3898,7 @@ University of Lisbon, Lisbon, Portugal	Lisbon
 University of Liverpool	Liverpool
 University of Louisiana at Lafayette	Louisiana Lafayette
 University of Louisiana at Lafayette, Lafayette, LA, United States	Louisiana Lafayette
-University of L’ Aquila	L’ Aquila
+University of L’ Aquila	L'Aquila
 University of Manchester	Manchester
 University of Manchester, Manchester, United Kingdom	Manchester
 University of Maryland	Maryland
@@ -3933,8 +3933,8 @@ University of Michigan-Dearborn	UM-Dearborn
 University of Michigan-Dearborn, Taylor, MI, United States	UM-Dearborn
 University of Minnesota	Minnesota
 University of Minnesota, Minneapolis, MN, United States	Minnesota
-University of Muenster	Muenster
-University of Muenster, Muenster, Germany	Muenster
+University of Muenster	Münster
+University of Muenster, Muenster, Germany	Münster
 University of Münster	Münster
 University of Nevada Las Vegas	Nevada Las Vegas
 University of New Mexico	UNM
@@ -3977,7 +3977,7 @@ University of Rostock	Rostock
 University of Sannio	Sannio
 University of Sao Paulo	São Paulo
 University of Sao Paulo (USP)	São Paulo
-University of Science and Technology	Science and Technology
+University of Science and Technology	UST
 University of Science and Technology of Chin	USTC
 University of Science and Technology of China	USTC
 University of Science and Technology of China, Hefei, China	USTC
@@ -3996,8 +3996,8 @@ University of Strathclyde	Strathclyde
 University of Stuttgart	Stuttgart
 University of Stuttgart, Germany	Stuttgart
 University of Stuttgart, Stuttgart, Germany	Stuttgart
-University of Stuttgrt	Stuttgrt
-University of Stuttgrt, Stuttgartt, Germany	Stuttgrt
+University of Stuttgrt	Stuttgart
+University of Stuttgrt, Stuttgartt, Germany	Stuttgart
 University of Sydney	Sydney
 University of São Paulo	São Paulo
 University of Technology Sydney	UTS Sydney
@@ -4110,7 +4110,7 @@ Vescent Technologies Inc., Golden, CO, United States	Vescent
 Victoria University of Wellington	Victoria Wellington
 Victoria University of Wellington, Wellington6012, New Zealand	Victoria Wellington
 Vienna University of Technology	TU Vienna
-Vilnius Gediminas Technical University	Vilnius Gediminas Technical
+Vilnius Gediminas Technical University	Vilnius Tech
 Vinca Institute of Nuclear Sciences, National Institute of the Republic of Serbia, University of Belgrade	Belgrade
 Vinca Institute of Nuclear Sciences, National Institute of the Republic of Serbia, University of Belgrade, Beograd, Serbia	Belgrade
 Virginia State University	Virginia State
@@ -4119,7 +4119,7 @@ Virginia Tech	Virginia Tech
 Virginia Tech, Blacksburg, VA, United States	Virginia Tech
 Virginia Tech, Saint Louis, MO, United States	Virginia Tech
 WDM system department of wireline product R&D institute, ZTE Corp, Beijing, China	ZTE
-WMG, The University of Warwick, Coventry, United Kingdom	WMG
+WMG, The University of Warwick, Coventry, United Kingdom	Warwick
 Walter Schottky Institute	Walter Schottky Institute
 Walter Schottky Institute, Munich, Bavaria, Germany	Walter Schottky Institute
 Walther Meißner Institut	Walther Meißner Institut
@@ -4132,7 +4132,7 @@ Washington University in St Louis, St Louis, MO, United States	WashU
 Washington University in St. Louis	WashU
 Washington University in St. Louis, St. Louis, MO, United States	WashU
 Water and Environmental Research Center, University of Alaska Fairbanks, Fairbanks, AK, United States	Alaska Fairbanks
-Weapon Systems Engineering, ADD School, University of Science and Technology, Daejeon, Korea (the Republic of)	Weapon Systems Engineering
+Weapon Systems Engineering, ADD School, University of Science and Technology, Daejeon, Korea (the Republic of)	UST Daejeon
 Weizmann Institute of Science	Weizmann
 Weizmann Institute of Science, Rehovot, Israel	Weizmann
 West Virginia University	West Virginia
@@ -4215,15 +4215,15 @@ innoFSPEC-Leibniz Institut für Astrophysik Potsdam, Potsdam, Germany	innoFSPEC-
 koneru lakshmaiah education foundation	koneru lakshmaiah education foundation
 n2-Photonics	n2-Photonics
 n2-Photonics, Hamburg, Germany	n2-Photonics
-n2-photonics GmbH	n2-photonics
-n2-photonics GmbH, Hamburg, Germany	n2-photonics
-nanoplus Nanosystems and Technologies GmbH	nanoplus Nanosystems and Technologies
-nanoplus Nanosystems and Technologies GmbH, Meiningen, Germany	nanoplus Nanosystems and Technologies
+n2-photonics GmbH	n2-Photonics
+n2-photonics GmbH, Hamburg, Germany	n2-Photonics
+nanoplus Nanosystems and Technologies GmbH	nanoplus
+nanoplus Nanosystems and Technologies GmbH, Meiningen, Germany	nanoplus
 niversity of Copenhagen	Copenhagen
 physics, Bar Ilan University, Petah Tikva, Israel	Bar-Ilan
 physics, University of Science and Technology of China, Hei Fei, An Hui, China	USTC
-queens university	queens
-queens university, Kingston, ON, Canada	queens
+queens university	Queen’s
+queens university, Kingston, ON, Canada	Queen’s
 sun yat-sen university	Sun Yat-sen
 swinburne university of technology	Swinburne
 swinburne university of technology, Ringwood, VIC, Australia	Swinburne

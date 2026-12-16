@@ -34,7 +34,7 @@ Harvard University	Harvard
 Hebrew University of Jerusalem, Israel	Hebrew
 Heidelberg University, Germany	Heidelberg
 Helmholtz Institute Jena and DESY Hamburg	Helmholtz Jena
-Hong Kong University, China	Hong Kong
+Hong Kong University, China	HKU
 Humboldt-Universität zu Berlin, Germany	Humboldt
 Imperial College London	Imperial
 Imperial College London, UK	Imperial
@@ -127,7 +127,7 @@ University of Alberta, Canada	Alberta
 University of Arizona	Arizona
 University of Bremen, Germany	Bremen
 University of Bristol, UK	Bristol
-University of Calfornia, San Diego	Calfornia
+University of Calfornia, San Diego	UC San Diego
 University of California Berkeley	UC Berkeley
 University of California San Diego	UC San Diego
 University of California, Berkeley	UC Berkeley

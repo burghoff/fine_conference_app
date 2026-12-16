@@ -201,6 +201,24 @@ NARROW_QUERY = (f"(max-width: {WIDE_MIN_PX - 0.02}px), "
 # -----------------------------------------------------------------------------
 MINIFY = True
 
+# A second, deeper step, taken with MINIFY: the bodies of the template's
+# <script> and <style> blocks go through a real JS/CSS minifier (the
+# tdewolff-minify package), which drops whitespace, shortens syntax and renames
+# LOCAL variables and parameters. Top-level names are kept, so whatever refers
+# to one by name still finds it. Like the comment strip it is given the
+# template only, never the conference data. The package is installed on first
+# use, as the builders' other packages are; where it cannot be had (offline, or
+# a system it publishes no ready-built file for) the step is skipped and the
+# app is the comment-stripped one: complete, only larger. Set MINIFY_CODE False
+# to keep the code's line structure (comments still stripped) when a page
+# error needs reading. See minify_code() / _ensure_minifier().
+MINIFY_CODE = True
+
+# The newest JavaScript the minifier may WRITE, as a year. Left to itself it
+# rewrites into the latest syntax it knows, which would quietly raise the
+# oldest browser the app runs in.
+MINIFY_JS_VERSION = 2018
+
 
 # -----------------------------------------------------------------------------
 # Compression of the embedded DATA blob.
@@ -785,10 +803,15 @@ def short_affiliation(full: str) -> str:
     curated map first, then a keyword heuristic."""
     if not full:
         return ""
-    norm = re.sub(r"\s+", " ", full).strip().rstrip(" .,;")
-    canon = AFFILIATION_TO_SHORT.get(norm)
-    if canon:
-        return canon
+    # The map is keyed by the string as the processor wrote it, which may end
+    # in a full stop ("... Co., Ltd."), so that is looked up first; the forms
+    # with whitespace collapsed and trailing punctuation dropped follow.
+    spaced = re.sub(r"\s+", " ", full).strip()
+    norm = spaced.rstrip(" .,;")
+    for key in (full.strip(), spaced, norm):
+        canon = AFFILIATION_TO_SHORT.get(key)
+        if canon:
+            return canon
     parts = [p.strip(" .") for p in full.split(",") if p.strip(" .")]
     if not parts:
         return ""
@@ -872,10 +895,11 @@ def _short_inst(inst: dict) -> str:
         return ""
     # 1. Curated map hit on any variant wins (exact, source-independent).
     for v in variants:
-        norm = re.sub(r"\s+", " ", v).strip().rstrip(" .,;")
-        mapped = AFFILIATION_TO_SHORT.get(norm)
-        if mapped:
-            return mapped
+        spaced = re.sub(r"\s+", " ", v).strip()
+        for key in (v, spaced, spaced.rstrip(" .,;")):   # as in short_affiliation
+            mapped = AFFILIATION_TO_SHORT.get(key)
+            if mapped:
+                return mapped
     # 2. Heuristic: shorten the cleanest variant.
     return short_affiliation(variants[0])
 
@@ -2389,6 +2413,12 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --g-sess-pad-y: 9px;    /* and of a session */
   --g-pad-r: 50px;        /* right padding, the room for the + */
   --g-gap: 5px;           /* between bubbles */
+  /* The gaps around the day and time rows of a list. Each is the whole gap
+     that shows, whatever --g-gap is (see .date-header and .time-header). */
+  --g-gap-bubble-time: 4px;   /* a bubble to the time row after it */
+  --g-gap-time-bubble: 3.5px; /* a time row to the bubble after it */
+  --g-gap-date-time: 0.5px;  /* a day row to its first time row */
+  --g-gap-bubble-date: 8px;  /* a bubble to the day row after it */
   --g-min-h: 44px;
   --g-plus: 36px;         /* the + circle */
   --g-plus-r: 6px;        /* from the + to the bubble's right edge */
@@ -2401,7 +2431,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --g-pill-r: 6px;        /* every pill's corners: Find's suggestions and kind tag */
   --g-top-h: 48px;        /* the top bar (its buttons are 36px) */
   --g-tuck: 14px;         /* how far the list reaches up under the top bar */
-  --g-top-lift: 0px;      /* the top bar's title and buttons, above the bar's middle */
+  --g-top-lift: 1.5px;    /* the top bar's title and buttons, above the bar's middle:
+                             the band above the list is 45px tall, the bar's row 48px */
   --g-spine: 13.5px;      /* the connector, in from the bar's outer edge */
   --g-spine-detail: 11px; /* the same in a session's own view, whose head card has no handle */
   --g-spine-passing: 2.5px; /* the same on Me, for a connector that has a session alongside it */
@@ -2497,13 +2528,20 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
    pseudo-elements, whose default is chunky and high-contrast. Styling both
    keeps the two browsers looking the same. Colors come from the theme vars
    so this tracks light/dark automatically. */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--muted) transparent;
+/* The standard properties only where the pseudo-elements below are not
+   understood: a browser that knows both lets the standard ones win, and they
+   cannot set a width in pixels. */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--muted) transparent;
+  }
 }
+/* A styled scrollbar takes a column of its own beside the list (it does not
+   float over it): 9px, of which the thumb is 5px. */
 ::-webkit-scrollbar {
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
@@ -2527,6 +2565,13 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   background-clip: padding-box;
   border: 2px solid transparent;
 }
+/* Where a list's scrollbar takes a column of its own (html.sb-room for the
+   main list, html.sb-room-me for the wide layout's Me pane; both set by
+   noteScrollbarRoom), the list's right padding is trimmed to 3px, so the
+   bubbles are as far from the right edge (3px + the 9px scrollbar) as from
+   the left. */
+html.sb-room #content { padding-right: 3px; }
+html.sb-room-me #me-content { padding-right: 3px; }
 ::-webkit-scrollbar-corner {
   background: transparent;
 }
@@ -2629,7 +2674,7 @@ button {
    the bar to two rows and dropped the title below its center. */
 #back-btn {
   height: calc(var(--top-h) - 2 * var(--g-top-lift)); padding: 0 14px;
-  font-size: calc(17px * var(--fs)); color: var(--accent);
+  font-size: calc(15px * var(--fs)); color: var(--accent);
   display: flex; align-items: center; gap: 2px;
   grid-column: 1; grid-row: 1;
   justify-self: start;
@@ -2650,20 +2695,59 @@ button {
   display: flex; align-items: center;
   padding-left: 8px;
 }
+/* On the Sessions and Talks lists the top bar says which day and time the
+   list is at (setBarDayTime, from updateStickyHeaders): the day and time of
+   the topmost rows, with the time's expand control. The list's own day and
+   time rows scroll away under the bar instead of staying at its top, and its
+   leading pair is drawn above the list's start (--lead-pull), so the first
+   bubble begins at the height of the rule the day rows used to draw there. */
+.bar-dt {
+  grid-column: 1; grid-row: 1;
+  justify-self: start; align-self: center;
+  display: none; flex-direction: column; justify-content: center;
+  min-width: 0; max-width: 100%; overflow: hidden;
+  padding-left: calc(12px * var(--sp) + 2px);
+  color: var(--muted); white-space: nowrap; line-height: 1.2;
+}
+body[data-active-tab="sessions"][data-active-view="list"] .bar-dt,
+body[data-active-tab="talks"][data-active-view="list"] .bar-dt,
+body[data-active-tab="me"][data-active-view="schedule"] .bar-dt,
+#me-pane-dt { display: flex; }
+.bar-dt .tb-date {
+  font-size: calc(13px * var(--fs)); font-weight: 700; letter-spacing: .01em;
+  overflow: hidden; text-overflow: ellipsis;
+}
+.bar-dt .tb-time {
+  font-size: calc(11px * var(--fs)); font-weight: 600;
+  display: flex; align-items: center; gap: 6px; margin-top: 2px;
+}
+.bar-dt .tb-toggle {
+  flex: 0 0 auto;
+  display: inline-flex; align-items: center; justify-content: center;
+  width: calc(18px * var(--fs)); height: calc(18px * var(--fs));
+  margin: calc(-3px * var(--fs)) -3px calc(-3px * var(--fs)) -2px;
+  border-radius: 4px;
+  color: var(--muted);
+  font-size: calc(13px * var(--fs));
+}
+.bar-dt .tb-toggle[hidden] { display: none; }
+.bar-dt .tb-toggle svg { width: 1em; height: 1em; }
+.bar-dt .tb-toggle:active { background: var(--accent-soft); }
+@media (hover: hover) {
+  .bar-dt .tb-toggle:hover { color: var(--accent); }
+}
+.bar-dt .tb-toggle.disabled { opacity: .28; cursor: default; pointer-events: none; }
+body[data-active-tab="sessions"][data-active-view="list"] #content,
+body[data-active-tab="talks"][data-active-view="list"] #content,
+body[data-active-tab="me"][data-active-view="schedule"] #content {
+  margin-top: var(--day-rule, calc(2.5px + 8.75px * var(--fs)));
+  padding-top: 0;
+}
 #page-title {
   margin: 0; padding: 0 8px;
   font-size: calc(16px * var(--fs)); font-weight: 600; letter-spacing: .01em;
   text-align: center;
   grid-column: 2; grid-row: 1;
-}
-/* Only the Me tab's top-level title ("My Schedule") is left-justified; the
-   other tabs (Sessions / Talks / Search) keep their centered titles. The
-   back-button-hidden check keeps drilled-in detail views (pushed from Me)
-   centered next to the back arrow. */
-body[data-active-tab="me"] #back-btn[hidden] ~ #page-title {
-  grid-column: 1 / 3;
-  text-align: left;
-  padding-left: 14px;
 }
 /* Green "pinned clock" readout shown next to the page title whenever a NOW /
    FAST testing directive has overridden the app's notion of "now" (see
@@ -2692,14 +2776,6 @@ body[data-active-tab="me"] #back-btn[hidden] ~ #page-title {
   justify-self: end;
   gap: 4px;
 }
-/* Compact "Last sync" text in the Me top bar (narrow / one-pane mode).
-   Mirrors the wide pane header's sync text. Truncates rather than
-   wrapping so it never pushes the Copy/Paste buttons off-screen. */
-.topbar-sync {
-  font-size: calc(11px * var(--fs)); color: var(--muted);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  max-width: 40vw; min-width: 0;
-}
 .icon-btn {
   height: 36px; min-width: 36px; padding: 0 8px;
   border-radius: var(--radius);
@@ -2708,6 +2784,19 @@ body[data-active-tab="me"] #back-btn[hidden] ~ #page-title {
   display: inline-flex; align-items: center; justify-content: center;
 }
 .icon-btn:active { background: var(--accent-soft); }
+/* The Sessions list's Expand all / Collapse all stands over the list's column
+   of + buttons: as wide as a +, and as far in from the bar's right edge.
+   --plus-edge-r (noteScrollbarRoom) is that distance read off a + itself, to
+   the fraction of a pixel: a phone snaps the scrollbar's width to its own
+   screen pixels, so sums of whole-pixel widths can be half a pixel out.
+   Until a + has been measured, it is worked out from --list-inset-r, the
+   bubbles' distance from that edge (the scrollbar, where it takes room, plus
+   the list's right padding). The 8px is #topbar-extra's own padding. */
+.icon-btn.over-plus {
+  width: calc(var(--g-plus) * var(--sp)); min-width: 0; padding: 0;
+  margin-right: calc(var(--plus-edge-r,
+    calc(var(--list-inset-r, 12px) + var(--g-plus-r) * var(--sp))) - 8px);
+}
 
 /* ── Content ───────────────────────────────────────────────────────── */
 #content {
@@ -2781,8 +2870,16 @@ body[data-active-tab="me"] #back-btn[hidden] ~ #page-title {
 
 /* Day headers and section headings (.section-title) share one look: the
    text as written, in sentence case, a size above the time headers. */
+/* The gaps around a day or time row are the row's own margins. A bubble next
+   to it has a margin too (--g-gap), and the two collapse into the larger, so
+   each margin here is written to make the gap come out as its variable says,
+   above or below --g-gap alike: the variable less --g-gap, which pulls the
+   bubble's margin in when that is negative, and --g-gap added back (the
+   clamp) once the variable is the larger of the two. */
 .date-header {
-  margin: 8px 2px 2px;
+  margin: calc(var(--g-gap-bubble-date) - var(--g-gap) * var(--sp)
+               + clamp(0px, (var(--g-gap-bubble-date) - var(--g-gap) * var(--sp)) * 1000, var(--g-gap) * var(--sp)))
+          2px var(--g-gap-date-time);
   font-size: calc(13px * var(--fs)); font-weight: 700;
   letter-spacing: .01em;
   color: var(--muted);
@@ -2809,7 +2906,11 @@ body[data-active-tab="me"] #back-btn[hidden] ~ #page-title {
 .date-header + .time-header { margin-top: 0; }
 
 .time-header {
-  margin: 4px 2px 2px;
+  margin: calc((var(--g-gap-bubble-time) - var(--g-gap)) * var(--sp)
+               + clamp(0px, (var(--g-gap-bubble-time) - var(--g-gap)) * var(--sp) * 1000, var(--g-gap) * var(--sp)))
+          2px
+          calc((var(--g-gap-time-bubble) - var(--g-gap)) * var(--sp)
+               + clamp(0px, (var(--g-gap-time-bubble) - var(--g-gap)) * var(--sp) * 1000, var(--g-gap) * var(--sp)));
   font-size: calc(11px * var(--fs)); font-weight: 600;
   color: var(--muted);
   display: flex; align-items: baseline; gap: 6px;
@@ -2927,6 +3028,30 @@ body[data-active-view="session-detail"] .date-header,
 #content > svg + .date-header, #me-content > svg + .date-header {
   margin-top: -5px;
 }
+/* Sessions, Talks and Me: nothing sticks (the top bar says the day and time), and
+   the list's leading day row, with the time row after it, is drawn above the
+   list's start. --lead-pull is measured by updateStickyHeaders; the fallback
+   is the two rows' height at the default type size. */
+body[data-active-tab="sessions"][data-active-view="list"] #content > .date-header,
+body[data-active-tab="talks"][data-active-view="list"] #content > .date-header,
+body[data-active-tab="me"][data-active-view="schedule"] #content > .date-header,
+#me-content > .date-header,
+body[data-active-tab="sessions"][data-active-view="list"] #content > .time-header,
+body[data-active-tab="talks"][data-active-view="list"] #content > .time-header,
+body[data-active-tab="me"][data-active-view="schedule"] #content > .time-header,
+#me-content > .time-header {
+  position: relative; top: auto;
+}
+body[data-active-tab="sessions"][data-active-view="list"] #content > .date-header:first-child,
+body[data-active-tab="talks"][data-active-view="list"] #content > .date-header:first-child,
+body[data-active-tab="sessions"][data-active-view="list"] #content > svg + .date-header,
+body[data-active-tab="talks"][data-active-view="list"] #content > svg + .date-header,
+body[data-active-tab="me"][data-active-view="schedule"] #content > .date-header:first-child,
+body[data-active-tab="me"][data-active-view="schedule"] #content > svg + .date-header,
+#me-content > .date-header:first-child,
+#me-content > svg + .date-header {
+  margin-top: var(--lead-pull, calc(-32.4px * var(--fs) - 4px - var(--g-gap) * var(--sp)));
+}
 /* While the connectors measure where a row belongs, it is put back there. */
 /* Every day and time row scrolled past stays held at the top, under the
    ones after it. The browser draws each held row as a layer of its own, as
@@ -2946,16 +3071,6 @@ body[data-active-view="session-detail"] .date-header,
 .measuring-headers > #search-results > .time-header {
   position: relative !important; top: auto !important;
 }
-/* "Conflict(s)" is on the topmost day row, at the right, centred in the band
-   between the day's rule and the first bubble (measured from the day
-   row's top). updateStickyHeaders sets its top, in whole pixels so that the
-   word and its bracket are drawn sharp. The row is lifted over the time rows
-   so that it shows. */
-#content > .date-header.has-flag, #me-content > .date-header.has-flag { z-index: 6; }
-.date-header .conflict-flag {
-  position: absolute; right: 0; top: 0;
-}
-
 /* ── Bubble (the calendar entry) ───────────────────────────────────── */
 .bubble {
   position: relative;
@@ -3182,13 +3297,18 @@ body[data-active-tab="sessions"][data-active-view="list"] #content .bubble[data-
 }
 
 /* The ONE genuinely view-specific difference: indent talks so they nest
-   visually under their parent session. This is a CONTAINMENT cue, so it only
-   applies where a parent session actually sits directly above its child
-   talks — the Me schedule and session-detail. Flat lists (Sessions, Talks,
-   search results) show talks and sessions as independent rows, no nesting. */
+   visually under their parent session. This is a CONTAINMENT cue, so it
+   applies where a parent session sits directly above its child talks — the
+   Me schedule and session-detail. The Talks list holds talks only and has
+   no indent.
+
+   Find's results mix the two kinds, so there a talk is indented too and a
+   session has its handle and opens in place (see findBubbleOpts): each looks
+   as it does on the Sessions list, and the two can be told apart at a glance. */
 body[data-active-view="schedule"]       .bubble[data-kind="talk"],
 body[data-active-view="session-detail"] .bubble[data-kind="talk"],
-#me-content                              .bubble[data-kind="talk"] {
+#me-content                              .bubble[data-kind="talk"],
+#search-results > .bubble[data-kind="talk"] {
   /* Nesting indent is whitespace, so it shrinks with small text (via --sp)
      but never grows past its default — matching the vertical-margin rule.
      The same indent as .session-expansion. A nested talk sits further right
@@ -3320,6 +3440,12 @@ body[data-active-view="schedule"] #content .bubble:not(.conflict) {
   .bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.12); }
 }
 .schedule-btn:active { transform: translateY(-50%) scale(.92); }
+/* A + whose item would collide with something on the schedule (see
+   wouldConflict): a ring in the red of the Me schedule's conflict marks. */
+.bubble.clash:not(.added) .schedule-btn,
+.dh-add.clash:not(.added) {
+  box-shadow: inset 0 0 0 var(--g-ring) var(--conflict-line);
+}
 
 /* ── Map view ──────────────────────────────────────────────────────────
    A room on a session/talk detail is a link (.loc-link) when the venue map
@@ -3673,6 +3799,9 @@ body[data-active-view="schedule"] #content .bubble:not(.conflict) {
 }
 /* About is the last block on the page — a little extra room beneath it. */
 .me-about { margin-bottom: 32px; }
+/* The "Conference Settings" heading stands a little further off the row of
+   buttons under it than a heading does from text. */
+.me-settings:not(.me-about) > .section-title { margin-bottom: 12px; }
 /* Text-size control row: magnifying-glass zoom-out / "130%" / zoom-in. The step buttons mirror
    the pill styling of .copy-notes-btn; a button dims when its rail is
    reached (disabled). The cluster is centered. */
@@ -3888,15 +4017,13 @@ body[data-active-view="schedule"] #content .bubble:not(.conflict) {
   background: var(--c-neutral-bg);
   border-left: 4px solid var(--c-neutral-fg);
   margin-bottom: 16px;
-  cursor: pointer;          /* the header doubles as a Back control */
-  /* It's a tap target (Back), not text to select — stop the mobile text-selection
-     popup ("search web…") and long-press callout from firing on the title. */
+  /* A tap on the card itself does nothing: only the names and the place
+     in it, and its circle, act. A hold or a right-click on it opens the
+     circle's menu (see addTargetAt), so its text is not for selecting — no
+     mobile text-selection popup ("search web…") or long-press callout on
+     the title. */
   -webkit-user-select: none; user-select: none;
   -webkit-touch-callout: none;
-}
-.detail-head:active { background-image: linear-gradient(rgba(0,0,0,.05), rgba(0,0,0,.05)); }
-@media (prefers-color-scheme: dark) {
-  .detail-head:active { background-image: linear-gradient(rgba(255,255,255,.06), rgba(255,255,255,.06)); }
 }
 .detail-head.clr-blue    { background: var(--c-blue-bg);    border-left-color: var(--c-blue-fg); }
 .detail-head.clr-violet  { background: var(--c-violet-bg);  border-left-color: var(--c-violet-fg); }
@@ -4007,6 +4134,36 @@ body[data-active-view="schedule"] #content .bubble:not(.conflict) {
 .add-menu button svg { font-size: calc(17px * var(--fs)); flex: 0 0 auto; color: var(--muted); }
 .add-menu button:hover, .add-menu button:active { background: var(--accent-soft); }
 .add-menu button.off { color: var(--muted); }
+/* "Add in place of:" and, under it, what would be taken off the schedule
+   (see openAddMenu). Each of those is a small bubble, in the item's colour,
+   that says what its bubble says, less the place and time: the title on up
+   to two lines, and the speaker line, cut short where it is too long. Like a
+   bubble, a tap on it opens the item. They start under the line's text. */
+.add-menu { max-width: min(340px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; }
+.add-menu button.swap { padding-bottom: 6px; }
+.add-menu button.swap-item {
+  --swap-in: calc(22px + 17px * var(--fs));
+  display: block;
+  width: calc(100% - var(--swap-in) - 8px);
+  margin: 0 8px 5px var(--swap-in);
+  padding: 6px 9px;
+  border-left: 3px solid transparent;
+  border-radius: 8px;
+  white-space: normal;
+}
+.add-menu button.swap-item:hover, .add-menu button.swap-item:active { filter: brightness(1.15); }
+.add-menu .swap-title {
+  font-size: calc(13px * var(--fs)); line-height: 1.25; font-weight: 600;
+  overflow: hidden;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  opacity: .92;
+}
+.add-menu .swap-sub {
+  display: block; margin-top: 1px;
+  font-size: calc(12px * var(--fs)); color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  opacity: .92;
+}
 /* No text to select and no callout on the circles a hold acts on, nor on the
    menu and the backdrop that are under the finger once the hold has opened
    them: a touch browser's own long press comes at about the same moment, and
@@ -4159,11 +4316,14 @@ body[data-active-view="talk-detail"] #content {
 }
 /* "Add all" / "Remove all" of a search (makeAddAllButton), at the right of
    the top bar: text in the style of Back at the left, at the same height.
-   (Text and out of the list's way, so that it is not pressed by accident.) */
+   (Text and out of the list's way, so that it is not pressed by accident.)
+   Like Back, its type is a size under the heading's, and it is pressed
+   anywhere in the stretch of bar it takes up: the bar's full height, and out
+   to the bar's right edge (the slot's own 8px of padding is taken back). */
 .add-all-btn {
   height: calc(var(--top-h) - 2 * var(--g-top-lift));
-  padding: 0 6px;
-  font-size: calc(17px * var(--fs));
+  padding: 0 14px 0 12px; margin-right: -8px;
+  font-size: calc(15px * var(--fs));
   color: var(--accent);
   display: flex; align-items: center;
   white-space: nowrap;
@@ -4236,7 +4396,17 @@ body[data-active-view="search-results"] #page-title {
 .section-title.section-title--bright {
   position: relative;
   z-index: 1;
+  /* Me's three headings (Notes, Conference Settings, About) are centred, as
+     what is under the last two is. */
+  text-align: center;
 }
+/* Me's "Notes" is centred in its row too, with "Copy all" still at the
+   right: equal side tracks, the label in the middle one. */
+.section-title--bright.notes-head {
+  display: grid; grid-template-columns: 1fr auto 1fr;
+}
+.section-title--bright.notes-head > span:first-child { grid-column: 2; }
+.section-title--bright.notes-head > .notes-copy-all { grid-column: 3; justify-self: end; }
 .notes-textarea {
   display: block;
   width: 100%;
@@ -4384,26 +4554,6 @@ body.has-indicator #scroll-indicator { display: flex; }
 .start-note li { margin: 0 0 12px; }
 .start-note li span { display: block; color: var(--muted); }
 .start-note a { color: var(--accent); overflow-wrap: anywhere; }
-/* "Conflict(s)" at the right of the topmost day row, with a small bracket
-   like the conflict connectors, in the red of the Me schedule's conflict rings
-   and connectors, while the schedule has any conflict connector drawn (see
-   updateStickyHeaders). The bracket stands on the word's
-   baseline and reaches its cap height (0.71em: Segoe UI, Roboto and San
-   Francisco all have their capitals within a hundredth of that). */
-.date-header .conflict-flag {
-  white-space: nowrap;
-  display: inline-flex; align-items: baseline; gap: 4px;
-  color: var(--conflict-line);
-  font-size: calc(12px * var(--fs)); font-weight: 600;
-}
-.conflict-bracket {
-  box-sizing: border-box;
-  height: 0.71em; width: calc(0.71em * 8 / 12);
-  flex: 0 0 auto;
-  border: solid currentColor; border-width: 1.5px 1.5px 1.5px 0;
-  border-radius: 0 1.5px 1.5px 0;
-}
-
 /* ── Types filter panel ────────────────────────────────────────────── */
 /* The bottom bar's three buttons, in the look of the buttons under Conference
    Settings (.me-action-btn), sized for the bar. The bar reads "Filter: Past,
@@ -4581,9 +4731,13 @@ body.has-indicator #scroll-indicator { display: flex; }
   color: var(--muted);
   height: 100%;
 }
+/* The tab icons are drawn, not taken from a font: as characters each device
+   showed its own font's version of them, so they differed between browsers. */
 .tab-btn .glyph {
   font-size: calc(19px * var(--fs)); line-height: 1;
+  display: flex;
 }
+.tab-btn .glyph svg { width: 1em; height: 1em; display: block; }
 .tab-btn.active { color: var(--accent); }
 .tab-btn:active { background: var(--accent-soft); }
 
@@ -4675,28 +4829,29 @@ body.has-indicator #scroll-indicator { display: flex; }
 .sheet-btn-danger { background: var(--conflict-line); color: #fff; }
 .sheet-btn-danger:active { filter: brightness(.92); }
 
-/* ── Export-icon Copy/Share toggle (Me Settings) ─────────────────────
-   The Me header keeps its Copy/Paste icon buttons (.icon-btn). When the device
-   has a share sheet (navigator.share), a small Copy/Share segmented toggle here
-   swaps the Copy icon for a Share icon. Local-only setting. */
-.share-pref {
+/* ── Synced line and export-icon Copy/Share toggle (Me Settings) ─────
+   One row (appendSyncRow): when the schedule was last synced, and, when the
+   device has a share sheet (navigator.share), a small segmented toggle of
+   the Copy and Share icons that picks which of the two the Me header shows
+   beside Paste. Local-only setting. */
+.sync-row {
   margin: 20px auto 0;
-  display: flex; align-items: center; justify-content: center; gap: 12px;
+  display: flex; align-items: center; justify-content: center; gap: 14px;
 }
-.share-pref .share-pref-label {
-  flex: 0 0 auto; font-size: 13px; font-weight: 600; color: var(--muted);
-}
+.sync-note { font-size: 13px; color: var(--muted); }
 .seg {
   display: inline-flex;
   border: 1px solid var(--line); border-radius: var(--radius-base);
   overflow: hidden;
 }
 .seg .seg-btn {
-  padding: 8px 16px;
+  display: inline-flex; align-items: center;
+  padding: 8px 14px;
   font-size: 13px; color: var(--text); background: var(--surface-2);
   border-right: 1px solid var(--line);
   -webkit-tap-highlight-color: transparent;
 }
+.seg .seg-btn svg { display: block; width: 18px; height: 18px; }
 .seg .seg-btn:last-child { border-right: 0; }
 .seg .seg-btn.active { background: var(--accent); color: #fff; }
 @media (hover: hover) { .seg .seg-btn:not(.active):hover { background: var(--accent-soft); } }
@@ -4846,42 +5001,34 @@ body.has-indicator #scroll-indicator { display: flex; }
     z-index: 24;
   }
 
-  /* Top header for the Me pane: a "My Schedule" title plus the Copy/Paste
-     sync buttons. A fixed-height flow child at the top of the pane (the
-     resizer is absolutely positioned and the tab bar is pinned to the
-     bottom, so this is the first thing in the flex flow). Mirrors the
-     left #topbar height/treatment so the two tops line up. */
+  /* Top header for the Me pane, laid out as the left top bar and at its
+     height, so that the two read as one: the day and time the schedule is
+     at (#me-pane-dt), the "My Schedule" title in the middle, the sync
+     code's Paste and Copy at the right. A fixed-height flow child at the top of the pane (the resizer is
+     absolutely positioned and the tab bar is pinned to the bottom, so this
+     is the first thing in the flex flow). */
   #me-pane-header {
     flex: 0 0 auto;
     height: calc(var(--top-h) - var(--tuck) + var(--safe-top));
     padding-top: var(--safe-top);
-    padding-left: 14px; padding-right: 8px;
     /* As the left top bar: a shorter box with one full-height row, so the
        title and the buttons keep their place and the schedule starts under
-       them. Lifted over the schedule's stuck rows, which the buttons overhang. */
-    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+       them; equal side tracks, so the title is in the pane's middle. */
+    display: grid; grid-template-columns: 1fr auto 1fr;
     grid-template-rows: calc(var(--top-h) - 2 * var(--g-top-lift));
-    align-items: center; column-gap: 8px;
+    align-items: center;
     position: relative; z-index: 7;
     background: rgb(246,246,244);
   }
   #me-pane-header .me-pane-title {
-    flex: 0 0 auto;
+    grid-column: 2; grid-row: 1;
+    padding: 0 8px; text-align: center;
     font-size: calc(16px * var(--fs)); font-weight: 600; letter-spacing: .01em;
   }
-  /* "Last sync" text — pushed to the right, sitting just left of the
-     Copy/Paste buttons. Truncates instead of wrapping if the pane is
-     dragged narrow. */
-  #me-pane-header .me-pane-sync {
-    flex: 1 1 auto;
-    text-align: right;
-    font-size: calc(11px * var(--fs)); color: var(--muted);
-    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-    min-width: 0;
-  }
   #me-pane-header .me-pane-extra {
-    flex: 0 0 auto;
+    grid-column: 3; grid-row: 1; justify-self: end;
     display: flex; align-items: center; gap: 4px;
+    padding-right: 8px;
   }
 
   /* The Me pane's own sticky scroll indicator — "what time am I looking
@@ -4937,7 +5084,10 @@ body.has-indicator #scroll-indicator { display: flex; }
     position: relative;
     flex: 1 1 auto;
     overflow-y: auto;
-    padding: 8px 12px calc(var(--bot-h) + var(--tab-h) + var(--safe-bottom) + 16px);
+    /* It starts where the left lists do: at the height of a day row's rule
+       (--day-rule), with no padding above the first bubble. */
+    margin-top: var(--day-rule, calc(2.5px + 8.75px * var(--fs)));
+    padding: 0 12px calc(var(--bot-h) + var(--tab-h) + var(--safe-bottom) + 16px);
   }
 
   /* The Me pane's own bottom tab bar — one permanently-active Me button,
@@ -4993,6 +5143,7 @@ body[data-empty-style="hatch"] .bubble.empty-session[data-kind="session"] {
 <header id="topbar">
   <button id="back-btn" hidden>‹&nbsp;Back</button>
   <div id="topbar-left"></div>
+  <div id="topbar-dt" class="bar-dt"><span class="tb-date"></span><span class="tb-time"><button class="tb-toggle" type="button" hidden></button><span class="tb-time-text"></span></span></div>
   <h1 id="page-title">Sessions</h1>
   <span id="now-clock" hidden></span>
   <div id="topbar-extra"></div>
@@ -5011,10 +5162,10 @@ body[data-empty-style="hatch"] .bubble.empty-session[data-kind="session"] {
 <div id="types-panel"></div>
 
 <nav id="tabbar">
-  <button class="tab-btn" data-tab="sessions"><span class="glyph">▦</span><span>Sessions</span></button>
-  <button class="tab-btn" data-tab="talks"><span class="glyph">▤</span><span>Talks</span></button>
-  <button class="tab-btn" data-tab="search"><span class="glyph">⌕</span><span>Find</span></button>
-  <button class="tab-btn" data-tab="me"><span class="glyph">★</span><span>Me</span></button>
+  <button class="tab-btn" data-tab="sessions"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17M3.5 9.5h17" stroke-width="2.4"/><path d="M9 14.5h11.5M9 19.5h11.5"/></svg></span><span>Sessions</span></button>
+  <button class="tab-btn" data-tab="talks"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 4.5h17M3.5 9.5h17M3.5 14.5h17M3.5 19.5h17"/></svg></span><span>Talks</span></button>
+  <button class="tab-btn" data-tab="search"><span class="glyph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></span><span>Find</span></button>
+  <button class="tab-btn" data-tab="me"><span class="glyph"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12.00 3.40 14.29 9.54 20.84 9.83 15.71 13.91 17.47 20.22 12.00 16.60 6.53 20.22 8.29 13.91 3.16 9.83 9.71 9.54"/></svg></span><span>Me</span></button>
 </nav>
 
 <!-- Permanently-affixed right-hand pane, only visible on wide screens
@@ -5024,14 +5175,14 @@ body[data-empty-style="hatch"] .bubble.empty-session[data-kind="session"] {
   <div id="me-resizer" role="separator" aria-orientation="vertical"
        aria-label="Resize My Schedule pane" title="Drag to resize"></div>
   <div id="me-pane-header">
+    <div id="me-pane-dt" class="bar-dt"><span class="tb-date"></span><span class="tb-time"><button class="tb-toggle" type="button" hidden></button><span class="tb-time-text"></span></span></div>
     <span class="me-pane-title">My Schedule</span>
-    <span id="me-pane-sync" class="me-pane-sync"></span>
     <span class="me-pane-extra" id="me-pane-extra"></span>
   </div>
   <div id="me-scroll-indicator" aria-hidden="true"></div>
   <div id="me-content"></div>
   <nav id="me-tabbar">
-    <button class="tab-btn active" data-tab="me"><span class="glyph">★</span><span>Me</span></button>
+    <button class="tab-btn active" data-tab="me"><span class="glyph"><svg viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12.00 3.40 14.29 9.54 20.84 9.83 15.71 13.91 17.47 20.22 12.00 16.60 6.53 20.22 8.29 13.91 3.16 9.83 9.71 9.54"/></svg></span><span>Me</span></button>
   </nav>
 </aside>
 
@@ -5675,6 +5826,7 @@ const EYE_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" s
 const PIN_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s-6.5-5.9-6.5-11.3a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11.3-6.5 11.3z"/><circle cx="12" cy="10.2" r="2.4"/></svg>';
 const HANDLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const PLUS_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>';
+const SWAP_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-3.5-3.5M19 16H5l3.5 3.5"/></svg>';
 const MINUS_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14"/></svg>';
 
 /* How `item` is hidden: on its own, with its session, or not at all. */
@@ -5710,12 +5862,39 @@ function hiddenTag(item) {
 /* The menu a hold on a + opens, beside that + (`btn`): add to or remove from
    the schedule, as a tap on the + does; show the item's room on the venue map
    (only when the map has that room); and hide the item or show it again.
-   One menu at a time. */
+   One menu at a time.
+
+   Back with the menu open closes the menu and goes nowhere (see the popstate
+   handler). Opening one of the items the menu lists leaves a note on the view
+   being left (`_menuNote`, kept in that view's history entry), so that coming
+   Back to it finds the menu open again. */
 let _addMenu = null;
+let _menuNote = null;        // { id, detail }: the menu open as its view is left
+let _menuBackUndo = 0;       // when a Back that only closed the menu was undone
 function closeAddMenu() {
   if (_addMenu) { _addMenu.remove(); _addMenu = null; }
 }
-function openAddMenu(btn, item) {
+/* Open the menu of the item a note names again, on the + that is on screen:
+   the list is drawn and scrolled back to its place over a frame or two, so
+   this looks again until the + is there. */
+function reopenAddMenu(note, tries) {
+  tries = tries || 0;
+  const item = note && (talkMap[note.id] || sessionMap[note.id]);
+  if (!item || _addMenu) return;
+  const again = () => {
+    if (tries < 20) requestAnimationFrame(() => reopenAddMenu(note, tries + 1));
+  };
+  if (tries < 2) { again(); return; }
+  const id = CSS.escape(note.id);
+  const sel = note.detail ? `.detail-head[data-detail-id="${id}"] .dh-add`
+                          : `.bubble[data-bubble-id="${id}"] > .schedule-btn`;
+  const btn = [...document.querySelectorAll(sel)].find(b => {
+    const r = b.getBoundingClientRect();
+    return r.width && r.bottom > 0 && r.top < window.innerHeight;
+  });
+  if (btn) openAddMenu(btn, item); else again();
+}
+function openAddMenu(btn, item, at) {
   closeAddMenu();
   const isTalk = !!item.session_id;
   const added = state.schedule.includes(item.id) || (isTalk && isImplicit(item.id));
@@ -5727,10 +5906,38 @@ function openAddMenu(btn, item) {
     onclick: (e) => { e.stopPropagation(); closeAddMenu(); fn(); },
   }, [el("span", { html: svg, style: "display:inline-flex" }), text]);
   const loc = effectiveLocation(item);
+  // What adding the item would collide with: the menu also offers to add it
+  // in their place, and lists them under that line, each a small bubble that
+  // opens the item as its bubble in a list does.
+  const clashes = added ? [] : conflictsOfAdding(item);
+  const swap = clashes.length ? [
+    el("button", {
+      type: "button", class: "swap",
+      onclick: (e) => { e.stopPropagation(); closeAddMenu(); addInPlaceOf(item, clashes); },
+    }, [el("span", { html: SWAP_SVG, style: "display:inline-flex" }), "Add in place of:"]),
+    ...clashes.map(c => {
+      // The speaker line of its bubble, without a search's highlights.
+      const by = c.session_id ? legacyTalkByline(c, 0) : presiderByline(c, null, false);
+      const clr = c.color || "neutral";
+      return el("button", {
+        type: "button", class: "swap-item",
+        style: `background: var(--c-${clr}-bg); border-left-color: var(--c-${clr}-fg)`,
+        onclick: (e) => {
+          e.stopPropagation(); closeAddMenu();
+          _menuNote = { id: item.id, detail: !!btn.closest(".detail-head") };
+          navigate(c.session_id ? `talk:${c.id}` : `session:${c.id}`);
+        },
+      }, [
+        el("span", { class: "swap-title", html: titleHtml(displayTitle(c) || "(untitled)") }),
+        by && by.trim() && by !== "&nbsp;" ? el("span", { class: "swap-sub", html: by }) : null,
+      ]);
+    }),
+  ] : [];
   const menu = el("div", { class: "add-menu", role: "menu" }, [
     line(added ? MINUS_SVG : PLUS_SVG,
          added ? "Remove from schedule" : "Add to schedule",
          () => toggleOnSchedule(item.id)),
+    ...swap,
     loc && MAP_LOC[loc] ? line(PIN_SVG, "Locate", () => openMap(loc)) : null,
     line(own ? EYE_SVG : EYE_OFF_SVG,
          viaSession ? "Hidden with its session"
@@ -5745,10 +5952,17 @@ function openAddMenu(btn, item) {
   }, menu);
   document.body.appendChild(_addMenu);
   // Under the +, its right edge on the +'s; above it where there is no room.
+  // A mouse that pressed elsewhere on the bubble (`at`) gets it at the
+  // pointer, as a right-click menu is: on a wide page the + can be far away.
   const r = btn.getBoundingClientRect(), m = menu.getBoundingClientRect();
-  const left = Math.max(8, Math.min(r.right, window.innerWidth - 8) - m.width);
+  let left = Math.max(8, Math.min(r.right, window.innerWidth - 8) - m.width);
   let top = r.bottom + 6;
   if (top + m.height > window.innerHeight - 8) top = Math.max(8, r.top - 6 - m.height);
+  if (at) {
+    left = Math.max(8, Math.min(at.x, window.innerWidth - 8 - m.width));
+    top = at.y + 2;
+    if (top + m.height > window.innerHeight - 8) top = Math.max(8, at.y - 2 - m.height);
+  }
   menu.style.left = left + "px";
   menu.style.top = top + "px";
 }
@@ -5756,32 +5970,37 @@ function openAddMenu(btn, item) {
 /* How long a press on a bubble may last and still be a tap (see makeBubble). */
 const BUBBLE_HOLD_MS = 500;
 
-/* A hold on a + (a bubble's circle, the forgiving zone around it, or a
-   detail's circle) opens its menu; so does a right-click. A quick tap is
-   left alone. The click that the release of a hold produces is swallowed,
-   so it does not also add or remove. */
+/* A hold anywhere on a bubble, or on the head card of a talk's or session's
+   page, opens the menu of its +; so does a right-click. A quick tap is left
+   alone. The click that the release of a hold produces is swallowed, so it
+   does not also add, remove, open or go anywhere. */
 const ADD_HOLD_MS = 500, ADD_HOLD_TOL = 10;
 let _addHold = null;         // { timer, x, y, btn, item } while a press is down
 let _addHoldSwallow = null;  // the element whose next click is the hold's release
+let _addPointer = "";        // the kind of pointer last pressed: "mouse", "touch", "pen"
 function addTargetAt(e) {
   let btn = e.target.closest(".schedule-btn, .dh-add");
-  let host = btn;
+  let host = btn, onBtn = !!btn;
   if (!btn) {
-    // The zone around a bubble's circle counts as the circle (see inAddZone).
-    const b = e.target.closest(".bubble[data-bubble-id]");
-    const sb = b && b.querySelector(":scope > .schedule-btn");
+    const b = e.target.closest(".bubble[data-bubble-id], .detail-head[data-detail-id]");
+    const head = !!b && b.classList.contains("detail-head");
+    const sb = b && b.querySelector(head ? ".dh-add" : ":scope > .schedule-btn");
     if (!sb) return null;
+    // The zone around a bubble's circle counts as the circle (see inAddZone).
     const br = sb.getBoundingClientRect(), wr = b.getBoundingClientRect();
-    if (!br.width) return null;
     const pad = Math.max(0, wr.right - br.right);
-    if (e.clientX < br.left - pad || e.clientX > br.right + pad
-        || e.clientY < br.top - pad || e.clientY > br.bottom + pad) return null;
+    onBtn = !head && !!br.width
+      && e.clientX >= br.left - pad && e.clientX <= br.right + pad
+      && e.clientY >= br.top - pad && e.clientY <= br.bottom + pad;
     btn = sb; host = b;
   }
   const holder = btn.closest(".bubble[data-bubble-id], .detail-head[data-detail-id]");
   const id = holder && (holder.dataset.bubbleId || holder.dataset.detailId);
   const item = id && (talkMap[id] || sessionMap[id]);
-  return item ? { btn, host, item } : null;
+  if (!item) return null;
+  // Where a mouse's menu opens when it pressed off the circle (see openAddMenu).
+  const at = !onBtn && _addPointer === "mouse" ? { x: e.clientX, y: e.clientY } : null;
+  return { btn, host, item, at };
 }
 function endAddHold() {
   if (_addHold) { clearTimeout(_addHold.timer); _addHold = null; }
@@ -5789,6 +6008,7 @@ function endAddHold() {
   if (_addHoldSwallow) setTimeout(() => { _addHoldSwallow = null; }, 400);
 }
 document.addEventListener("pointerdown", (e) => {
+  _addPointer = e.pointerType || "";
   if (e.button > 0 || e.ctrlKey || e.metaKey) return;
   const t = addTargetAt(e);
   if (!t) return;
@@ -5799,7 +6019,7 @@ document.addEventListener("pointerdown", (e) => {
       _addHold = null;
       if (!t.btn.isConnected) return;   // the list was redrawn under the press
       _addHoldSwallow = t.host;
-      openAddMenu(t.btn, t.item);
+      openAddMenu(t.btn, t.item, t.at);
     }, ADD_HOLD_MS),
   };
 }, true);
@@ -5826,7 +6046,7 @@ document.addEventListener("contextmenu", (e) => {
     clearTimeout(_addHold.timer); _addHold = null;
     _addHoldSwallow = t.host;
   }
-  openAddMenu(t.btn, t.item);
+  openAddMenu(t.btn, t.item, t.at);
 }, true);
 // Any key closes the menu. Escape does only that: it is kept from the page's
 // own shortcuts, which would also go back.
@@ -5836,8 +6056,8 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); }
 }, true);
 window.addEventListener("resize", closeAddMenu);
-// A press on a + is never the start of a text selection, whatever the
-// browser's own long press finds under the finger: not while the + is held,
+// A press on a bubble or a + is never the start of a text selection, whatever
+// the browser's own long press finds under the finger: not while it is held,
 // not while its menu is open, and not on the release that follows.
 document.addEventListener("selectstart", (e) => {
   if (_addHold || _addMenu || _addHoldSwallow) e.preventDefault();
@@ -6011,7 +6231,12 @@ function isInProgress(item) {
 const _DAY = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const _MON = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 
+// A list's day rows (and the top bar, which repeats them): "Wed · Jan 6".
 function dateLabel(d) {
+  return `${_DAY[d.getDay()].slice(0, 3)} · ${_MON[d.getMonth()]} ${d.getDate()}`;
+}
+// The day written out, where it is read once rather than scanned down a list.
+function dateLabelLong(d) {
   return `${_DAY[d.getDay()]} · ${_MON[d.getMonth()]} ${d.getDate()}`;
 }
 function timeLabel(d) {
@@ -6315,6 +6540,7 @@ function flushScheduledDom() {
   });
   // A search's add-all circle reads the whole result set afresh.
   refreshAddAllButtons();
+  refreshClashMarks();
 }
 
 /* Run several schedule changes as one: the targeted updates and the Me
@@ -6343,6 +6569,118 @@ function refreshAfterScheduleChange() {
   }
 
   refreshTypesPanel();
+}
+
+/* ---- what adding an item would collide with ------------------------------
+   The + of an item that is not on the schedule has a red ring when adding it
+   would make a conflict (wouldConflict), and its menu offers to add it in
+   place of what it would collide with (conflictsOfAdding, addInPlaceOf).
+
+   The rule is the Me schedule's (meConflictGroups): two items collide when
+   their [start, end) ranges intersect; a session and its talks are one
+   commitment; and a session whose talks carry the timing is stood in for by
+   its talks. Unlike the marks on Me, this looks at the whole schedule,
+   whatever the Past and Days filters leave out. */
+let _schedAtoms = null;               // what is on the schedule, as time ranges
+const _wouldConflict = new Map();     // id -> boolean, until the schedule changes
+function invalidateClashes() { _schedAtoms = null; _wouldConflict.clear(); }
+function scheduleAtoms() {
+  if (_schedAtoms) return _schedAtoms;
+  const skipped = skippedTalkIds();
+  const atoms = [];
+  const push = (it, family) => {
+    const st = tsToDate(it.start_ts), en = tsToDate(it.end_ts);
+    if (!st || !en) return;
+    atoms.push({ item: it, family, start: st.getTime(), end: en.getTime(), maxEnd: 0 });
+  };
+  const covered = new Set();          // talks standing in for their scheduled session
+  for (const id of state.schedule) {
+    const s = sessionMap[id];
+    if (!s) continue;
+    if (sessionTalksCarryTiming(s)) {
+      for (const t of sessionTalks(s)) {
+        if (skipped.has(t.id)) continue;
+        covered.add(t.id); push(t, s.id);
+      }
+    } else {
+      push(s, s.id);
+    }
+  }
+  for (const id of state.schedule) {
+    const t = talkMap[id];
+    if (t && !covered.has(id)) push(t, t.session_id || id);
+  }
+  // By start, each with the latest end so far: a search can stop early.
+  atoms.sort((a, b) => a.start - b.start);
+  let m = -Infinity;
+  for (const a of atoms) { m = Math.max(m, a.end); a.maxEnd = m; }
+  return (_schedAtoms = atoms);
+}
+/* The scheduled items that adding `item` would collide with, in the order of
+   the program; none for an item that is on the schedule already. */
+function conflictsOfAdding(item) {
+  if (!item || isOnSchedule(item.id)) return [];
+  const atoms = scheduleAtoms();
+  if (!atoms.length) return [];
+  const family = item.session_id || item.id;
+  // What adding it puts on the schedule: itself, or for a session whose talks
+  // carry the timing, those talks.
+  const mine = (!item.session_id && sessionTalksCarryTiming(item)) ? sessionTalks(item) : [item];
+  const hit = new Set();
+  for (const it of mine) {
+    const sd = tsToDate(it.start_ts), ed = tsToDate(it.end_ts);
+    if (!sd || !ed) continue;
+    const st = sd.getTime(), en = ed.getTime();
+    // The atoms that start before this one ends...
+    let lo = 0, hi = atoms.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (atoms[mid].start < en) lo = mid + 1; else hi = mid;
+    }
+    // ...and of those, the ones that end after it starts.
+    for (let i = lo - 1; i >= 0 && atoms[i].maxEnd > st; i--) {
+      if (atoms[i].end > st && atoms[i].family !== family) hit.add(atoms[i]);
+    }
+  }
+  return [...hit].sort((a, b) => a.start - b.start).map(a => a.item);
+}
+function wouldConflict(item) {
+  let v = _wouldConflict.get(item.id);
+  if (v === undefined) {
+    v = conflictsOfAdding(item).length > 0;
+    _wouldConflict.set(item.id, v);
+  }
+  return v;
+}
+/* Add `item` and take `clashes` (from conflictsOfAdding) off the schedule, as
+   one step: one redraw, one undo. Each is taken off the way its own − would:
+   a talk of a scheduled session is taken out of that session, which stays. */
+function addInPlaceOf(item, clashes) {
+  beginUndoBatch();
+  try {
+    withDeferredRefresh(() => {
+      for (const c of clashes) if (isOnSchedule(c.id)) toggleOnSchedule(c.id);
+      if (!isOnSchedule(item.id)) toggleOnSchedule(item.id);
+    });
+  } finally { endUndoBatch(); }
+  flashToast(clashes.length === 1 ? "Added in place of 1 item."
+                                  : "Added in place of " + clashes.length + " items.");
+}
+/* The rings on the +s, read afresh: a change to the schedule can turn the
+   ring of any item on or off. Every drawn bubble of the list, and an open
+   detail's circle. */
+function refreshClashMarks() {
+  document.querySelectorAll("#content .bubble[data-bubble-id]").forEach(b => {
+    const it = talkMap[b.dataset.bubbleId] || sessionMap[b.dataset.bubbleId];
+    b.classList.toggle("clash",
+      !!it && !b.classList.contains("added") && wouldConflict(it));
+  });
+  document.querySelectorAll("#content .detail-head[data-detail-id] .dh-add").forEach(dh => {
+    const id = dh.closest(".detail-head").dataset.detailId;
+    const it = talkMap[id] || sessionMap[id];
+    dh.classList.toggle("clash",
+      !!it && !dh.classList.contains("added") && wouldConflict(it));
+  });
 }
 
 /* ---- conflicts between a scheduled session and something else ----------
@@ -6626,7 +6964,7 @@ function el(tag, props = {}, children = []) {
    schedule themselves but at least one of their talks is. Recomputed on
    every render() (cleared by invalidatePartial). */
 let _partialSessionIds = null;
-function invalidatePartial() { _partialSessionIds = null; }
+function invalidatePartial() { _partialSessionIds = null; invalidateClashes(); }
 function partialSessionIds() {
   if (_partialSessionIds) return _partialSessionIds;
   const scheduled = new Set(state.schedule);
@@ -6698,6 +7036,7 @@ function makeBubble(item, opts = {}) {
     added    ? "added"    : "",
     implicit ? "implicit" : "",
     partial  ? "partial"  : "",
+    !added && wouldConflict(item) ? "clash" : "",
     expanded ? "expanded" : "",
     well ? "has-handle" : "",
     emptySession ? "empty-session" : "",
@@ -6710,7 +7049,7 @@ function makeBubble(item, opts = {}) {
     "data-bubble-id":  item.id,
     "data-session-id": isTalk ? (item.session_id || "") : "",
     onclick: (e) => {
-      // A press that was held is not a tap: it does nothing (see BUBBLE_HOLD_MS).
+      // A press that was held is not a tap: it opened the menu (see BUBBLE_HOLD_MS).
       if (wrap._dropClickUntil && e.timeStamp < wrap._dropClickUntil) {
         wrap._dropClickUntil = 0;
         return;
@@ -6762,11 +7101,11 @@ function makeBubble(item, opts = {}) {
     return x < t.getBoundingClientRect().left;
   }
 
-  // Only a tap acts on a bubble. A press held longer than BUBBLE_HOLD_MS is
-  // not one: nothing happens while it is held, and nothing when it is let go
-  // (onclick drops the click that the release produces, which comes straight
-  // after the pointerup). Holding a +/- circle is another matter: that opens
-  // the circle's menu (see the delegated handlers near the bottom).
+  // Only a tap goes anywhere from a bubble. A press held longer than
+  // BUBBLE_HOLD_MS is not one: it opens the menu of the bubble's +/- circle
+  // (see the delegated handlers near openAddMenu), and nothing more happens
+  // when it is let go (onclick drops the click that the release produces,
+  // which comes straight after the pointerup).
   wrap.addEventListener("pointerdown", (e) => { wrap._pressAt = e.timeStamp; });
   wrap.addEventListener("pointerup", (e) => {
     if (wrap._pressAt != null && e.timeStamp - wrap._pressAt > BUBBLE_HOLD_MS) {
@@ -7515,6 +7854,20 @@ function emptyListMessage(candidates, filters) {
    as a number, so "Room 2" comes before "Room 10". */
 const _roomOrder = new Intl.Collator(undefined, { numeric: true });
 
+/* The sessions a list shows open, with their talks under them. The Sessions
+   list (opts.expandable) shows the saved ones, state.expandedSessions; Find
+   keeps its own for the search in hand (opts.openIds, see findBubbleOpts);
+   no other list opens a session this way. */
+function listOpenIds(opts) {
+  if (opts.openIds) return opts.openIds();
+  return new Set(opts.expandable ? state.expandedSessions || [] : []);
+}
+function listShowsOpen(opts, it) {
+  if (it.session_id) return false;
+  return opts.openIds ? opts.openIds().has(it.id)
+                      : !!opts.expandable && isSessionExpanded(it.id);
+}
+
 function renderTimeGrouped(container, items, opts = {}) {
   const showConcluded = !!state.showPast;
   // When the toggle is off we hide BOTH past and withdrawn items (neither can
@@ -7537,6 +7890,13 @@ function renderTimeGrouped(container, items, opts = {}) {
     ["Types", it => !opts.ignoreTypes && isTypeHidden(it.color)],
   ];
   let filtered = candidates.filter(it => !filters.some(([, hides]) => hides(it)));
+  // Find: while a session that matched is open, a talk of it that matched
+  // too is listed under it with the rest, and not a second time on its own.
+  if (opts.openIds) {
+    const open = opts.openIds();
+    const shown = new Set(filtered.filter(it => !it.session_id && open.has(it.id)).map(it => it.id));
+    if (shown.size) filtered = filtered.filter(it => !(it.session_id && shown.has(it.session_id)));
+  }
 
   if (filtered.length === 0) {
     container.appendChild(el("p", { class: "empty" }, emptyListMessage(candidates, filters)));
@@ -7772,7 +8132,7 @@ function renderTimeGrouped(container, items, opts = {}) {
       // Inline expansion for an open session in the Now bucket — same as the
       // main loop below. Without this, tapping a "Now" session bubble fell
       // through to the non-expandable path and just opened Session detail.
-      if (opts.expandable && !it.session_id && isSessionExpanded(it.id)) {
+      if (listShowsOpen(opts, it)) {
         const exp = buildSessionExpansion(it);
         if (exp) frag.appendChild(exp);
       }
@@ -7809,7 +8169,7 @@ function renderTimeGrouped(container, items, opts = {}) {
     // Sessions list inline expansion: when a session is open, render its
     // talk bubbles in a wrapper right beneath it. The session's own detail
     // shows inside the bubble itself; a talkless session adds nothing here.
-    if (opts.expandable && !it.session_id && isSessionExpanded(it.id)) {
+    if (listShowsOpen(opts, it)) {
       const exp = buildSessionExpansion(it);
       if (exp) frag.appendChild(exp);
     }
@@ -7940,7 +8300,7 @@ function winBuild(container, nowItems, filtered, opts, bucketSessionIds, NOW_BUC
     c: container, sc, opts, items, index, buckets, bucketOf, memo,
     // Find's rows say why they matched; rows drawn later must say it too.
     ctx: _bylineSearchCtx,
-    lo: 0, hi: 0, open: new Set(state.expandedSessions || []),
+    lo: 0, hi: 0, open: listOpenIds(opts),
     // Author lines are fitted as rows are drawn (winShow), some twenty rows
     // before they reach the screen, so a line is never seen being shortened.
     // The first rows wait for the first winSync: the list is built before the
@@ -7972,7 +8332,7 @@ function winBuild(container, nowItems, filtered, opts, bucketSessionIds, NOW_BUC
    as measured when it was last drawn, else an estimate. */
 function winEst(w, i) {
   const it = w.items[i], m = w.memo;
-  const x = !!w.opts.expandable && !it.session_id && w.open.has(it.id);
+  const x = !it.session_id && w.open.has(it.id);
   const got = m.heights.get(it.id);
   if (got && got.x === x) return got.h;
   let h = got && !got.x ? got.h : m.avg;
@@ -8037,7 +8397,7 @@ function winMake(w, i) {
     _bylineSearchCtx = ctx;
   }
   let exp = null;
-  if (opts.expandable && !it.session_id && isSessionExpanded(it.id)) {
+  if (listShowsOpen(opts, it)) {
     exp = buildSessionExpansion(it);
   }
   return { i, row, exp };
@@ -8087,7 +8447,7 @@ function winLayBucket(w, k, lo, hi) {
 function winShow(w, lo, hi, hold) {
   const lo1 = w.lo, hi1 = w.hi;
   if (lo === lo1 && hi === hi1) return;
-  w.open = new Set(state.expandedSessions || []);
+  w.open = listOpenIds(w.opts);
   const ks = new Set();
   const span = (a, b) => {
     if (b > a) for (let k = w.bucketOf[a]; k <= w.bucketOf[b - 1]; k++) ks.add(k);
@@ -8124,7 +8484,7 @@ function winShow(w, lo, hi, hold) {
   }
   // New rows take the keyboard selection, and open sessions their connectors.
   if (_selActive && _selIds.size) applySelection();
-  if (w.opts.expandable && w.open.size) drawSessionListConnectors();
+  if (w.open.size) drawSessionListConnectors();
 }
 
 /* The item at height y of the screen (drawn or not). */
@@ -8164,7 +8524,7 @@ function winIndexAt(w, y) {
    is first learned, or after sessions that are not drawn were opened or
    closed. The first row on screen is kept where it is. */
 function winRespace(w) {
-  w.open = new Set(state.expandedSessions || []);
+  w.open = listOpenIds(w.opts);
   const viewTop = w.sc.getBoundingClientRect().top;
   let held = null, heldTop = 0;
   if (w.hi > w.lo) {
@@ -8192,7 +8552,7 @@ function winRespace(w) {
     const d = held.getBoundingClientRect().top - heldTop;
     if (Math.abs(d) > 0.5) w.sc.scrollTop += d;
   }
-  if (changed && w.opts.expandable && w.open.size) drawSessionListConnectors();
+  if (changed && w.open.size) drawSessionListConnectors();
   if (changed && w.opts.me) drawMeConnectors(w.sc);
 }
 
@@ -8330,12 +8690,12 @@ function renderTalksList(c) {
 }
 
 /* Static footer note at the bottom of the Sessions and Talks lists naming the
-   one press a person may not find alone: a hold on a + (a \u2212 once the
-   item is added), which opens a small menu (see openAddMenu). A list with no
-   rows has nothing to hold, and gets no note. */
+   one press a person may not find alone: a hold on an item, which opens a
+   small menu (see openAddMenu). A list with no rows has nothing to hold, and
+   gets no note. */
 function appendListHint(c) {
   if (!c.querySelector(".bubble")) return;
-  c.appendChild(el("div", { class: "sess-list-hint" }, "Hold \u00b1 for more"));
+  c.appendChild(el("div", { class: "sess-list-hint" }, "Hold an item for more"));
 }
 
 /* =============================================================== */
@@ -8374,6 +8734,10 @@ const TUNE_VARS = [
   ["Bubble", "--g-pad-y", "Talk: padding above and below", 0, 22, 0.5, "px"],
   ["Bubble", "--g-min-h", "Least height", 20, 80, 1, "px"],
   ["Bubble", "--g-pad-r", "Room kept for the +", 30, 90, 1, "px"],
+  ["Day and time rows", "--g-gap-bubble-time", "Bubble to the next time", 0, 24, 0.5, "px"],
+  ["Day and time rows", "--g-gap-time-bubble", "Time to the next bubble", 0, 24, 0.5, "px"],
+  ["Day and time rows", "--g-gap-date-time", "Day to its first time", 0, 24, 0.5, "px"],
+  ["Day and time rows", "--g-gap-bubble-date", "Bubble to the next day", 0, 24, 0.5, "px"],
   ["Plus button", "--g-plus", "Size", 20, 56, 0.5, "px"],
   ["Plus button", "--g-plus-r", "From the right edge", 0, 24, 0.5, "px"],
   ["Rings", "--g-ring", "Ring", 0, 4, 0.25, "px"],
@@ -8672,7 +9036,7 @@ function appendWhereWhen(container, item, loc, isTalk) {
     tabindex: "0",
     title: "Delay the start",
     "aria-expanded": "false",
-  }, `${dateLabel(sd)} · ${timeRange(item)}`);
+  }, `${dateLabelLong(sd)} · ${timeRange(item)}`);
   const line = el("div", { class: "dh-meta" }, [time]);
   if (item._shift) {
     line.appendChild(el("span", { class: "dh-shift" },
@@ -8836,10 +9200,9 @@ function buildSessionHead(s) {
   const head = el("section", {
     class: `detail-head clr-${s.color}`,
     "data-detail-id": s.id,
-    // The header doubles as a Back control: clicking it (off the +/- circle and
-    // the tappable presider bits, which stopPropagation) returns to where you
-    // came from — in addition to the top-bar Back button.
-    onclick: (e) => { if (e.target.closest(".dh-add, .clickable, .dh-delay")) return; triggerBack(false); },
+    // A tap on the card itself does nothing (Back is in the top bar): the
+    // tappable bits inside it are small, and a miss must not leave the page.
+    // A hold or a right-click on it opens its circle's menu (see addTargetAt).
   });
   // The session id is NOT shown in the head — it's already the page title
   // in the top bar for session-detail views (see pageTitleFor), so putting
@@ -8848,7 +9211,7 @@ function buildSessionHead(s) {
   appendSessionMetaLines(s, head);
   head.appendChild(hiddenTag(s) || document.createTextNode(""));
   head.appendChild(el("button", {
-    class: `dh-add${added ? " added" : ""}`,
+    class: `dh-add${added ? " added" : ""}${!added && wouldConflict(s) ? " clash" : ""}`,
     "aria-label": added ? "Remove from schedule" : "Add to schedule",
     onclick: (e) => { e.stopPropagation(); toggleScheduled(s.id); },
   }));
@@ -8930,10 +9293,9 @@ function renderTalkDetail(c, tid) {
   const head = el("section", {
     class: `detail-head clr-${t.color}`,
     "data-detail-id": t.id,
-    // The header doubles as a Back control: clicking it (off the +/- circle and
-    // any tappable bits, which stopPropagation) returns to where you came from —
-    // in addition to the top-bar Back button.
-    onclick: (e) => { if (e.target.closest(".dh-add, .clickable, .dh-delay")) return; triggerBack(false); },
+    // A tap on the card itself does nothing (Back is in the top bar): the
+    // tappable bits inside it are small, and a miss must not leave the page.
+    // A hold or a right-click on it opens its circle's menu (see addTargetAt).
   });
   // The talk id is NOT shown here — it's already the page title in the top
   // bar for talk-detail views (see pageTitleFor), so repeating it on a meta
@@ -8944,7 +9306,7 @@ function renderTalkDetail(c, tid) {
     head.appendChild(el("div", { class: "dh-meta" }, `Status: ${t.status}`));
   head.appendChild(hiddenTag(t) || document.createTextNode(""));
   head.appendChild(el("button", {
-    class: `dh-add${added ? " added" : ""}${implicit ? " implicit" : ""}`,
+    class: `dh-add${added ? " added" : ""}${implicit ? " implicit" : ""}${!added && wouldConflict(t) ? " clash" : ""}`,
     "aria-label": added ? "Remove from schedule" : "Add to schedule",
     onclick: () => toggleOnSchedule(t.id),
   }));
@@ -9656,6 +10018,8 @@ function updateNowClock() {
 function rebuildSearchResults() {
   rebuildSearchResultsList();
   winSchedule();   // a windowed list: the rows for where the page stands
+  // The lines of the sessions still open in this search (see toggleFindSession).
+  if (_findOpen.ids.size) requestAnimationFrame(drawSessionListConnectors);
   // The day and time rows of the new list stick under the search box.
   updateScrollIndicator();
 }
@@ -9664,6 +10028,8 @@ function rebuildSearchResultsList() {
   if (!wrap) return;
   if (_wins.content && _wins.content.c === wrap) winDrop("content");   // the windowed list being replaced
   wrap.innerHTML = "";
+  // The lines of sessions that were open in the list being replaced.
+  { const svg = document.querySelector("#session-list-connectors"); if (svg) svg.remove(); }
   if (_addAllHits) setAddAllHits(null);
   const raw = (state.searchQuery || "").trim();
 
@@ -9695,7 +10061,7 @@ function rebuildSearchResultsList() {
         + `(24-hour), e.g. ${clockDir.mode} 2026-05-12 14:30.`));
       return;
     }
-    const when = `${dateLabel(new Date(clockDir.ms))}, `
+    const when = `${dateLabelLong(new Date(clockDir.ms))}, `
                + `${timeLabel(new Date(clockDir.ms))}`;
     const box = el("div", { class: "now-override-note" });
     if (clockDir.mode === "FAST") {
@@ -9757,7 +10123,8 @@ function rebuildSearchResultsList() {
   // can reveal a hidden author or affiliation when one explains the match.
   _bylineSearchCtx = { mode: "text", query: raw, qName: parsePersonName(raw) };
   try {
-    renderTimeGrouped(wrap, hits, { windowed: true });
+    findOpenFor("text:" + raw);
+    renderTimeGrouped(wrap, hits, findListOpts());
   } finally {
     _bylineSearchCtx = null;
   }
@@ -9836,6 +10203,75 @@ function _affilHitPredicates(rawQuery) {
    presider in a detail view. It is intentionally NOT the real Search tab:
    the typed query there is never disturbed, and Back simply pops this
    view to return to the talk/session the user came from. */
+/* How Find draws a hit that is a session: as the Sessions list does, with
+   the handle that opens its talks under it (a session without talks has the
+   handle's strip and no arrow), so that it is not taken for a talk. A talk
+   is drawn as it is and indented by the stylesheet.
+
+   What is open here is Find's own, and lasts for one search (_findOpen): the
+   sessions left open on the Sessions list, which may be all of them, say
+   nothing about a search, and a new search starts with every session shut. */
+let _findOpen = { key: null, ids: new Set() };
+function findOpenFor(key) {
+  if (_findOpen.key !== key) _findOpen = { key, ids: new Set() };
+  return _findOpen.ids;
+}
+function findBubbleOpts(it) {
+  if (it.session_id) return null;
+  if (!isExpandableSession(it.id)) return { well: true };
+  return { expandable: true, expanded: _findOpen.ids.has(it.id),
+           onExpand: () => toggleFindSession(it.id) };
+}
+function findListOpts() {
+  return { windowed: true, bubbleOpts: findBubbleOpts, openIds: () => _findOpen.ids };
+}
+
+/* Open or close a session in Find's results. The list is drawn again (a
+   talk that matched moves under its open session, see renderTimeGrouped),
+   with the pressed session kept where it is on the screen. */
+function toggleFindSession(id) {
+  const open = _findOpen.ids;
+  if (!open.has(id) && !isExpandableSession(id)) return;
+  const wrap = $("#search-results");
+  if (!wrap) return;
+  const find = () => [...wrap.querySelectorAll(':scope > .bubble[data-kind="session"]')]
+    .find(b => b.getAttribute("data-bubble-id") === id);
+  const was = find();
+  const top = was ? was.getBoundingClientRect().top : null;
+  const y = leftScrollTop();
+  if (open.has(id)) open.delete(id); else open.add(id);
+  // The old lines go before the rows move (see toggleSessionExpanded).
+  const svg = document.querySelector("#session-list-connectors");
+  if (svg) svg.remove();
+
+  const v = currentTopView();
+  if (v.startsWith("searchresults:")) {
+    const payload = v.slice("searchresults:".length), ci = payload.indexOf(":");
+    if (_wins.content && _wins.content.c === wrap) winDrop("content");
+    wrap.innerHTML = "";
+    if (_addAllHits) setAddAllHits(null);
+    fillClickSearchResults(wrap, ci < 0 ? "text" : payload.slice(0, ci),
+                           ((ci < 0 ? payload : payload.slice(ci + 1)) || "").trim());
+  } else {
+    rebuildSearchResultsList();
+  }
+  setLeftScrollTop(y);
+  winSync();
+  winReveal([id]);
+  const now = find();
+  if (now && top != null) {
+    const d = now.getBoundingClientRect().top - top;
+    if (Math.abs(d) > 0.5) { setLeftScrollTop(leftScrollTop() + d); winSync(); }
+  }
+  applySelection();
+  updateScrollIndicator();
+  // The new rows fit their bylines in the next frame; the lines after them.
+  requestAnimationFrame(() => {
+    drawSessionListConnectors();
+    updateScrollIndicator();
+  });
+}
+
 function renderClickSearchResults(c, payload) {
   // payload = "<mode>:<query>"
   const ci = payload.indexOf(":");
@@ -9860,7 +10296,13 @@ function renderClickSearchResults(c, payload) {
 
   const wrap = el("div", { id: "search-results" });
   c.appendChild(wrap);
+  fillClickSearchResults(wrap, mode, raw);
+}
 
+/* The results of renderClickSearchResults, into its empty list. On its own
+   so that the list alone can be drawn again when a session in it is opened
+   or closed (see toggleFindSession). */
+function fillClickSearchResults(wrap, mode, raw) {
   if (!raw) {
     wrap.appendChild(el("p", { class: "empty" }, "Nothing to search for."));
     return;
@@ -9902,17 +10344,16 @@ function renderClickSearchResults(c, payload) {
     qName: mode === "name" ? parsePersonName(raw) : null,
   };
   try {
-    renderTimeGrouped(wrap, hits, { windowed: true });
+    findOpenFor(mode + ":" + raw);
+    renderTimeGrouped(wrap, hits, findListOpts());
   } finally {
     _bylineSearchCtx = null;
   }
 }
 
 function renderMe(c) {
-  // "Last sync" is surfaced in the chrome, not inline: on WIDE screens in
-  // the right pane's header (#me-pane-sync), and on NARROW screens in the
-  // top bar next to Copy/Paste (renderTopbarExtras). So the one-pane and
-  // two-pane Me views look the same and neither carries an inline banner.
+  // "Last sync" is a line in the settings below, the same in the one-pane
+  // and two-pane Me views.
 
   const ids = scheduledIds();
   // A scheduled session is one bubble that stands for all its talks. Tapping
@@ -10063,10 +10504,11 @@ function renderMe(c) {
     actionIcon('<path d="M3 4.500v5.500h5.500"/><path d="M5 15.500a8.500 8.500 0 1 0 2-9L3 10"/>'),
     () => confirmResetConference()));
   // The text-size stepper comes first, then the buttons under it, then the
-  // Copy / Share choice (on a device with a share sheet).
+  // synced line with the Copy / Share choice (on a device with a share sheet).
   appendTextSizeControl(settings);
   settings.appendChild(actions);
-  appendSharePref(settings);
+  // When the schedule was last synced, with the Copy / Share choice beside it.
+  appendSyncRow(settings);
   c.appendChild(settings);
 
   about.appendChild(el("div", { class: "me-attribution" }, [
@@ -10203,10 +10645,9 @@ async function doCopyNotes() {
   if (stats.hasGeneral) bits.push("conference notes");
   if (stats.talkCount) bits.push(`${stats.talkCount} talk${stats.talkCount === 1 ? "" : "s"}`);
   const scope = bits.length ? bits.join(" + ") : "no notes yet";
-  try {
-    await navigator.clipboard.writeText(text);
+  if (await copyText(text)) {
     flashToast(`Copied: ${scope}.`);
-  } catch (_) {
+  } else {
     showSyncSheet({
       title: "Copy notes",
       hint:  "Long-press the box below to select all and copy.",
@@ -10874,8 +11315,6 @@ function drawMeConnectorTree(content) {
   }
   const conflictSvg = conflictGroups.length
     ? newOverlay("me-conflict-connectors", Math.ceil(reach) + 2, true) : null;
-  // How many conflicts the schedule has, drawn or not (updateStickyHeaders).
-  if (conflictSvg) conflictSvg.setAttribute("data-conflicts", String(conflictGroups.length));
   // A session's colour, for its spine: its bubble's, or for a session that
   // is not drawn that of a drawn session of its colour (an empty one, put in
   // for a moment, if there is none).
@@ -11091,14 +11530,19 @@ function drawSessionDetailConnectors() {
    draw a separate spine for each. No-op unless we're on the Sessions
    list with at least one expanded session that has talks.
    ───────────────────────────────────────────────────────────────── */
+function expansionsCanShow() {
+  const v = currentTopView();
+  return (v === "list" && (state.activeTab === "sessions" || state.activeTab === "search"))
+      || v.startsWith("searchresults:");
+}
 function drawSessionListConnectors() {
   const content = $("#content");
   if (!content) return;
   const stale = content.querySelector("#session-list-connectors");
   if (stale) stale.remove();
 
-  // Only on the flat Sessions list (the only place expansions render).
-  if (state.activeTab !== "sessions" || currentTopView() !== "list") return;
+  // Only where a session opens in place: the Sessions list and Find's results.
+  if (!expansionsCanShow()) return;
 
   const groups = [...content.querySelectorAll(".session-expansion")];
   if (groups.length === 0) return;
@@ -11202,7 +11646,7 @@ window.addEventListener("resize", () => {
     if (isWide()) { const p = $("#me-content"); if (p) drawMeConnectors(p); }
     if (document.body.dataset.activeView === "session-detail")
       drawSessionDetailConnectors();
-    if (state.activeTab === "sessions" && currentTopView() === "list")
+    if (expansionsCanShow())
       drawSessionListConnectors();
     // Bubble width changed (e.g. orientation flip): re-evaluate author-name
     // abbreviation so bylines neither over-truncate nor needlessly stay
@@ -11235,7 +11679,7 @@ function formatLastSync(ts) {
   if (d.toDateString() === yest.toDateString()) {
     return `Synced yesterday, ${timeLabel(d)}`;
   }
-  return `Synced ${dateLabel(d)}`;
+  return `Synced ${dateLabelLong(d)}`;
 }
 
 /* =============================================================== */
@@ -11377,17 +11821,11 @@ function renderTopbarExtras(tab, top) {
     }
   }
   if (tab === "me" && top.view === "list") {
-    // "Last sync" sits just left of the Export/Import controls, mirroring the
-    // wide Me pane's header so the one-pane and two-pane Me views read the
-    // same. Compact + truncating so it never crowds the buttons on a
-    // small phone.
-    slot.appendChild(el("span", {
-      class: "topbar-sync",
-      html: esc(formatLastSync(state.lastSyncAt)),
-    }));
+    // The sync code's Paste and Copy (or Share).
     appendSyncControls(slot);
   } else if (tab === "sessions" && top.view === "list" && left) {
-    // Sessions ROOT list, LEFT corner: a single toggle between Expand All and
+    // Sessions ROOT list, RIGHT corner (the left one says the day and time): a
+    // single toggle between Expand All and
     // Collapse All for the inline session expansions. (There's no longer a
     // Home/reset control — tapping the Sessions tab itself returns to this
     // list; see switchTab.) When anything is expanded we offer Collapse All;
@@ -11395,16 +11833,16 @@ function renderTopbarExtras(tab, top) {
     // the same stroked double-chevron idiom (down = open below, up = close up)
     // so the corner's rendering style is stable as it toggles.
     if ((state.expandedSessions || []).length) {
-      left.appendChild(el("button", {
-        class: "icon-btn",
+      slot.appendChild(el("button", {
+        class: "icon-btn over-plus",
         title: "Collapse all sessions",
         "aria-label": "Collapse all sessions",
         html: chevronsSvg("up", true),
         onclick: collapseAllSessions,
       }));
     } else if (expandableSessionIds().length) {
-      left.appendChild(el("button", {
-        class: "icon-btn",
+      slot.appendChild(el("button", {
+        class: "icon-btn over-plus",
         title: "Expand all sessions",
         "aria-label": "Expand all sessions",
         html: chevronsSvg("down", true),
@@ -11778,17 +12216,48 @@ function importState(code) {
   return { added, removed };
 }
 
+/* Put text on the clipboard: true when it got there. The clipboard API first;
+   where the browser refuses it (a phone's browser does for a file opened from
+   a file manager or a cloud drive, though the tap was the user's), the older
+   copy command, which copies what is selected and needs no permission. Only
+   when both fail does the caller show the text to be copied by hand. */
+async function copyText(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch (_) {}
+  const sel = document.getSelection();
+  const ranges = [];
+  if (sel) for (let i = 0; i < sel.rangeCount; i++) ranges.push(sel.getRangeAt(i));
+  const had = document.activeElement;
+  // Read-only, so a phone does not bring up its keyboard; 16px, so one that
+  // zooms in on small inputs does not.
+  const ta = el("textarea", { readonly: "", "aria-hidden": "true", tabindex: "-1" });
+  ta.value = text;
+  ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;padding:0;border:0;opacity:0;font-size:16px;";
+  document.body.appendChild(ta);
+  let ok = false;
+  try {
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    ok = document.execCommand("copy");
+  } catch (_) {}
+  ta.remove();
+  try {
+    if (sel) { sel.removeAllRanges(); for (const r of ranges) sel.addRange(r); }
+    if (had && had.focus && had !== document.body) had.focus({ preventScroll: true });
+  } catch (_) {}
+  return ok;
+}
+
 async function doCopy() {
   const code = exportState();
-  try {
-    await navigator.clipboard.writeText(code);
-    // Note: we deliberately do NOT touch state.lastSyncAt here. "Last
-    // sync" reflects when a code was last *pasted* (imported) into this
-    // device, not when one was last copied out of it.
-    flashToast(`Copied (${code.length} chars).`);
-  } catch (_) {
-    showCopySheet(code);
-  }
+  // Note: we deliberately do NOT touch state.lastSyncAt here. "Last
+  // sync" reflects when a code was last *pasted* (imported) into this
+  // device, not when one was last copied out of it.
+  if (await copyText(code)) flashToast(`Copied (${code.length} chars).`);
+  else showCopySheet(code);
 }
 
 async function doPaste() {
@@ -11798,6 +12267,31 @@ async function doPaste() {
   } catch (_) {}
   showPasteSheet();
 }
+
+/* The keyboard's paste (Ctrl+V, or ⌘V) anywhere in the app outside a text
+   box imports a sync code from the clipboard. A paste the user makes is
+   handed the clipboard as it is, without the question that some desktop
+   browsers put to every read a button asks for (so there the Paste button
+   takes a second click, and this takes none). Left alone: a paste into a
+   text box (Find, a note, the Paste sheet), and anything on the clipboard
+   that is not a sync code. */
+const PASTE_KEYS = /Mac|iPhone|iPad/.test(navigator.platform || "") ? "\u2318V" : "Ctrl+V";
+function looksLikeSyncCode(text) {
+  // As importState reads it: perhaps in quotes, the prefix in any case. One
+  // leading mark of any kind is allowed for, and the quote marks are not
+  // listed: one written inside a regular expression is taken by the build's
+  // minifier for the start of a string, and it then leaves the rest alone.
+  return /^\W?\s*conf[12]\s*:/i.test((text || "").trim());
+}
+document.addEventListener("paste", (e) => {
+  const inBox = (n) => !!n && n.nodeType === 1
+    && (n.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(n.tagName));
+  if (inBox(e.target) || inBox(document.activeElement)) return;
+  const text = e.clipboardData ? e.clipboardData.getData("text") : "";
+  if (!looksLikeSyncCode(text)) return;
+  e.preventDefault();
+  doImport(text.trim());
+});
 
 function doImport(code) {
   try {
@@ -12030,7 +12524,7 @@ function copySvg() {
    the narrow top-bar extras and the wide Me-pane header. */
 function appendSyncControls(container) {
   container.appendChild(el("button", {
-    class: "icon-btn", title: "Paste sync code", "aria-label": "Paste sync code",
+    class: "icon-btn", title: `Paste sync code (${PASTE_KEYS})`, "aria-label": "Paste sync code",
     html: pasteSvg(),
     onclick: (e) => { e.stopPropagation(); doPaste(); },
   }));
@@ -12063,28 +12557,37 @@ function _refreshSyncHeader() {
   if (extra) { extra.innerHTML = ""; appendSyncControls(extra); }
 }
 
-/* Settings block (under the row of buttons): a Copy / Share toggle that picks
-   which export icon the header shows. Only rendered when the device has a share
-   sheet — otherwise Copy is the only choice and there is nothing to toggle. */
-function appendSharePref(sec) {
+/* Settings block (under the row of buttons): the line that says when the
+   schedule was last synced ("Never synced" before the first time), and beside
+   it a Copy / Share toggle, as the two icons, that picks which export icon the
+   header shows. The toggle is only there when the device has a share sheet —
+   otherwise Copy is the only choice and there is nothing to toggle. */
+function appendSyncRow(sec) {
+  const row = el("div", { class: "sync-row" },
+    [el("span", { class: "sync-note" }, formatLastSync(state.lastSyncAt) || "Never synced")]);
+  sec.appendChild(row);
   if (!navigator.share) return;
-  const seg = el("div", { class: "seg" });
+  const seg = el("div", { class: "seg", role: "group", "aria-label": "Sync code button" });
   const cur = (state.exportMethod === "share") ? "share" : "copy";
-  for (const o of [{ v: "copy", label: "Copy" }, { v: "share", label: "Share" }]) {
+  for (const o of [{ v: "copy", label: "Copy the sync code", svg: copySvg() },
+                   { v: "share", label: "Share the sync code", svg: shareSvg() }]) {
     const b = el("button", {
       class: "seg-btn" + (cur === o.v ? " active" : ""), type: "button",
-    }, o.label);
+      title: o.label, "aria-label": o.label, "aria-pressed": String(cur === o.v),
+      html: o.svg,
+    });
     b.addEventListener("click", () => {
       if (state.exportMethod === o.v) return;
       state.exportMethod = o.v; saveState();
-      [...seg.children].forEach(c => c.classList.remove("active"));
-      b.classList.add("active");
+      [...seg.children].forEach(c => {
+        c.classList.remove("active"); c.setAttribute("aria-pressed", "false");
+      });
+      b.classList.add("active"); b.setAttribute("aria-pressed", "true");
       _refreshSyncHeader();
     });
     seg.appendChild(b);
   }
-  sec.appendChild(el("div", { class: "share-pref" },
-    [el("span", { class: "share-pref-label" }, "Export with"), seg]));
+  row.appendChild(seg);
 }
 
 /* =============================================================== */
@@ -12570,14 +13073,6 @@ function flashToast(msg) {
    `scope`   — the element to search for headers within.
    `bodyCls` — body class toggled when there are any headers (controls
                whether the bar is shown + reserves layout space). */
-// The bracket beside "Conflict(s)": the shape the conflict connectors draw
-// down the right of the schedule. It is a box with a top, right and bottom
-// border (see .conflict-bracket), not a drawing: a browser draws borders on
-// whole pixels, all the same width, where a scaled drawing's three lines
-// each fell differently across the pixels and came out unequal. Its spine is
-// the middle of its right border, which updateStickyHeaders lines up with
-// the connectors.
-const CONFLICT_FLAG_ICON = '<span class="conflict-bracket" aria-hidden="true"></span>';
 function updateScrollIndicatorIn(ind, scope, bodyCls) {
   // The bar is no longer shown: the list's own rows stick in its place.
   if (bodyCls) document.body.classList.remove(bodyCls);
@@ -12589,12 +13084,107 @@ function updateScrollIndicatorIn(ind, scope, bodyCls) {
    wide layout's #me-content) right as it scrolls or is redrawn:
      - how much room the day row takes at the top (--stuck-date-h), which is
        where the time row sticks;
-     - which rows are at the top (.stuck), and so are drawn over the list;
-     - on the Me schedule, "Conflict(s)" on the topmost day row while any
-       conflict connector is drawn. */
+     - which rows are at the top (.stuck), and so are drawn over the list. */
 const STUCK_KEEP = 4;   // held day rows, and time rows, kept as drawn layers
+
+/* True where a list's bar shows the day and time and the list's own rows do
+   not stick: the Sessions and Talks lists, the Me schedule, and always the
+   wide layout's Me pane (`scope` #me-content). */
+function barShowsDayTime(scope) {
+  if (scope && scope.id === "me-content") return true;
+  const b = document.body.dataset;
+  return ((b.activeTab === "sessions" || b.activeTab === "talks") && b.activeView === "list")
+      || (b.activeTab === "me" && b.activeView === "schedule");
+}
+/* The day/time block of a list's bar: the top bar's, or the Me pane header's. */
+function barDayTimeBox(scope) {
+  return scope.id === "content" ? $("#topbar-dt")
+       : scope.id === "me-content" ? $("#me-pane-dt") : null;
+}
+/* Put a day row's and a time row's text in a bar's block (`box`), with a copy
+   of the time row's expand control (which works the row's own). */
+function setBarDayTime(box, dayRow, timeRow) {
+  if (!box) return;
+  const dEl = box.querySelector(".tb-date");
+  const tEl = box.querySelector(".tb-time-text");
+  const btn = box.querySelector(".tb-toggle");
+  // The bar has little room, and the days of the week differ a lot in
+  // length, so it shows the first three letters: "Wed · Jan 6".
+  const dText = dayRow ? dayRow.textContent : "";
+  const tSpan = timeRow ? timeRow.querySelector(".th-text") : null;
+  const tText = tSpan ? tSpan.textContent : "";
+  if (dEl.textContent !== dText) dEl.textContent = dText;
+  if (tEl.textContent !== tText) tEl.textContent = tText;
+  box._timeRow = timeRow || null;
+  const from = timeRow ? timeRow.querySelector(":scope > .th-toggle") : null;
+  if (!from) { if (!btn.hidden) btn.hidden = true; btn.dataset.key = ""; return; }
+  const key = from.className + "|" + (from.getAttribute("aria-label") || "");
+  if (btn.hidden) btn.hidden = false;
+  if (btn.dataset.key !== key) {
+    btn.dataset.key = key;
+    btn.innerHTML = from.innerHTML;
+    btn.classList.toggle("disabled", from.classList.contains("disabled"));
+    btn.title = from.title;
+    btn.setAttribute("aria-label", from.getAttribute("aria-label") || "");
+  }
+}
+/* The Sessions and Talks lists and the Me schedule: say in the bar (`box`)
+   which day and time the
+   list is at, and keep the leading day and time rows above the list's start.
+   A time row hands over to the bar once it has scrolled out at the list's
+   top edge, and its day goes with it: the bar never repeats a row that is
+   still on screen, and its day and time never disagree. */
+function updateBarDayTime(scope, box) {
+  const heads = [...scope.querySelectorAll(":scope > .date-header, :scope > .time-header")];
+  if (!heads.length) { setBarDayTime(box, null, null); return; }
+  const top = scope.getBoundingClientRect().top + scope.clientTop;
+  const rects = heads.map(h => h.getBoundingClientRect());
+  const tops = rects.map(r => r.top);
+  const lead = heads[0].classList.contains("date-header") ? heads[0] : null;
+  let first = lead ? lead.nextElementSibling : null;
+  if (first && first.classList.contains("time-header")) first = first.nextElementSibling;
+  const delta = (lead && first) ? first.getBoundingClientRect().top - tops[0] : null;
+  const dateH = lead ? lead.getBoundingClientRect().height : 0;
+
+  let day = null, time = null, lastDay = null, timesDay = null;
+  heads.forEach((h, i) => {
+    if (h.classList.contains("date-header")) {
+      lastDay = h;
+      if (!day) day = h;
+    } else if (!time || rects[i].bottom <= top + 1) {
+      time = h; timesDay = lastDay;
+    }
+  });
+  if (timesDay) day = timesDay;
+  // Me has its notes and settings after the schedule: once the schedule has
+  // scrolled out at the top, the bar has no day and time to give.
+  const after = scope.querySelector(":scope > .notes-section");
+  if (after && after.getBoundingClientRect().top <= top + 1) day = time = null;
+
+  // Where a day row's rule ran, from the top bar's lower edge: the list, like
+  // a session's or talk's own view, starts there.
+  if (dateH) document.documentElement.style.setProperty("--day-rule", (3 + dateH / 2 - 0.5) + "px");
+  if (delta != null && Math.abs(delta - (scope._leadPull || 0)) > 0.75) {
+    scope._leadPull = delta;
+    scope.style.setProperty("--lead-pull", (-delta) + "px");
+  }
+  scope.style.scrollPaddingTop = "0px";
+  for (const h of heads) {
+    if (h.classList.contains("stuck") || h.classList.contains("passed"))
+      h.classList.remove("stuck", "passed");
+  }
+  setBarDayTime(box, day, time);
+}
+
 function updateStickyHeaders(scope) {
   if (!scope) return;
+  const box = barDayTimeBox(scope);
+  if (box) {
+    if (barShowsDayTime(scope)) { updateBarDayTime(scope, box); return; }
+    setBarDayTime(box, null, null);
+    scope.style.removeProperty("--lead-pull");
+    scope._leadPull = 0;
+  }
   // The rows are the list's own children, or in Find those of its results.
   const dates = [...scope.querySelectorAll(
     ":scope > .date-header, :scope > #search-results > .date-header")];
@@ -12617,16 +13207,14 @@ function updateStickyHeaders(scope) {
   const DATE_TOP = search ? search.getBoundingClientRect().bottom - top - 6 : 3;
   const dateH = dates.length ? dates[0].getBoundingClientRect().height : 0;
   const timeH = times.length ? times[0].getBoundingClientRect().height : 0;
-  const timeTop = dates.length ? DATE_TOP + dateH + 2 : DATE_TOP;
+  const dayTimeGap = parseFloat(getComputedStyle(document.documentElement)
+    .getPropertyValue("--g-gap-date-time"));
+  const timeTop = dates.length
+    ? DATE_TOP + dateH + (isFinite(dayTimeGap) ? dayTimeGap : 2) : DATE_TOP;
   const zone = top + (times.length ? timeTop + timeH : DATE_TOP + dateH) + 3;
   const dTops = dates.map(h => h.getBoundingClientRect().top);
   const tTops = times.map(h => h.getBoundingClientRect().top);
   const bg = getComputedStyle(scope).backgroundColor;
-  // (The overlay says how many conflicts there are: a long schedule draws
-  // only those near the screen.)
-  const conflictOverlay = scope.querySelector("#me-conflict-connectors");
-  const conflicts = conflictOverlay
-    ? (+conflictOverlay.getAttribute("data-conflicts") || 0) : 0;
 
   scope.style.setProperty("--stuck-date-top", (DATE_TOP - padTop) + "px");
   // Where a day row's rule runs, from the list's top edge: the row's middle.
@@ -12635,13 +13223,6 @@ function updateStickyHeaders(scope) {
     document.documentElement.style.setProperty("--day-rule", (DATE_TOP + dateH / 2 - 0.5) + "px");
   scope.style.setProperty("--stuck-date-h", (timeTop - padTop) + "px");
   scope.style.setProperty("--stuck-cover", search ? "4px" : "12px");
-  // The middle of the band between the day's rule and the first bubble under
-  // the time row (a bubble starts its top margin below the row), from the day
-  // row's top. With no time rows, the day row's own middle.
-  const firstBubble = scope.querySelector(".bubble");
-  const bubbleGap = firstBubble ? parseFloat(getComputedStyle(firstBubble).marginTop) || 0 : 5;
-  const stuckMid = times.length
-    ? (dateH / 2 + (timeTop - DATE_TOP) + timeH + bubbleGap) / 2 : dateH / 2;
   if (bg && bg !== "rgba(0, 0, 0, 0)" && bg !== "transparent") {
     scope.style.setProperty("--stuck-bg", bg);
   } else {
@@ -12663,47 +13244,6 @@ function updateStickyHeaders(scope) {
   };
   hold(dates, dTops);
   hold(times, tTops);
-
-  // The topmost day row: the last one that has reached the top, else the first.
-  let cur = dates[0] || null;
-  dates.forEach((h, i) => { if (dTops[i] <= top + DATE_TOP + 1) cur = h; });
-  for (const h of dates) {
-    if (h === cur && conflicts) continue;
-    const old = h.querySelector(".conflict-flag");
-    if (old) { old.remove(); h.classList.remove("has-flag"); }
-  }
-  if (!cur || !conflicts) return;
-  let flag = cur.querySelector(".conflict-flag");
-  const word = conflicts > 1 ? "Conflicts" : "Conflict";
-  if (!flag || flag.dataset.word !== word) {
-    if (flag) flag.remove();
-    flag = el("span", { class: "conflict-flag", "data-word": word,
-                        html: word + CONFLICT_FLAG_ICON });
-    cur.appendChild(flag);
-    cur.classList.add("has-flag");
-  }
-  // Put the bracket's spine where the conflict connectors run: in the list's
-  // right padding, 6 px out from the bubbles (drawMeConnectorTree's outer
-  // column), or 2 px inside them when the padding is too narrow for that.
-  // The list's clientWidth leaves out its scrollbar, as the connectors do.
-  const icon = flag.querySelector(".conflict-bracket");
-  if (icon) {
-    icon.style.marginRight = "";
-    const padR = parseFloat(getComputedStyle(scope).paddingRight) || 0;
-    const spineX = scope.clientWidth - padR + (padR >= 9 ? 6 : -2);
-    const left = scope.getBoundingClientRect().left + scope.clientLeft;
-    const ir = icon.getBoundingClientRect();
-    const spineW = parseFloat(getComputedStyle(icon).borderRightWidth) || 0;
-    const now = ir.right - left - spineW / 2;
-    // To the nearest pixel of the screen, which is finer than a CSS pixel
-    // on a phone.
-    const dpr = window.devicePixelRatio || 1;
-    icon.style.marginRight = `${Math.round((now - spineX) * dpr) / dpr}px`;
-  }
-  // Centre the word on the band. Its letters sit a little below the middle
-  // of its line box, which the 0.05em makes up for.
-  const em = parseFloat(getComputedStyle(flag).fontSize) || 12;
-  flag.style.top = Math.round(stuckMid - flag.offsetHeight / 2 - 0.05 * em) + "px";
 }
 
 /* Set `el`'s text to `full`, but fall back to `short` if `full` can't fit on
@@ -12849,14 +13389,15 @@ function scrollParentOf(node) {
 
 /* Redraw every connector overlay after a text-size change. --fs is pure CSS,
    so the text reflows on its own; only the absolutely-positioned connector
-   SVGs (which are measured against live geometry) need repainting. We can't
-   draw synchronously here: the calc(px * var(--fs)) reflow — and any web-font
-   reflow it triggers — isn't settled in the same tick, so a synchronous draw
-   measures stale positions (the bug where connectors land in odd spots, or a
-   stale tall overlay leaves phantom empty space, until the 60s periodic
-   render() corrects it). Instead we draw on the SETTLED layout via the same
-   double-rAF the render path uses, then a short deferred catch for late
-   reflow.
+   SVGs (which are measured against live geometry) need repainting.
+
+   stepFontScale draws them once itself, in the step that changes the size, so
+   that the first frame shown at the new size has them in place. What is here
+   comes after that and catches what was not settled yet (a late reflow, a
+   windowed list laid out again): a draw on the settled layout via the same
+   double-rAF the render path uses, then a short deferred one. These two alone
+   are not enough: until the first of them runs, the old lines stand over the
+   new layout, for a quarter of a second on a slow phone.
 
    We call ALL THREE left-context drawers (each is a no-op when its view
    isn't showing) plus the wide-screen right pane — matching the render path
@@ -12930,6 +13471,12 @@ function stepFontScale(dir, btn) {
   // Author-name abbreviation in talk bylines is width/zoom dependent; the
   // --fs reflow above can change whether a byline fits, so re-evaluate them.
   refitAllBylines();
+  // A notes box is as tall as its text, in px, so it is fitted again.
+  document.querySelectorAll(".notes-section textarea").forEach(_autosizeNotes);
+  // The connectors, now: they measure the layout as it stands at the new size
+  // (measuring forces it), so no frame is shown with the old lines over the
+  // new layout. Before the button is anchored, as they can move rows.
+  redrawAllConnectors();
 
   // Reading getBoundingClientRect forces a synchronous layout, so the new
   // position reflects the reflowed text in this same tick — no rAF needed.
@@ -13135,8 +13682,6 @@ function renderMePane() {
   // Export/Import sync controls live in the pane header. Rebuilt each render
   // so they stay wired after DOM swaps. Same builder the Me tab's top-bar
   // extras use (appendSyncControls).
-  const sync = $("#me-pane-sync");
-  if (sync) sync.textContent = formatLastSync(state.lastSyncAt);
   // Collapse the pane title to "Me" if "My Schedule" can't fit on one line
   // (high zoom, or the pane dragged narrow) rather than wrapping.
   fitTitle($(".me-pane-title"), "My Schedule", "Me");
@@ -14388,6 +14933,7 @@ function render() {
 
   // Types-panel + indicator are layout-dependent, so refresh after DOM swap.
   refreshTypesPanel();
+  noteScrollbarRoom();
   updateScrollIndicator();
   // On a Talk/Session detail (wide only), make sure the keyboard cursor lands on
   // a real item: keep it when it's already one of this view's items — the bubble
@@ -14447,8 +14993,7 @@ function render() {
       drawSessionDetailConnectors();
       // Inline-expansion elbows on the Sessions list (no-op elsewhere).
       drawSessionListConnectors();
-      // After the connectors: the bar's "Conflict" reads the marks
-      // drawMeConnectors just set.
+      // After the connectors, which can move rows.
       updateScrollIndicator();
     });
   });
@@ -14577,7 +15122,10 @@ function _pushNav() {
 // that aren't a forward step (Home/reset pops to root), so a later Back/Forward
 // never restores a now-stale view from this position.
 function _replaceNav() {
-  try { history.replaceState({ fcaIdx: _navIdx, fcaSnap: _navSnapshot() }, ""); }
+  const st = { fcaIdx: _navIdx, fcaSnap: _navSnapshot() };
+  // The + menu that was open on this view as it is left (see openAddMenu).
+  if (_menuNote) { st.fcaMenu = _menuNote; _menuNote = null; }
+  try { history.replaceState(st, ""); }
   catch (_) {}
 }
 
@@ -14700,6 +15248,22 @@ function canGoBack() {
 
 window.addEventListener("popstate", (e) => {
   const st = e.state;
+  // Back (or Forward) with a + menu open closes the menu and nothing else:
+  // the step the browser has already taken is taken back, and the popstate
+  // of that return, which lands where the app already is, is passed over.
+  if (_menuBackUndo) {
+    const mine = Date.now() - _menuBackUndo < 1500;
+    _menuBackUndo = 0;
+    if (mine) return;
+  }
+  if (_addMenu && !_exiting) {
+    closeAddMenu();
+    const wasForward = st && typeof st.fcaIdx === "number" && st.fcaIdx > _navIdx;
+    _menuBackUndo = Date.now();
+    try { if (wasForward) history.back(); else history.forward(); }
+    catch (_) { _menuBackUndo = 0; }
+    return;
+  }
   // "Next stop is off the app" — either the guard sentinel we planted at
   // startup (the normal case), OR an entry whose state doesn't look like
   // one of ours at all (no fcaIdx and not fcaGuard). The second case is
@@ -14721,6 +15285,9 @@ window.addEventListener("popstate", (e) => {
   }
   _navIdx = st.fcaIdx;
   _applyNavSnapshot(st.fcaSnap);
+  // Back to a view that was left through its + menu: the menu is open again.
+  // Once only; the note comes off the entry.
+  if (st.fcaMenu) { _replaceNav(); reopenAddMenu(st.fcaMenu); }
 });
 
 /* Confirmation shown when a device/browser Back would leave the app (we've landed
@@ -15912,6 +16479,15 @@ document.addEventListener("keyup", (e) => {
 // snapshot, and a Forward can redo it). Only call history.back() when we own an
 // entry behind us; otherwise (e.g. restored state with no seeded entry) pop
 // directly so the button can never accidentally leave the app.
+document.querySelectorAll(".bar-dt").forEach(box => {
+  box.querySelector(".tb-toggle").addEventListener("click", (e) => {
+    e.stopPropagation();
+    const from = box._timeRow && box._timeRow.querySelector(":scope > .th-toggle");
+    if (from) from.click();
+    requestAnimationFrame(updateScrollIndicator);
+  });
+});
+
 $("#back-btn").addEventListener("click", () => {
   // The mouse Back affordance disengages the keyboard selection (no ring).
   triggerBack(false);
@@ -16124,9 +16700,35 @@ function toggleDebugOverlay() {
 
 // the Me-pane connector tree on any width change while wide, since the
 // SVG geometry depends on the pane's width. A debounce keeps drags cheap.
+/* Whether the list's scrollbar takes room beside it (a styled or a classic
+   scrollbar) or floats over it (most phones' own): see html.sb-room. */
+function noteScrollbarRoom() {
+  const root = document.documentElement;
+  const takesRoom = (el) => !!el && el.offsetWidth - el.clientWidth > 1;
+  const c = $("#content");
+  root.classList.toggle("sb-room", takesRoom(c));
+  root.classList.toggle("sb-room-me", takesRoom($("#me-content")));
+  // How far the list's bubbles stand in from its right edge (read after the
+  // classes above, which change the padding): see .icon-btn.over-plus.
+  if (c) {
+    const inset = c.offsetWidth - c.clientWidth + (parseFloat(getComputedStyle(c).paddingRight) || 0);
+    root.style.setProperty("--list-inset-r", inset.toFixed(2) + "px");
+  }
+  // On the Sessions list, the + column's own distance from the bar's right
+  // edge (--plus-edge-r), from a + that is on the page.
+  const bar = $("#topbar");
+  const plus = (c && bar && state.activeTab === "sessions" && currentTopView() === "list")
+    ? c.querySelector(".bubble .schedule-btn") : null;
+  if (plus) {
+    const edge = bar.getBoundingClientRect().right - plus.getBoundingClientRect().right;
+    if (edge > 0 && edge < 80) root.style.setProperty("--plus-edge-r", edge.toFixed(3) + "px");
+  }
+}
+
 let _wasWide = isWide();
 let _resizeTimer = null;
 window.addEventListener("resize", () => {
+  noteScrollbarRoom();
   const nowWide = isWide();
   if (nowWide !== _wasWide) {
     _wasWide = nowWide;
@@ -16147,6 +16749,7 @@ window.addEventListener("resize", () => {
   // resize listener above; nothing more to do here.
 }, { passive: true });
 
+noteScrollbarRoom();
 applyMeWidth();
 applyFontScale();   // restore the saved text-size multiplier before first paint
 initMeResize();
@@ -16397,6 +17000,97 @@ def minify_html(template: str) -> str:
     # Collapse runs of blank lines left by stripping.
     template = re.sub(r"\n[ \t]*\n(?:[ \t]*\n)+", "\n\n", template)
     return template
+
+
+def _ensure_minifier():
+    """Import and return the `minify` module (the tdewolff-minify package),
+    installing it on the fly if it isn't already available, as _ensure_pypdf
+    does for its own. Only a ready-built file is accepted: the package's
+    source needs a compiler toolchain, and a failed compile is slower and
+    louder than doing without. Returns None when the module can't be had;
+    the caller then leaves the code as it is."""
+    import importlib
+    try:
+        mod = importlib.import_module("minify")
+    except ImportError:
+        mod = None
+    except Exception as e:                                # noqa: BLE001
+        print(f"[minify] the code minifier would not load ({e}); "
+              "building without that step (a slightly larger app).")
+        return None
+    if mod is None:
+        print("[minify] tdewolff-minify not installed - installing it now "
+              "(shrinks the app's script and styles) ...")
+        try:
+            subprocess.check_call(
+                [sys.executable, "-m", "pip", "install", "--quiet",
+                 "--only-binary=:all:", "tdewolff-minify"])
+            importlib.invalidate_caches()
+            mod = importlib.import_module("minify")
+        except Exception as e:                            # noqa: BLE001
+            print(f"[minify] could not install tdewolff-minify ({e}); "
+                  "building without that step (a slightly larger app).")
+            return None
+    if not (callable(getattr(mod, "string", None))
+            and callable(getattr(mod, "config", None))):
+        print("[minify] another module named `minify` is installed, not "
+              "tdewolff-minify; building without that step.")
+        return None
+    return mod
+
+
+def minify_code(template: str) -> str:
+    """Minify the body of every <script> and <style> block of the TEMPLATE
+    (pre-data-splice): whitespace, syntax, and the names of local variables
+    and parameters. The markup between the blocks is left alone. Returns the
+    template unchanged when the minifier can't be had (see _ensure_minifier).
+
+    A block is kept as it was if the minifier fails on it, if a closing tag
+    turned up inside its result, or if a placeholder token (__DATA_INIT__)
+    was lost or repeated: each would break the page or the splices that
+    follow, and an unminified block is only larger."""
+    minifier = _ensure_minifier()
+    if minifier is None:
+        return template
+    try:
+        minifier.config({"js-keep-var-names": False,
+                         "js-version": MINIFY_JS_VERSION})
+    except Exception as e:                                # noqa: BLE001
+        print(f"[minify] the code minifier refused its settings ({e}); "
+              "building without that step.")
+        return template
+    opening = re.compile(r"<(script|style)>")
+    token = re.compile(r"__[A-Z][A-Z_]*__")
+    out, pos = [], 0
+    while True:
+        # Each block is skipped whole once handled, so a "<style>" inside the
+        # script's own strings is never taken for a block.
+        m = opening.search(template, pos)
+        if not m:
+            break
+        kind = m.group(1)
+        end = template.find(f"</{kind}>", m.end())
+        if end == -1:
+            break
+        body = template[m.end():end]
+        try:
+            new = minifier.string(
+                "application/javascript" if kind == "script" else "text/css",
+                body)
+        except Exception as e:                            # noqa: BLE001
+            print(f"[minify] a <{kind}> block could not be minified ({e}); "
+                  "left as it was.")
+            new = body
+        if (f"</{kind}" in new.lower()
+                or sorted(token.findall(new)) != sorted(token.findall(body))):
+            print(f"[minify] a minified <{kind}> block failed its checks; "
+                  "left as it was.")
+            new = body
+        out.append(template[pos:m.end()])
+        out.append(new)
+        pos = end
+    out.append(template[pos:])
+    return "".join(out)
 
 
 def _ensure_pypdf():
@@ -17611,19 +18305,32 @@ def main() -> None:
 
     template = HTML_TEMPLATE.replace("__DECODER_BLOCK__", decoder_block)
 
-    # Minify the TEMPLATE (comments only), before the DATA payload is spliced
-    # in, so the comment stripper never sees the conference data and only the
-    # tiny placeholder tokens remain to fill. No-op when MINIFY is False.
+    # The wide/narrow breakpoints are build constants, not conference data.
+    # They go in first, so that the code minifier below is given real media
+    # queries and not placeholder tokens.
+    template = (template
+                .replace("__WIDE_QUERY__", WIDE_QUERY)
+                .replace("__NARROW_QUERY__", NARROW_QUERY))
+
+    # Minify the TEMPLATE, before the DATA payload is spliced in, so neither
+    # step ever sees the conference data and only the tiny placeholder tokens
+    # remain to fill: comments first, then (MINIFY_CODE) the code itself.
+    # No-op when MINIFY is False.
     if MINIFY:
         before = len(template)
         template = minify_html(template)
         print(f"[minify] template {before:,} -> {len(template):,} bytes "
               f"({100 * (before - len(template)) / before:.1f}% smaller).")
+        if MINIFY_CODE:
+            before = len(template)
+            template = minify_code(template)
+            if len(template) != before:
+                print(f"[minify] code {before:,} -> {len(template):,} bytes "
+                      f"({100 * (before - len(template)) / before:.1f}% "
+                      "smaller).")
 
-    # Resolve the wide/narrow breakpoint placeholders, then splice DATA last.
-    html = (template
-            .replace("__WIDE_QUERY__", WIDE_QUERY)
-            .replace("__NARROW_QUERY__", NARROW_QUERY))
+    # Splice DATA last.
+    html = template
     html = html.replace(
         "__BODY_DATA__",
         ' data-empty-style="hatch"' if SESSIONS_EMPTY_HATCHING else "")

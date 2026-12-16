@@ -72,7 +72,7 @@ Imra America, Inc.	IMRA
 Indian Institute of Science Education and Research Bhopal	IISc Bangalore
 Institut National de la Recherche Scientifique (INRS)	INRS
 Institute of High Pressure Physics, Polish Academy of Sciences	Polish Academy
-Institute of Physics – Pontifical Catholic University of CHILE	Institute of Physics – Pontifical Catholic
+Institute of Physics – Pontifical Catholic University of CHILE	Católica de Chile
 Institute of PostLED Photonics, Tokushima University	Tokushima
 Institute of Science Tokyo	Tokyo Tech
 Ioffe Institute	Ioffe
@@ -102,7 +102,7 @@ National Institute of Information and Communications Technology	NICT
 National Key Laboratory of Science and Technology on Vacuum Electronics, School of Electronic Science	National Key Laboratory of Science and Technology on Vacuum Electronics
 National Korea Maritime & Ocean University	Maritime Port Authority
 National Physical Laboratory, London, United Kingdom	NPL UK
-National Sun Yat-sen University	Sun Yat-sen
+National Sun Yat-sen University	NSYSU
 National Taiwan University	NTU Taiwan
 National Tsing Hua University	NTHU
 National Tsing Hua University, Hsinchu City	NTHU
@@ -118,8 +118,8 @@ Osaka University	Osaka
 Osaka university	Osaka
 Otemon Gakuin University	Otemon Gakuin
 Philipps-University Marburg	Philipps
-Physikalisch Techniche Bundesanstalt	Physikalisch Techniche Bundesanstalt
-Physikalisch Technische Bundesanstalt, Germany	Physikalisch Technische Bundesanstalt
+Physikalisch Techniche Bundesanstalt	PTB
+Physikalisch Technische Bundesanstalt, Germany	PTB
 Physikalisch-Technische Bundesanstalt	PTB
 Physikalisch-Technische Bundesanstalt Berlin	PTB
 Princeton University	Princeton
@@ -149,7 +149,7 @@ Sorbonne University	Sorbonne
 Stanford University, SLAC	SLAC
 Stony Brook University	SUNY Stony Brook
 TU Darmstadt	TU Darmstadt
-TYDEX, LLC	TYDEX
+TYDEX, LLC	Tydex
 Tata Institute of Fundamental Research, Hyderabad	TIFR
 Technical University of Denmark	DTU
 Technische Universität Braunschweig	TU Braunschweig
@@ -166,8 +166,8 @@ UCSD, USA	UCSD
 UMKC	UMKC
 Universitat Politècnica de Catalunya	UPC
 Universitat Politècnica de Catalunya (UPC)	UPC
-University at Buffalo	at Buffalo
-University at Buffalo, SUNY	at Buffalo
+University at Buffalo	SUNY Buffalo
+University at Buffalo, SUNY	SUNY Buffalo
 University of Arkansas	Arkansas
 University of Bern	Bern
 University of California Los Angeles	UCLA
@@ -200,7 +200,7 @@ University of Victoria	Victoria
 University of Warwick	Warwick
 University of Wisconsin-Madison	Wisconsin
 University of Wollongong	Wollongong
-University of warwick	warwick
+University of warwick	Warwick
 Unversity of Elctronic Science and Technology of China	Unversity of Elctronic Science and Technology of China
 Utsunomiya University	Utsunomiya
 Vanderbilt University	Vanderbilt

@@ -9,14 +9,14 @@ Austrian Institute of Technology	AIT
 Aylight	Aylight
 Beihang University	Beihang
 Beihang university	Beihang
-Beijing University of Posts & Telecom	Beijing
+Beijing University of Posts & Telecom	BUPT
 Beijing University of Posts and Telecommunications	BUPT
 Ben-Gurion University of the Negev	Ben-Gurion
 C2N	C2N Paris-Saclay
 C2N-CNRS	CNRS
 CCRAFT	CCRAFT
-CEA LETI	CEA LETI
-CEA Leti	CEA Leti
+CEA LETI	CEA-Leti
+CEA Leti	CEA-Leti
 CEA-LETI	CEA-Leti
 CEA-Leti	CEA-Leti
 CNRS	CNRS
@@ -29,7 +29,7 @@ Caltech	Caltech
 Cardiff University	Cardiff
 Casmir Institute	Casmir Institute
 Celare Quantum Communication	Celare Quantum Communication
-Center for Interdisciplinary Research And Innovation	Center for Interdisciplinary Research And Innovation
+Center for Interdisciplinary Research And Innovation	Center for Interdisciplinary Research and Innovation
 Center for Interdisciplinary Research and Innovation	Center for Interdisciplinary Research and Innovation
 Center for Interdisciplinary Research and Innovation (CIRI)	CIRI
 Centre National Recherche Scientifique	Centre National Recherche Scientifique
@@ -67,7 +67,7 @@ Department of Physics - Aristoteleio Panepistimio Thessalonikis	Thessaloniki
 Department of Physics, College of Science and Humanities, Shaqra University, Shaqra, Kingdom of Saudi Arabia	Shaqra
 Deutsches Elektronen-Synchrotron	DESY
 Dublin City University	Dublin City
-EMPA	EMPA
+EMPA	Empa
 EPFL	EPFL
 ETH	ETH Zürich
 ETH Zurich	ETH Zürich
@@ -81,7 +81,7 @@ Eindhoven University of Technology	TU Eindhoven
 Enlightra	Enlightra
 FEMTO-ST	FEMTO-ST
 Faculty of Electrical Engineering, University of Ljubljana	Ljubljana
-Femto-ST	Femto-ST
+Femto-ST	FEMTO-ST
 Femtoprint	Femtoprint
 Ferdinand-Braun-Institut (FBH)	FBH
 Fields at Work GmbH	Fields at Work
@@ -106,7 +106,7 @@ IBM Research Europe - Zurich	IBM
 IBM Zurich	IBM
 IDLab, Department of Information Technology, Ghent University - imec	imec
 IHP	IHP
-III V Lab	III V Lab
+III V Lab	III-V Lab
 III-V Lab	III-V Lab
 IMEC	imec
 IMT Bucharest	IMT Bucharest
@@ -127,8 +127,8 @@ Institute of Chemical Physics	Institute of Chemical Physics
 Institute of Southwestern Communication	Institute of Southwestern Communication
 Instituto de Investigación en Ingeniería de Aragón (I3A), Universidad de Zaragoza	Zaragoza
 International Iberian Nanotech Lab	International Iberian Nanotech Lab
-Interuniversity Microelectronics Center	Interuniversity Microelectronics Center
-Interuniversity Microelectronics Centre	Interuniversity Microelectronics Centre
+Interuniversity Microelectronics Center	imec
+Interuniversity Microelectronics Centre	imec
 Jet Propulsion Laboratory	JPL
 KOREA ADVANCED MATERIALS Co., Ltd	KOREA ADVANCED MATERIALS
 KTH Royal Institute of Technology	KTH
@@ -213,7 +213,7 @@ Q.ANT GmbH	QANT
 QphoX	QphoX
 QuEra	QuEra
 Queen's University	Queen’s
-Queen’s University Belfast	Queen’s
+Queen’s University Belfast	Queen’s Belfast
 RMIT University	RMIT
 RWTH Aachen University	RWTH Aachen
 Republic of Korea Navy	Republic of Korea Navy

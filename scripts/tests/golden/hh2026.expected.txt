@@ -1,5 +1,5 @@
 ATLANT 3D, DENMARK	ATLANT 3D
-ATLANT3D, DENMARK	ATLANT3D
+ATLANT3D, DENMARK	ATLANT 3D
 AkriVita Inc., USA	AkriVita
 Alleima, USA	Alleima
 Analog Devices, USA	Analog Devices
@@ -9,7 +9,7 @@ BQL Healthcare USA Inc.	BQL Healthcare USA
 Berkeley Sensor and Actuator Center, USA	Berkeley Sensor and Actuator Center
 Binghamton University, USA	Binghamton
 Blackrock Neurotech, USA	Blackrock Neurotech
-CEA Leti., Grenoble, FRANCE	CEA Leti
+CEA Leti., Grenoble, FRANCE	CEA-Leti
 CEA-Leti, FRANCE	CEA-Leti
 CEA-Leti, Grenoble, FRANCE	CEA-Leti
 California NanoSystems Institute, Los Angeles, USA	California NanoSystems Institute
@@ -26,7 +26,7 @@ ETH Zürich, SWITZERLAND	ETH Zürich
 EV Group, USA	EV Group
 Ecole Polytechnique Fédérale de Lausanne, SWITZERLAND	EPFL
 Edwards Life Sciences, USA	Edwards Life Sciences
-Edwards Lifesciences, USA	Edwards Lifesciences
+Edwards Lifesciences, USA	Edwards Life Sciences
 Emory University, USA	Emory
 EngeniusMicro, LLC, USA	EngeniusMicro
 Evatec AG, SWITZERLAND	Evatec
@@ -133,7 +133,7 @@ University of Michigan, USA	Michigan
 University of Minnesota, Minneapolis, USA	Minnesota
 University of Minnesota, St. Paul	Minnesota
 University of Minnesota, USA	Minnesota
-University of North Carolina, Charlotte, USA	NC State
+University of North Carolina, Charlotte, USA	UNC Charlotte
 University of Pennsylvania, USA	UPenn
 University of Rhode Island, USA	Rhode Island
 University of Southern California, USA	USC
@@ -145,4 +145,4 @@ UpNano US, Inc., USA	UpNano US
 VTT Technical Research Centre of Finland, FINLAND	VTT
 Vectorious Medical, ISRAEL	Vectorious Medical
 Virginia Tech, USA	Virginia Tech
-York University, CANADA	York
+York University, CANADA	York Canada

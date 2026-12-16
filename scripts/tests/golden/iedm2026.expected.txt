@@ -57,8 +57,8 @@ ETH Zurich	ETH Zürich
 Electrical Engineering and Computer Sciences, University of California, Berkeley	UC Berkeley
 Electrical Engineering, Stanford University	Stanford
 Electrical and Computer Engineering, University of Waterloo	Waterloo
-Electronic and Information Engineering, Westlake University	Electronic and Information Engineering
-Electronics Engineering, Kyungpook National University	Electronics Engineering
+Electronic and Information Engineering, Westlake University	Westlake
+Electronics Engineering, Kyungpook National University	Kyungpook National
 Elmore Family School of Electrical and Computer Engineering, Purdue University	Purdue
 Enkris Semiconductor Inc.	Enkris Semiconductor
 FZ Julich	FZ Julich
@@ -127,7 +127,7 @@ Konan University	Konan
 Kookmin University	Kookmin
 Korea Advanced Institute of Science and Technology (KAIST)	KAIST
 Korea Institute of Science and Technology	KIST
-Korea University	Korea
+Korea University	Korea Univ
 Kyoto University	Kyoto
 Kyung Hee University	Kyung Hee
 Kyungpook National University	Kyungpook National
@@ -136,9 +136,9 @@ Lam Research	Lam Research
 Lawrence Berkeley National Laboratory	LBNL
 MIT	MIT
 MIT Lincoln Lab	MIT Lincoln Lab
-Macronicx	Macronicx
+Macronicx	Macronix
 Macronix	Macronix
-Macronix International Co., Ltd.	Macronix International
+Macronix International Co., Ltd.	Macronix
 Marvell	Marvell
 Marvell Semiconductor	Marvell
 Massachusetts Institute of Technology	MIT
@@ -148,7 +148,7 @@ Micron	Micron
 Micron Technology, Inc.	Micron Technology
 More Than Moore	More Than Moore
 NASA Glenn Research Center	NASA
-NEXSTROM PTE. LTD.	NEXSTROM
+NEXSTROM PTE. LTD.	Nexstrom
 NTT, Inc.	NTT
 NYCU	NYCU
 NaMLab gGmbH	NaMLab gGmbH
@@ -169,7 +169,7 @@ National Institutes of Applied Research	National Institutes of Applied Research
 National Key Laboratory of Advanced Micro and Nano Manufacture Technology, Shanghai Jiao Tong University	SJTU
 National Key Laboratory of Solid-State Microwave Devices and Circuits	National Key Laboratory of Solid-State Microwave Devices and Circuits
 National Semiconductor Translation and Innovation Centre (NSTIC)	NSTIC Singapore
-National Sun Yat-sen University	Sun Yat-sen
+National Sun Yat-sen University	NSYSU
 National Synchrotron Radiation Research Center	National Synchrotron Radiation Research Center
 National Taiwan University	NTU Taiwan
 National Tsing Hua Univ.	NTHU
@@ -197,7 +197,7 @@ Politecnico di Milano	PoliMi
 Purdue University	Purdue
 QSI	QSI
 QUOBLY	QUOBLY
-Qianyuan Laboratory	NYU
+Qianyuan Laboratory	Qianyuan Laboratory
 Qorvo, Inc.	Qorvo
 QuEra Computing Inc.	QuEra
 Qualcomm	Qualcomm
@@ -206,8 +206,8 @@ RWTH Aachen University	RWTH Aachen
 Rapidus	Rapidus
 Riken	RIKEN
 Ritsumeikan University	Ritsumeikan
-SK Hynix	SK Hynix
-SK Hynix America	SK Hynix America
+SK Hynix	SK hynix
+SK Hynix America	SK hynix
 SK hynix	SK hynix
 STMicroelectronics	STMicro
 SUSS MicroTec Solutions Gmbh	SUSS MicroTec Solutions

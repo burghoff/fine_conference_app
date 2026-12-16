@@ -1,7 +1,7 @@
 C2N	C2N Paris-Saclay
 CNRS - Université Montpellier	IES Montpellier
 CNST@PoliMi	CNST@PoliMi
-EMPA	EMPA
+EMPA	Empa
 EPFL	EPFL
 ETH Zürich	ETH Zürich
 Harvard University	Harvard
@@ -9,7 +9,7 @@ IEMN	IEMN
 INO	CNR-INO
 IR Sweep	IR Sweep
 NTU	NTU Singapore
-Nanoplus GmbH	Nanoplus
+Nanoplus GmbH	nanoplus
 SNS Nest	SNS Nest
 Shanghai Institute of Technical Physics	Shanghai Institute of Technical Physics
 TUW	TU Vienna

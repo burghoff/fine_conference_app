@@ -27,7 +27,7 @@ AIST, Tsukuba, Ibaraki, Japan	AIST Japan
 AISt	AIST Japan
 AMCL Optical Lab, Architecture Design Technology Solutions, Intel Corporation, Chandler, AZ, United States	Intel
 ARC Center of Excellence for Transformative Meta-Optical Systems (TMOS), Department of Electronic Materials Engineering, Research School of Physics, Australian National University, Canberra, ACT, Australia	TMOS
-ARC Centre of Excellence QUBIC, IBMD, School of Physical and Mathematical Science, University of Technology Sydney, Sydney, NSW, Australia	IBM
+ARC Centre of Excellence QUBIC, IBMD, School of Physical and Mathematical Science, University of Technology Sydney, Sydney, NSW, Australia	UTS Sydney
 ARC Centre of Excellence in Optical Microcombs for Breakthrough Science	COMBS Australia
 ARC Centre of Excellence in Optical Microcombs for Breakthrough Science (COMBS)	COMBS Australia
 ARC Centre of Excellence in Optical Microcombs for Breakthrough Science (COMBS), Clayton, ACT, Australia	COMBS Australia
@@ -97,8 +97,8 @@ Ambition Photonics Inc., Tokyo, Japan	Ambition Photonics
 Amentum	Amentum
 Amentum, Chantilly, VA, United States	Amentum
 Amentum, Washington, DC, United States	Amentum
-American University	American
-American University, Washington, DC, DC, United States	American
+American University	American Univ
+American University, Washington, DC, DC, United States	American Univ
 Amplitude Laser	Amplitude Laser
 Amplitude Laser, Pessac, France	Amplitude Laser
 Andrew and Erna Viterbi Department of Electrical & Computer Engineering, Technion, Haifa, Israel	Technion
@@ -164,8 +164,8 @@ Australian Research Council (ARC) Centre of Excellence in Optical Microcombs for
 Australian Research Council (ARC) Centre of Excellence in Optical Microcombs for Breakthrough Science (COMBS), Melbourne, VIC, Australia	COMBS Australia
 Australian Research Council (ARC) Industrial Transformation Training Centre in Surface Engineering for Advanced Materials (SEAM), RMIT University	RMIT
 Australian Research Council (ARC) Industrial Transformation Training Centre in Surface Engineering for Advanced Materials (SEAM), RMIT University, Melbourne, VIC, Australia	RMIT
-Australian Research Council CoE QUBIC, IBMD, MaPS, University of Technology	IBM
-Australian Research Council CoE QUBIC, IBMD, MaPS, University of Technology, Sydney, NSW, Australia	IBM
+Australian Research Council CoE QUBIC, IBMD, MaPS, University of Technology	University of Technology
+Australian Research Council CoE QUBIC, IBMD, MaPS, University of Technology, Sydney, NSW, Australia	UTS Sydney
 Australian Research Council, Centre of Excellence for Gravitational Wave (OzGrav)	OzGrav
 Australian Research Council, Centre of Excellence for Gravitational Wave (OzGrav), Adelaide, SA, Australia	OzGrav
 Avirata Defence Systems	Avirata Defence Systems
@@ -474,11 +474,11 @@ China Mobile Xiong’an Information and Communication Technology Co., Ltd., Baod
 China Telecom Research Institute	China Telecom Research Institute
 China Telecom Research Institute, Beijing, China	China Telecom Research Institute
 China Telecom Research Institute, Shanghai, China	China Telecom Research Institute
-China University of Geosciences	China
-China University of Geosciences, Wuhan	China
-China University of Geosciences, Wuhan, China	China
-China University of Geosciences, Wuhan, Wuhan, China	China
-China University of Petroleum (Beijing)	China
+China University of Geosciences	CUG
+China University of Geosciences, Wuhan	CUG
+China University of Geosciences, Wuhan, China	CUG
+China University of Geosciences, Wuhan, Wuhan, China	CUG
+China University of Petroleum (Beijing)	CUP Beijing
 Chinese Academic of Science	CAS
 Chinese Academic of Science, Shanghai, China	CAS
 Chinese Academy of Science	CAS
@@ -538,7 +538,7 @@ Coherent, Inc., New Haven, CT, United States	Coherent
 Coherent, Milmont, CA, United States	Coherent
 Coherent, Santa Clara, CA, United States	Coherent
 Collaborative Innovation Center of Extreme Optics, Shanxi University, Taiyuan, Shanxi, China	Shanxi
-College of Artificial Intelligence, China University of Petroleum (Beijing), Beijing, China	China
+College of Artificial Intelligence, China University of Petroleum (Beijing), Beijing, China	CUP Beijing
 College of Computing, Data Science, and Society, University of California, Berkeley, Berkeley, CA, United States	UC Berkeley
 College of Electronic and Information Engineering, Nanjing University of Aeronautics and Astronautics, Nanjing, China	Nanjing Aeronautics & Astronautics
 College of Future Information Technology, Fudan University, Shanghai, China	Fudan
@@ -593,7 +593,7 @@ Cornell University, Ithaca, NY, United States	Cornell
 Corning Inc.	Corning
 Corning Inc., Painted Post, NY, United States	Corning
 Cruise LLC	Cruise
-Cruise LLC, San Francisco, CA, United States	Cisco
+Cruise LLC, San Francisco, CA, United States	Cruise
 Cycle GmbH	Cycle
 Cycle GmbH, Hamburg, Germany	Cycle
 Czech Technical University in Prague	Czech TU Prague
@@ -643,7 +643,7 @@ Defence Research and Development Canada research centres, Quebec, QC, Canada	DRD
 Delaware State University	Delaware State
 Delft University of Technology	TU Delft
 Delft University of Technology, Delft, Netherlands	TU Delft
-Dep. de Fisica, Universitat Politecnica Catalunya, Barcelona, Spain	Dep de Fisica
+Dep. de Fisica, Universitat Politecnica Catalunya, Barcelona, Spain	Politecnica Catalunya
 Deparment of Electrical Engineering, National Chung Hsing University, Taichung, Taiwan	National Chung Hsing
 Deparment of Photonics, National Cheng Kung University, Tainan, Taiwan	NCKU
 Deparment of electrical engineering and information, University of Pavia, Pavia, Italy	Pavia
@@ -821,7 +821,7 @@ Department of Mechanical Engineering, University of Rochester, Rochester, NY, Un
 Department of Mechanical Engineering, University of Tokyo, Bunkyo-ku, Tokyo, Japan	Tokyo
 Department of Mechanical Science and Engineering, University of Illinois at Urbana-Champaign, Urbana, IL, United States	UIUC
 Department of Mechanical, Materials and Aerospace Engineering, West Virginia University, Morgantown, WV, United States	West Virginia
-Department of Metallurgical and Materials Engineering, Indian Institute of Technology Ropar, Rupnagar, Punjab, India	Indian Institute of Technology Ropar
+Department of Metallurgical and Materials Engineering, Indian Institute of Technology Ropar, Rupnagar, Punjab, India	IIT Ropar
 Department of Microtechnology and Nanoscience, Chalmers University of Technology, Gothenburg, Sweden	Chalmers
 Department of Microtechnology and Nanoscience, Chalmers University of Technology, Göteborg, Västra Götaland, Sweden	Chalmers
 Department of Nano Science and Technology & SKKU Advanced Institute of Nanotechnology (SAINT), Sungkyunkwan University, Suwon, Korea (the Republic of)	Sungkyunkwan
@@ -836,7 +836,7 @@ Department of Optics and Photonics, National Central University, Taoyuan, Taiwan
 Department of Orthopedics, Wuhan Union Hospital, Tongji Medical College, Huazhong University of Science and Technology, Wuhan, China	Huazhong
 Department of Photonics, Feng Chia University, Taichung, Taiwan	Feng Chia
 Department of Photonics, National Cheng Kung University, Tainan, Taiwan	NCKU
-Department of Photonics, National Sun Yat-Sen University, Kaohsiung, Taiwan	Sun Yat-sen
+Department of Photonics, National Sun Yat-Sen University, Kaohsiung, Taiwan	NSYSU
 Department of Photonics, National Yang Ming Chiao Tung University, Hsinchu City, Taiwan	NYCU
 Department of Physics & Astronomy, University of Pittsburgh, Pittsburgh, PA, United States	Pittsburgh
 Department of Physics & Astronomy, University of Tennessee, Chattanooga, Chattanooga, TN, United States	UT Chattanooga
@@ -893,10 +893,10 @@ Department of Physics, Humboldt-Universität zu Berlin, Berlin, Germany	Humboldt
 Department of Physics, Indian Institute of Technology Delhi, New Delhi, Delhi, India	IIT Delhi
 Department of Physics, Indian Institute of Technology Guwahati, Guwahati, Assam, India	IIT Guwahati
 Department of Physics, Indian Institute of Technology Jodhpur, Jodhpur, Rajasthan, India	IIT Jodhpur
-Department of Physics, Indian Institute of Technology Ropar, Rupnagar, India	Indian Institute of Technology Ropar
+Department of Physics, Indian Institute of Technology Ropar, Rupnagar, India	IIT Ropar
 Department of Physics, Institute of Photonics, University of Strathclyde, Glasgow, United Kingdom	Strathclyde
 Department of Physics, Institute of Science Tokyo, Meguro-ku, Tokyo, Japan	Tokyo Tech
-Department of Physics, Institute of Science, Tokyo, Japan	Institute of Science
+Department of Physics, Institute of Science, Tokyo, Japan	Tokyo Tech
 Department of Physics, Instituto Superior Técnico, Lisbon, Portugal	IST Lisbon
 Department of Physics, Instituto Superior Técnico, Universidade de Lisboa, Lisbon, Portugal	IST Lisbon
 Department of Physics, KAIST, Daejeon, Korea (the Republic of)	KAIST
@@ -959,7 +959,7 @@ Department of Quantum Information Engineering, Sungkyunkwan University, Suwon, K
 Department of Quantum and Computer Engineering, Delft University of Technology, Delft, Netherlands	TU Delft
 Department of Radiophysics, University of Nizhny Novgorod, Nizhny Novgorod, 603022, Nizhny Novgorod, Russian Federation	Nizhny Novgorod
 Department of Radiophysics, University of Nizhny Novgorod, Nizhny Novgorod, Russian Federation	Nizhny Novgorod
-Department of Semiconductor Systems Engineering, Korea University, Seoul, Korea (the Republic of)	Korea
+Department of Semiconductor Systems Engineering, Korea University, Seoul, Korea (the Republic of)	Korea Univ
 Department of Surgery, University Hospital Southampton, Southampton, United Kingdom	Hospital Southampton
 Department of physics, University of Maryland, College park, MD, United States	Maryland
 Dept. of Control and Computer Engineering, Politecnico di Torino	PoliTo
@@ -1097,7 +1097,7 @@ Electrical & Computer Engineering, University of Illinois, Urbana, IL, United St
 Electrical & Systems Engineering, Washington University in St. Louis, Saint Louis, MO, United States	WashU
 Electrical & computer engineering, University of California, Los Angeles, Los Angeles, CA, United States	UCLA
 Electrical And Computer Engineering, University of Virginia, Charlottesville, VA, United States	UVA
-Electrical Department , Indian Institute of Technology, Chennai, Tamilnadu, India	Indian Institute of Technology
+Electrical Department , Indian Institute of Technology, Chennai, Tamilnadu, India	IIT Madras
 Electrical Engineering and Computer Science, MIT, Cambridge, MA, United States	MIT
 Electrical Engineering and Computer Science, Massachusetts Institute of Technology, Boston, MA, United States	MIT
 Electrical Engineering and Computer Science, Massachusetts Institute of Technology, Cambridge, MA, United States	MIT
@@ -1712,7 +1712,7 @@ Indian Institute of Science (IISc)	IISc Bangalore
 Indian Institute of Science, Bengaluru, India	IISc Bangalore
 Indian Institute of Technology	Indian Institute of Technology
 Indian Institute of Technology (IIT) Indore	IIT Indore
-Indian Institute of Technology - Bombay	Indian Institute of Technology - Bombay
+Indian Institute of Technology - Bombay	IIT Bombay
 Indian Institute of Technology Bombay	IIT Bombay
 Indian Institute of Technology Delhi	IIT Delhi
 Indian Institute of Technology Delhi, New Delhi, DL, India	IIT Delhi
@@ -1720,8 +1720,8 @@ Indian Institute of Technology Guwahati	IIT Guwahati
 Indian Institute of Technology Jodhpur	IIT Jodhpur
 Indian Institute of Technology Madras	IIT Madras
 Indian Institute of Technology Roorkee	IIT Roorkee
-Indian Institute of Technology Ropar	Indian Institute of Technology Ropar
-Indian Institute of Technology, Chennai, India	Indian Institute of Technology
+Indian Institute of Technology Ropar	IIT Ropar
+Indian Institute of Technology, Chennai, India	IIT Madras
 Indian Institute of Technology, Delhi	IIT Delhi
 Indian institue of Technology (IIT) Indore	IIT Indore
 Indiana University Bloomington	IU Bloomington
@@ -1806,8 +1806,8 @@ Institute of Applied Physics, Hebrew University, Jerusalem, Israel	Hebrew
 Institute of Applied Physics, Jena, Germany	Institute of Applied Physics
 Institute of Applied Physics, The faculty of science, The Center for Nanoscience and Nanotechnology, The Hebrew University of Jerusalem, Rehovot, Israel	Hebrew
 Institute of Atomic and Molecular Sciences, Academia Sinica, Taipei, Taiwan	Academia Sinica
-Institute of Chemistry and Environmental Sciences,University of Ss. Cyril and Metodius	Ss Cyril and Metodius
-Institute of Chemistry and Environmental Sciences,University of Ss. Cyril and Metodius, Trnava, Slovakia	Ss Cyril and Metodius
+Institute of Chemistry and Environmental Sciences,University of Ss. Cyril and Metodius	UCM Trnava
+Institute of Chemistry and Environmental Sciences,University of Ss. Cyril and Metodius, Trnava, Slovakia	UCM Trnava
 Institute of Computing Technology, Chinese Academy of Sciences	CAS ICT Beijing
 Institute of Computing Technology, Chinese Academy of Sciences, Beijing, China	CAS ICT Beijing
 Institute of Data and Information, Tsinghua Shenzhen International Graduate School, Tsinghua University, Shenzhen, Guangdong, China	Tsinghua
@@ -1877,7 +1877,7 @@ Institute of Quantum Electronics, ETH Zürich, Zurich, Switzerland	ETH Zürich
 Institute of Quantum Optics, Leibniz Universität Hannover, Hannover, Germany	Leibniz Hannover
 Institute of Quantum Precision Measurement, State Key Laboratory of Radio Frequency Heterogeneous Integration, College of Physics and Optoelectronic Engineering, Shenzhen University, Shenzhen, China	Shenzhen
 Institute of Radio Astronomy of NASU	Institute of Radio Astronomy of NASU
-Institute of Radio Astronomy of NASU, Kharkic, Ukraine	ASU
+Institute of Radio Astronomy of NASU, Kharkic, Ukraine	Institute of Radio Astronomy of NASU
 Institute of Science	Institute of Science
 Institute of Science Tokyo	Tokyo Tech
 Institute of Science Tokyo, Tokyo, Japan	Tokyo Tech
@@ -2096,12 +2096,12 @@ Korea Research Institute of Standard and Science	KRISS
 Korea Research Institute of Standard and Science, Daejeon, Korea (the Republic of)	KRISS
 Korea Research Institute of Standards and Science	KRISS
 Korea Research Institute of Standards and Science, Daejeon, Korea (the Republic of)	KRISS
-Korea University	Korea
+Korea University	Korea Univ
 Korea University of Science and Technology	UST
 Korea University of Science and Technology (UST)	UST
 Korea University of Science and Technology (UST), Seoul, Korea (the Republic of)	UST
 Korea University of Science and Technology, Seoul, Korea (the Republic of)	UST
-Korea University, Seoul, Korea (the Republic of)	Korea
+Korea University, Seoul, Korea (the Republic of)	Korea Univ
 Kutateladze Inst Thermophys SB RAS	Kutateladze Institute
 Kutateladze Inst Thermophys SB RAS, Novosibirsk, Russian Federation	Kutateladze Institute
 Kyoto University	Kyoto
@@ -2343,8 +2343,8 @@ Meta platforms	Meta
 Meta-nanoPhotonics Center, National Cheng Kung University, Tainan, Taiwan	NCKU
 MetaRE, Inc.	MetaRE
 Metallurgical Engineering & Materials Science, Indian Institute of Technology Bombay, Mumbai, Maharashtra, India	IIT Bombay
-Metallurgical Engineering and Materials Science, Indian Institute of Technology - Bombay, Mumbai, Maharashtra, India	Indian Institute of Technology - Bombay
-Metallurgical and Materials Engineering, Indian Institute of Technology Ropar, Rupnagar, Punjab, India	Indian Institute of Technology Ropar
+Metallurgical Engineering and Materials Science, Indian Institute of Technology - Bombay, Mumbai, Maharashtra, India	IIT Bombay
+Metallurgical and Materials Engineering, Indian Institute of Technology Ropar, Rupnagar, Punjab, India	IIT Ropar
 Metallurgical and Materials Engineering, Punjab Engineering College (Deemed to be University), Sector12, Chandigarh, UT Chandigarh, India	Punjab Engineering College
 Michigan State University	Michigan State
 Michigan State University, East Lansing, MI, United States	Michigan State
@@ -2501,8 +2501,8 @@ Nanyang Technological University	NTU Singapore
 Nanyang Technological University, Singapore, Singapore	NTU Singapore
 Nara Institute of Science and Technology	NAIST
 Natioal Taiwan University	NTU Taiwan
-National (Metsovian) Technical University of Athens	Athens
-National (Metsovian) Technical University of Athens, Zografou, Greece	Athens
+National (Metsovian) Technical University of Athens	NTUA
+National (Metsovian) Technical University of Athens, Zografou, Greece	NTUA
 National Autonomous University of Mexico	UNAM
 National Center for International Research on Green Optoelectronics, South China Normal University, Guangzhou, China	South China Normal
 National Central University	National Central
@@ -2570,9 +2570,9 @@ National Research Council of Canada	National Research Council of Canada
 National Research Council of Canada, Ottawa, ON, Canada	National Research Council of Canada
 National Semiconductor Translation and Innovation Centre (NSTIC)	NSTIC Singapore
 National Semiconductor Translation and Innovation Centre (NSTIC), Singapore, Singapore	NSTIC Singapore
-National Sun Yat-Sen University	Sun Yat-sen
-National Sun Yat-sen University	Sun Yat-sen
-National Sun Yat-sen University, Kaohsiung, Taiwan	Sun Yat-sen
+National Sun Yat-Sen University	NSYSU
+National Sun Yat-sen University	NSYSU
+National Sun Yat-sen University, Kaohsiung, Taiwan	NSYSU
 National Taiwan Univ of Science & Tech	NTUST
 National Taiwan Univ of Science & Tech, Taipei, Taiwan	NTUST
 National Taiwan University	NTU Taiwan
@@ -2635,7 +2635,7 @@ North Carolina Agricultural and Technical State University	NC A&T
 North Carolina State University	NC State
 North Carolina State University, Raleigh, NC, United States	NC State
 Northeastern University	Northeastern
-Northeastern University, Shenyang, China	Northeastern
+Northeastern University, Shenyang, China	NEU China
 Northern Arizona University	Northern Arizona
 Northrop Grumman	Northrop Grumman
 Northrop Grumman, Arlington, VA, United States	Northrop Grumman
@@ -2948,7 +2948,7 @@ Physics, University of Virginia, Charlottesville, VA, United States	UVA
 Physics, University of Washington, Seattle, Seattle, WA, United States	UW Seattle
 Physics, University of Washington, Seattle, WA, United States	UW Seattle
 Physics, Université de Montréal, Montréal, QC, Canada	Montreal
-Physics, William & Mary, Williamsburg, VA, United States	Williams
+Physics, William & Mary, Williamsburg, VA, United States	William & Mary
 Physics, Williams College, Williamstown, MA, United States	Williams
 Physics, Yale University, New Haven, CT, United States	Yale
 Physics, stevens institute of technology, Clifton, NJ, United States	Stevens
@@ -3036,10 +3036,10 @@ Quantum Technology Center, National Central University	National Central
 Quantum Technology Center, National Central University, Taoyuan City, Taiwan	National Central
 Quantum Technology Center, National Central University, Taoyuan, Taiwan	National Central
 Quantum Technology Division, Toshiba Europe Ltd., Cambridge, United Kingdom	Toshiba
-Quantum Valley Ideas Laboratories	Quantum Valley Ideas Laboratories
-Quantum Valley Ideas Laboratories, Waterloo, ON, Canada	Quantum Valley Ideas Laboratories
-Quantum Vally Ideas Lab	Quantum Vally Ideas Lab
-Quantum Vally Ideas Lab, Waterloo, ON, Canada	Waterloo
+Quantum Valley Ideas Laboratories	Quantum Valley Ideas Lab
+Quantum Valley Ideas Laboratories, Waterloo, ON, Canada	Quantum Valley Ideas Lab
+Quantum Vally Ideas Lab	Quantum Valley Ideas Lab
+Quantum Vally Ideas Lab, Waterloo, ON, Canada	Quantum Valley Ideas Lab
 Qudara & UC, Santa Barbara	Qudara & UC
 Queens College CUNY	CUNY
 Queens College CUNY, New York City, NY, United States	CUNY
@@ -3103,7 +3103,7 @@ Research Laboratory of Electronics, Massachusetts Institute of Technology, Cambr
 Research School of Physics, Australian National University, Acton, ACT, Australia	ANU
 Research School of Physics, The Australian National University, Canberra, ACT, Australia	ANU
 Research institute of Electrical Communication, Tohoku University, Sendai, Miyagi, Japan	Tohoku
-Research, Single Quantum, Delft, Netherlands	Research
+Research, Single Quantum, Delft, Netherlands	Single Quantum
 Rheinland-Pfälzische Technische Universität	RPTU
 Rheinland-Pfälzische Technische Universität, Kaiserslautern-Landau, Germany	RPTU
 Rice Advanced Materials Institute, Rice University, Houston, TX, United States	Rice
@@ -3209,7 +3209,7 @@ School of Electrical Engineering & Computer Science, University of North Dakota,
 School of Electrical Engineering and Computer Science, The University of Queensland, Brisbane, QLD, Australia	Queensland
 School of Electrical Engineering and Computer Science, University of Ottawa, Ottawa, ON, Canada	Ottawa
 School of Electrical Engineering and Computer, Tel Aviv University, Tel Aviv, Israel	TAU
-School of Electrical Engineering, Korea University, Seoul, Korea (the Republic of)	Korea
+School of Electrical Engineering, Korea University, Seoul, Korea (the Republic of)	Korea Univ
 School of Electrical Engineering, Tel Aviv University, Tel Aviv, Israel	TAU
 School of Electrical and Computer Engineering, National Technical University of Athens, Zografou, Athens, Greece	NTUA
 School of Electrical and Computer Engineering, Purdue University, West Lafayette, IN, United States	Purdue
@@ -3351,7 +3351,7 @@ Shimane University	Shimane
 Shiva Photonics	Shiva Photonics
 Shiva Photonics, Northridge, CA, United States	Shiva Photonics
 Shizuoka University	Shizuoka
-Shizuoka University, Hamamatsu, SHIZUOKA, Japan	Hamamatsu
+Shizuoka University, Hamamatsu, SHIZUOKA, Japan	Shizuoka
 SilOriX GmbH	SilOriX
 SilOriX GmbH, Karlsruhe, Germany	SilOriX
 SilTerra	SilTerra
@@ -3560,7 +3560,7 @@ Technion, Jerusalem, Israel	Technion
 Technion, Modiin, Israel	Technion
 Technion-Israel Institute of Technology	Technion
 Technion-Israel Institute of Technology, Haifa, Israel	Technion
-Technische University Illmenau	TU Illmenau
+Technische University Illmenau	TU Ilmenau
 Technische Universität Berlin	TU Berlin
 Technische Universität Berlin, Berlin, Germany	TU Berlin
 Technische Universität Dortmund	TU Dortmund
@@ -3938,8 +3938,8 @@ University of Central Florida, CREOL, Titusville, FL, United States	UCF
 University of Central Florida, Orlando , FL, United States	UCF
 University of Central Florida, Orlando, FL, United States	UCF
 University of Central Florida, Oviedo, FL, United States	UCF
-University of Chemistry and Technology Prague	Chemistry and Technology Prague
-University of Chemistry and Technology Prague, Prague, Czechia	Chemistry and Technology Prague
+University of Chemistry and Technology Prague	UCT Prague
+University of Chemistry and Technology Prague, Prague, Czechia	UCT Prague
 University of Chicago	Chicago
 University of Chicago, Chicago, IL, United States	Chicago
 University of Chinese Academy of Sciences	UCAS
@@ -4300,7 +4300,7 @@ West Virginia University, Morgantown, WV, United States	West Virginia
 Western Digital Corporation	Western Digital
 Western Digital Corporation, San Jose, CA, United States	Western Digital
 William & Mary	William & Mary
-William & Mary, Williamsburg, VA, United States	Williams
+William & Mary, Williamsburg, VA, United States	William & Mary
 Williams College	Williams
 Wuhan National Lab for Optoelectronics	Wuhan National Lab for Optoelectronics
 Wuhan National Lab for Optoelectronics, Wuhan, HUBEI, China	Wuhan National Lab for Optoelectronics

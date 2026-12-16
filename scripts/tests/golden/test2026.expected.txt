@@ -34,7 +34,7 @@ Department of Physics and Astronomy, University of Denver, Denver, CO, United St
 Department of Physics and Astronomy, and Irvine Materials Research Institute (IMRI), University of California, Irvine, Irvine, CA, United States	UC Irvine
 Department of Physics, Chungbuk National University, Cheongju, Korea (the Republic of)	Chungbuk National
 Department of Physics, Institute of Science Tokyo, Meguro-ku, Tokyo, Japan	Tokyo Tech
-Department of Physics, Korea University, Seoul, Korea (the Republic of)	Korea
+Department of Physics, Korea University, Seoul, Korea (the Republic of)	Korea Univ
 Department of Physics, Kyung Hee University, Seoul, Korea (the Republic of)	Kyung Hee
 Department of Physics, Pohang University of Science and Technology (POSTECH), Pohang, Gyeongsangbuk-do, Korea (the Republic of)	POSTECH
 Department of Physics, The University of Texas at Austin, Austin, TX, United States	UT Austin
@@ -63,7 +63,7 @@ Indian Institute of Technology Bombay, Mumbai, India	IIT Bombay
 Information and Communications Technology, The University of Osaka, Suita, Osaka, Japan	Osaka
 Institue for Energy Efficiency, UCSB, Santa Barbara, CA, United States	UC Santa Barbara
 Institute of Advanced Photonics Technology, School of Information Engineering, Guangdong University of Technology, Guangzhou, China	Guangdong Tech
-Institute of Chemistry and Environmental Sciences,University of Ss. Cyril and Metodius, Trnava, Slovakia	Ss Cyril and Metodius
+Institute of Chemistry and Environmental Sciences,University of Ss. Cyril and Metodius, Trnava, Slovakia	UCM Trnava
 Institute of Experimental Physics, Graz University of Technology, Graz, Styria, Austria	TU Graz
 Institute of Microelectronics, A*STAR (Agency for Science, Technology and Research), Singapore, Singapore	A*STAR
 Institute of Microelectronics, A*STAR, Singapore, Singapore	A*STAR
@@ -83,7 +83,7 @@ Massachusetts Institute of Technology	MIT
 Materials Science and Engineering, Boston University, Cambridge, MA, United States	BU
 Max-Planck-Inst Physik des Lichts	MPI Light
 Mechanical Science & Engineering, University of Illinois, Urbana, IL, United States	UIUC
-Metallurgical and Materials Engineering, Indian Institute of Technology Ropar, Rupnagar, Punjab, India	Indian Institute of Technology Ropar
+Metallurgical and Materials Engineering, Indian Institute of Technology Ropar, Rupnagar, Punjab, India	IIT Ropar
 Metallurgical and Materials Engineering, Punjab Engineering College (Deemed to be University), Sector12, Chandigarh, UT Chandigarh, India	Punjab Engineering College
 National Institute of Information and Communications Technology, Tokyo, Japan	NICT
 National Semiconductor Translation and Innovation Centre (NSTIC), Singapore, Singapore	NSTIC Singapore
@@ -104,11 +104,11 @@ Physics, University of Toronto, Toronto, ON, Canada	Toronto
 Purdue University	Purdue
 QIST, Seoul, Korea (the Republic of)	QIST
 Research Center for Advanced Science and Technology, the University of Tokyo, Meguro, Tokyo, Japan	Tokyo
-Research, Single Quantum, Delft, Netherlands	Research
+Research, Single Quantum, Delft, Netherlands	Single Quantum
 SLAC National Accelerator Laboratory, Menlo Park, CA, United States	SLAC
 Sandia National Laboratories, Albuquerque, NM, United States	Sandia
 Sapienza Universita di Roma	Sapienza
-School of Electrical Engineering, Korea University, Seoul, Korea (the Republic of)	Korea
+School of Electrical Engineering, Korea University, Seoul, Korea (the Republic of)	Korea Univ
 School of Electrical and Electronic Engineering, Nanyang Technological University, Singapore, Singapore	NTU Singapore
 School of Electronic Engineering, Beijing University of Posts and Telecommunications, Beijing, Beijing, China	BUPT
 School of Engineering and Technology, Central Michigan University, Mount Pleasant, MI, United States	Central Michigan

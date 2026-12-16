@@ -1,6 +1,6 @@
 2Pi Inc. (United States)	2Pi
 3 Micron Laser Technology, LLC (United States)	3 Micron Laser Technology
-3. Physikalisches Institut, Univ. Stuttgart (Germany)	3 Physikalisches Institut
+3. Physikalisches Institut, Univ. Stuttgart (Germany)	Stuttgart
 301 Hospital (China)	301 Hospital
 3D AG (Switzerland)	3D
 3DOptix (Israel)	3DOptix
@@ -31,7 +31,7 @@ AMOLF (Netherlands)	AMOLF
 ANSYS Germany GmbH (Germany)	Ansys
 ANTACON GmbH (Germany)	ANTACON
 APE Angewandte Physik & Elektronik GmbH (Germany)	APE Angewandte Physik & Elektronik
-APOLLON (United States)	APOLLON
+APOLLON (United States)	Apollon
 ARC Centre of Excellence for Nanoscale BioPhotonics, School of Science, RMIT University (Australia)	RMIT
 ARC Ctr. of Excellence for Engineered Quantum Systems, The Univ. of Sydney (Australia)	Sydney
 ARC Ctr. of Excellence for Nanoscale BioPhotonics (Australia)	ARC Ctr of Excellence for Nanoscale BioPhotonics
@@ -79,7 +79,7 @@ Agnitron Technology, Inc. (United States)	Agnitron Technology
 Agricultural Research Organization - The Volcani Institute (Israel)	Agricultural Research Organization - The Volcani Institute
 Agricultural Research Service (United States)	Agricultural Research Service
 Aichi Medical Univ. (Japan)	Aichi Medical
-Ain Shams Univ. (Egypt)	Ain Shams
+Ain Shams Univ. (Egypt)	Ain-Shams
 Ain-Shams Univ. (Egypt)	Ain-Shams
 Air Force Institute of Technology (United States)	Air Force Institute of Technology
 Air Force Office of Scientific Research (United States)	Air Force Office of Scientific Research
@@ -88,7 +88,7 @@ Air Force Research Lab. - Rome (United States)	AFRL
 Air Water Inc. (Japan)	Air Water
 Airbus Defence and Space (Germany)	Airbus Defence and Space
 Airbus Defence and Space (United Kingdom)	Airbus Defence and Space
-Aix Marseille Univ. (France)	Aix Marseille
+Aix Marseille Univ. (France)	Aix-Marseille
 Aix-Marseille Univ. (France)	Aix-Marseille
 Aix-Marseille Univ., CNRS (France)	CNRS
 Ajile Light Industries Inc. (Canada)	Ajile Light Industries
@@ -114,13 +114,13 @@ Amazon Web Services (United States)	Amazon
 Amazon.com, Inc. (United States)	Amazon
 American Enterprise and License Co. (United States)	American Enterprise and License
 American Eye Institute (United States)	American Eye Institute
-American Univ. (United States)	American
+American Univ. (United States)	American Univ
 Ampliconyx Oy (Finland)	Ampliconyx
 Amplitude (France)	Amplitude
 Amplitude Laser Group (France)	Amplitude Laser
 Amsterdam UMC (Netherlands)	Amsterdam UMC
 Anametric, Inc. (United States)	Anametric
-Anderson S.L. Gomes, Univ. Federal de Pernambuco (Brazil)	Anderson SL Gomes
+Anderson S.L. Gomes, Univ. Federal de Pernambuco (Brazil)	Federal de Pernambuco
 Anello Photonics, Inc. (United States)	Anello Photonics
 Anglia Ruskin Univ. (United Kingdom)	Anglia Ruskin
 Anna Univ., Chennai (India)	Anna
@@ -165,16 +165,16 @@ Aurora Innovation, Inc. (United States)	Aurora Innovation
 Avo Photonics, Inc. (United States)	Avo Photonics
 Axel Beeck CCS Equity Unternehmensberatung (Germany)	Axel Beeck CCS Equity Unternehmensberatung
 Axorus (France)	Axorus
-Azienda Ospedaliera Univ. Careggi (Italy)	Azienda Ospedaliera
+Azienda Ospedaliera Univ. Careggi (Italy)	AOU Careggi
 Azimuth Corp. (United States)	Azimuth
 Azumuth Corp. (United States)	Azumuth
-B-Phot, Vrije Univ. Brussel (Belgium)	B-Phot
+B-Phot, Vrije Univ. Brussel (Belgium)	Vrije
 BAE Systems (United States)	BAE Systems
 BAE Systems, Inc. (United States)	BAE Systems
 BC Cancer (Canada)	BC Cancer
 BC Cancer Research Ctr. (Canada)	BC Cancer Research Ctr
 BC Cancer Research Institute (Canada)	BC Cancer Research Institute
-BC Children's Hospital Research Institute (Canada)	BC Children's Hospital Research Institute
+BC Children's Hospital Research Institute (Canada)	BC Children’s Hospital Research Institute
 BC Children’s Hospital Research Institute (Canada)	BC Children’s Hospital Research Institute
 BEAM Engineering for Advanced Measurements Co. (United States)	BEAM Engineering for Advanced Measurements
 BIOFISIKA Basque Ctr. for Biophysics, Consejo Superior de Investigaciones Científicas (Spain)	CSIC
@@ -209,7 +209,7 @@ Beihang Univ. (China) Liang-Chy Chien, Kent State Univ. (United States)	Beihang
 Beijing Academy of Quantum Information Sciences (China)	Beijing Academy of Quantum Information Sciences
 Beijing Academy of Quantum Information Sciences (United States)	Beijing Academy of Quantum Information Sciences
 Beijing Institute of Technology (China)	BIT
-Beijing Univ. of Technology (China)	Beijing
+Beijing Univ. of Technology (China)	BJUT
 Ben-Gurion Univ. of the Negev (Israel)	Ben-Gurion
 Bergische Univ. Wuppertal (Germany)	Bergische
 Berner Fachhochschule (Switzerland)	BFH
@@ -272,7 +272,7 @@ Brilliance B.V. (Netherlands)	Brilliance
 Brimrose Corp. of America (United States)	Brimrose Corp of America
 Brimrose Technology Corp. (United States)	Brimrose Technology
 Bristol Robotics Lab. (United Kingdom)	Bristol Robotics Lab
-Bristol Robotics Lab., Univ. of the West of England (United Kingdom)	Bristol Robotics Lab
+Bristol Robotics Lab., Univ. of the West of England (United Kingdom)	West of England
 British Telecommunications plc (United Kingdom)	British Telecommunications
 Britton Chance Ctr. for Biomedical Photonics (China)	Britton Chance Ctr for Biomedical Photonics
 Brno Univ. of Technology (Czech Republic)	Brno
@@ -297,7 +297,7 @@ CAILabs (France)	CAILabs
 CBmed GmbH (Austria)	CBmed
 CCDC Army Research Lab. (United States)	ARL
 CEA (France)	CEA
-CEA Leti (France)	CEA Leti
+CEA Leti (France)	CEA-Leti
 CEA-Cesta (France)	CEA-Cesta
 CEA-DRF (France)	CEA-DRF
 CEA-Grenoble (France)	CEA-Grenoble
@@ -401,8 +401,8 @@ Chimeric Solutions (Canada)	Chimeric Solutions
 Chimie ParisTech - PSL (France)	Chimie ParisTech - PSL
 China Jiliang Univ. (China)	China Jiliang
 China Science Photon Chip (Haining)	China Science Photon Chip
-China Univ. of Geosciences (China)	China
-China Univ. of Mining and Technology (China)	China
+China Univ. of Geosciences (China)	CUG
+China Univ. of Mining and Technology (China)	CUMT
 Chinese Academy of Medical Sciences & Peking Union Medical College (China)	CAMS-PUMC
 Chinese Academy of Sciences (CAS) (China)	CAS
 Chinese Academy of Sciences (China)	CAS
@@ -460,7 +460,7 @@ Coherent Photonics (United States)	Coherent Photonics
 Colgate Univ. (United States)	Colgate
 Colgate-Palmolive Co. (United States)	Colgate-Palmolive
 College of Charleston (United States)	College of Charleston
-College of Medicine, The Catholic Univ. of Korea (Korea, Republic of)	College of Medicine
+College of Medicine, The Catholic Univ. of Korea (Korea, Republic of)	CUK
 College of Staten Island (United States)	Staten Island
 Collegium Medicum Jan Biziel Univ. Hospital (Poland)	Collegium Medicum Jan Biziel
 Colorado School of Mines (United States)	Colorado School of Mines
@@ -506,8 +506,8 @@ Crystal Diagnostics (United States)	Crystal Diagnostics
 Ctr. Diagnostico Italiano (Italy)	Ctr Diagnostico Italiano
 Ctr. Hospitalier National d'Opthalmologie des Quinze-Vingts (France)	Ctr Hospitalier National d'Opthalmologie des Quinze-Vingts
 Ctr. Hospitalier National d'Opthalmologie des Quinze-Vingts, Institut National de la Santé et de la Recherche Médicale (France)	INSERM
-Ctr. Hospitalier Univ. Vaudois, Univ. de Lausanne (Switzerland)	Ctr Hospitalier
-Ctr. Hospitalier de l'Univ. de Montréal (Canada)	Ctr Hospitalier de l'
+Ctr. Hospitalier Univ. Vaudois, Univ. de Lausanne (Switzerland)	CHUV
+Ctr. Hospitalier de l'Univ. de Montréal (Canada)	CHUM
 Ctr. Lasers Intenses et Applications (France)	Ctr Lasers Intenses et Applications
 Ctr. Lasers Intenses et Applications, Univ. de Bordeaux, CEA, CNRS (France)	CEA
 Ctr. National d'Études Spatiales (France)	Ctr National d'Études Spatiales
@@ -533,7 +533,7 @@ Ctr. de Tecnologia da Informacao Renato Archer (Brazil)	Ctr de Tecnologia da Inf
 Ctr. de Tecnología Nanofotónica de Valencia (Spain)	Ctr de Tecnología Nanofotónica de Valencia
 Ctr. for Applied Photonics, INESC TEC (Portugal)	Ctr for Applied Photonics
 Ctr. for Astrophysics | Harvard & Smithsonian (United States)	Harvard
-Ctr. for Cardiovascular Medicine and Devices, William Harvey Research Institute, Queen Mary Univ. (United Kingdom)	Ctr for Cardiovascular Medicine and Devices
+Ctr. for Cardiovascular Medicine and Devices, William Harvey Research Institute, Queen Mary Univ. (United Kingdom)	Queen Mary
 Ctr. for Dermatology and Laser Surgery (United States)	Ctr for Dermatology and Laser Surgery
 Ctr. for Free Electron Laser Science, Deutsches Elektronen-Synchrotron (Germany)	DESY
 Ctr. for Global Reproductive Health, Duke Global Institute (United States)	Ctr for Global Reproductive Health
@@ -556,7 +556,7 @@ Ctr. for Systems Biology (United States)	Ctr for Systems Biology
 Ctr. for Systems Imaging Core, Emory Univ. (United States)	Emory
 Ctr. for medical Image Analysis & Navigation (CIAN)	CIAN
 Ctr. of Excellence on Nanoscience and Nanotechnology - Nanocenter (Slovenia)	Ctr of Excellence on Nanoscience and Nanotechnology - Nanocenter
-Ctr. of Medical Sciences, Univ. of Science and Technology (Poland)	Ctr of Medical Sciences
+Ctr. of Medical Sciences, Univ. of Science and Technology (Poland)	UST
 Ctr. of New Technologies (Poland)	Ctr of New Technologies
 Curiosis Inc. (Korea, Republic of)	Curiosis
 Curtin Univ. (Australia)	Curtin
@@ -568,7 +568,7 @@ Cyprus Univ. of Technology (Cyprus)	CUT
 Cyprus University of Technology (Cyprus)	CUT
 Czech Technical Univ. in Prague (Czech Republic)	Czech TU Prague
 DARPA (United States)	DARPA
-DATRIX SpA (Italy)	DATRIX
+DATRIX SpA (Italy)	Datrix
 DELO Industrial Adhesives Pte. Ltd. (Singapore)	DELO Industrial Adhesives
 DELO Industrie Klebstoffe GmbH & Co. KGaA (Germany)	DELO Industrie Klebstoffe
 DEVCOM Army Research Lab. (United States)	ARL
@@ -594,7 +594,7 @@ Dartmouth Hitchcock Medical Ctr. (United States)	Dartmouth
 Dartmouth-Hitchcock Medical Ctr. (United States)	Dartmouth
 Data Juice Lab. (Poland)	Data Juice Lab
 Datrix S.p.A. (Italy)	Datrix
-David Geffen School of Medicine, Univ. of California (United States)	UC
+David Geffen School of Medicine, Univ. of California (United States)	UCLA
 David Geffen School of Medicine, Univ. of California, Los Angeles (United States)	UCLA
 Daybreak Labs (United States)	Daybreak Labs
 Deakin Univ. (Australia)	Deakin
@@ -614,13 +614,13 @@ Department of Electrophysics, National Yang Ming Chiao Tung University (Taiwan)	
 Department of Internal Medicine, National Taiwan Univ. Hospital (Taiwan)	NTU Taiwan
 Department of Mechanical Engineering, Boston University (United States)	BU
 Department of Medical Imaging, National Taiwan Univ. Hospital (Taiwan)	NTU Taiwan
-Department of Pathology, The Christie Hospital NHS Foundation Trust (United Kingdom)	Department of Pathology
+Department of Pathology, The Christie Hospital NHS Foundation Trust (United Kingdom)	Christie Hospital NHS Foundation Trust
 Department of Physics, University of California Merced (United States)	UC Merced
 Department of Plastic Surgery, University of Texas, MD Anderson (United States)	MD Anderson
 Department of Premedicine, Eulji University School of Medicine (Korea, Republic of)	Eulji
 Department of Redox Biology and Pathology, University of Vermont (United States)	Vermont
 Department of Surgery (United Kingdom)	Department of Surgery
-Department of Surgery, The Christie Hospital NHS Foundation Trust (United Kingdom)	Department of Surgery
+Department of Surgery, The Christie Hospital NHS Foundation Trust (United Kingdom)	Christie Hospital NHS Foundation Trust
 Deutsches Elektronen-Synchrotron (Germany)	DESY
 Deutsches Krebsforschungszentrum (Germany)	Deutsches Krebsforschungszentrum
 Deutsches Zentrum für Herz-Kreislauf-Forschung e. V. (Germany)	Deutsches Zentrum für Herz-Kreislauf-Forschung
@@ -653,7 +653,7 @@ EAS Batteries GmbH (Germany)	EAS Batteries
 EGA Institute for Women's Health, Univ. College London (United Kingdom)	UCL
 EKB Technologies Ltd. (Israel)	EKB Technologies
 EKSPLA (Lithuania)	EKSPLA
-EMPA (Switzerland)	EMPA
+EMPA (Switzerland)	Empa
 ENEA (Italy)	ENEA
 EO Solutions LLC (United States)	EO Solutions
 EP Frontiers (United States)	EP Frontiers
@@ -734,7 +734,7 @@ FEMTO-ST, Univ. de Franche-Comté, CNRS (France)	CNRS
 FEMTOPrint (Switzerland)	FEMTOPrint
 FEMTOprint SA (Switzerland)	FEMTOprint SA
 FH Oberösterreich (Austria)	FH Oberösterreich
-FHNW University of Applied Science and Arts Northwestern Switzerland (Switzerland)	Northwestern
+FHNW University of Applied Science and Arts Northwestern Switzerland (Switzerland)	FHNW
 FISBA AG (Switzerland)	FISBA
 FLUXiM AG (Switzerland)	FLUXiM
 FOCAS Research Institute, TU Dublin (Ireland)	FOCAS Research Institute
@@ -756,7 +756,7 @@ Fibertek, Inc. (United States)	Fibertek
 FieldLine (United States)	FieldLine
 FieldLine Industries (United States)	FieldLine Industries
 FieldLine Medical (United States)	FieldLine Medical
-Fiona Stanely Hospital (Australia)	Fiona Stanely Hospital
+Fiona Stanely Hospital (Australia)	Fiona Stanley Hospital
 Fiona Stanley Hospital (Australia)	Fiona Stanley Hospital
 Flash Pathology B.V. (Netherlands)	Flash Pathology
 Flatiron Institute (United States)	Flatiron Institute
@@ -797,7 +797,7 @@ Fraunhofer UK Research Ltd. (United Kingdom)	Fraunhofer
 Fraunhofer USA Ctr. Mid-Atlantic CMA (United States)	Fraunhofer
 Fraunhofer-Institut für Angewandte Festkörperphysik IAF (Germany)	Fraunhofer
 Fraunhofer-Institut für Angewandte Optik und Feinmechanik IOF (Germany)	Fraunhofer
-Fraunhofer-Institut für Biomedizinische Technik IBMT (Germany)	IBM
+Fraunhofer-Institut für Biomedizinische Technik IBMT (Germany)	Fraunhofer
 Fraunhofer-Institut für Fertigungstechnik und Angewandte Materialforschung IFAM (Germany)	Fraunhofer
 Fraunhofer-Institut für Integrierte Schaltungen IIS (Germany)	Fraunhofer
 Fraunhofer-Institut für Keramische Technologien und Systeme IKTS (Germany)	Fraunhofer
@@ -957,7 +957,7 @@ Helmholtz-Zentrum Hereon GmbH (Germany)	Helmholtz Jena
 Helmut-Schmidt Univ. (Germany)	Helmut-Schmidt
 Herbert Wertheim College of Medicine, Florida International Univ. (United States)	FIU
 Heriot-Watt Univ. (United Kingdom)	Heriot-Watt
-Hertie Institute for Clinical Brain Research, University of Tübingen (Germany)	Hertie Institute for Clinical Brain Research
+Hertie Institute for Clinical Brain Research, University of Tübingen (Germany)	Tübingen
 Hertie-Institut für Klinische Hirnforschung (Germany)	Hertie-Institut für Klinische Hirnforschung
 Herzzentrum Dresden GmbH (Germany)	Herzzentrum Dresden
 Hewlett Packard Enterprise (United States)	HPE Labs
@@ -971,7 +971,7 @@ Hitachi, Ltd. (Japan)	Hitachi
 Ho, Brigham Young Univ. (United States)	BYU
 Hochschule Aalen - Technik und Wirtschaft (Germany)	Hochschule Aalen - Technik und Wirtschaft
 Hochschule Bielefeld Univ. of Applied Sciences (Germany)	Hochschule Bielefeld
-Hochschule Bielefeld – University of Applied Sciences and Arts (HSBI) (Germany)	Hochschule Bielefeld –
+Hochschule Bielefeld – University of Applied Sciences and Arts (HSBI) (Germany)	Hochschule Bielefeld
 Hochschule Esslingen (Germany)	Hochschule Esslingen
 Hochschule Mittweida (Germany)	Hochschule Mittweida
 Hochschule Pforzheim (Germany)	Hochschule Pforzheim
@@ -1010,7 +1010,7 @@ IBM Thomas J. Watson Research Ctr. (United States)	IBM
 ICFO - Institut de Ciències Fotòniques (Spain)	ICFO
 ICREA - Institució Catalana de Recerca i Estudis Avançats (Spain)	ICREA
 ICube (France)	ICube
-ICube, Univ. of Strasbourg (France)	ICube
+ICube, Univ. of Strasbourg (France)	Strasbourg
 ID Quantique SA (Switzerland)	ID Quantique SA
 IDEXX Labs., Inc. (United States)	IDEXX Labs
 IF, LLC (United States)	IF
@@ -1066,12 +1066,12 @@ Indian Institute of Science Education and Research Kolkata (India)	IISc Bangalor
 Indian Institute of Science Education and Research Thiruvananthapuram (India)	IISc Bangalore
 Indian Institute of Science, Bengaluru (India)	IISc Bangalore
 Indian Institute of Space Science and Technology (India)	Indian Institute of Space Science and Technology
-Indian Institute of Technology (BHU)	Indian Institute of Technology
-Indian Institute of Technology (Indian School of Mines)	Indian Institute of Technology
+Indian Institute of Technology (BHU)	IIT BHU
+Indian Institute of Technology (Indian School of Mines)	IIT ISM Dhanbad
 Indian Institute of Technology Bombay (India)	IIT Bombay
 Indian Institute of Technology Delhi (India)	IIT Delhi
-Indian Institute of Technology Dharwad (India)	Indian Institute of Technology
-Indian Institute of Technology Gandhinagar (India)	Indian Institute of Technology
+Indian Institute of Technology Dharwad (India)	IIT Dharwad
+Indian Institute of Technology Gandhinagar (India)	IIT Gandhinagar
 Indian Institute of Technology Guwahati (India)	IIT Guwahati
 Indian Institute of Technology Kharagpur (India)	IIT Kharagpur
 Indian Institute of Technology Madras (India)	IIT Madras
@@ -1122,7 +1122,7 @@ Institut NÉEL, CNRS (France)	CNRS
 Institut Photovoltaïque d'Ile-de-France (France)	Institut Photovoltaïque d'Ile-de-France
 Institut Polytechnique de Paris (France)	IP Paris
 Institut Polytechnique de Paris, CNRS (France)	CNRS
-Institut Univ. de France (France)	Institut
+Institut Univ. de France (France)	IUF
 Institut d'Electronique de Microélectronique et de Nanotechnologie (France)	IEMN
 Institut d'Electronique de Microélectronique et de Nanotechnologie, Ecole Centrale de Lille (France)	IEMN
 Institut d'Optique Graduate School (France)	Institut d'Optique
@@ -1143,7 +1143,7 @@ Institut de la Vision, Sorbonne Univ. (France)	Sorbonne
 Institut de recherche mathematique de Rennes (France)	Institut de recherche mathematique de Rennes
 Institut des Nanotechnologies de Lyon (France)	Institut des Nanotechnologies de Lyon
 Institut des Nanotechnologies de Lyon, CNRS (France)	CNRS
-Institut des Nanotechnologies de Lyon, Univ. de Lyon (France)	Institut des Nanotechnologies de Lyon
+Institut des Nanotechnologies de Lyon, Univ. de Lyon (France)	Lyon
 Institut des Nanotechnologies de Lyon, Univ. de Lyon, CNRS (France)	CNRS
 Institut des Sciences Analytiques et de Physico-Chimie pour l'environment et les Materiaux (France)	Institut des Sciences Analytiques et de Physico-Chimie pour l'environment et les Materiaux
 Institut des Sciences Analytiques et de Physico-Chimie pour l'environment et les Materiaux, CNRS (France)	CNRS
@@ -1154,9 +1154,9 @@ Institut du cancer de Montréal (Canada)	Institut du cancer de Montréal
 Institut d’Optique Graduate School (France)	Institut d'Optique
 Institut für Angewandte Physik, Friedrich-Schiller-Univ. Jena (Germany)	Jena
 Institut für Biologische und Medizinische Bildgebung, Helmholtz Zentrum München GmbH (Germany)	Helmholtz Jena
-Institut für Ernährungsmedizin, Lübecker Institut für Experimentelle Dermatologie, Univ. zu Lübeck (Germany)	Institut für Ernährungsmedizin
+Institut für Ernährungsmedizin, Lübecker Institut für Experimentelle Dermatologie, Univ. zu Lübeck (Germany)	Lübeck
 Institut für Festkörpertheorie und Optik, Friedrich-Schiller-Univ. Jena (Germany)	Jena
-Institut für Halbleitertechnik, Technische Univ. Braunschweig (Germany)	Institut für Halbleitertechnik
+Institut für Halbleitertechnik, Technische Univ. Braunschweig (Germany)	TU Braunschweig
 Institut für Integrierte Photonik, RWTH Aachen Univ (Germany)	RWTH Aachen
 Institut für Integrierte Photonik, RWTH Aachen Univ. (Germany)	RWTH Aachen
 Institut für Mikroproduktionstechnik, Leibniz Univ. Hannover (Germany)	Leibniz Hannover
@@ -1164,24 +1164,24 @@ Institut für Nanophotonik Göttingen e.V. (Germany)	Institut für Nanophotonik 
 Institut für Neurowissenschaften und Medizin, Forschungszentrum (Germany)	Institut für Neurowissenschaften und Medizin
 Institut für Neurowissenschaften und Medizin, Forschungszentrum Jülich GmbH (Germany)	FZJ
 Institut für Photonik, Leibniz Univ. Hannover (Germany)	Leibniz Hannover
-Institut für Physik, Humboldt-Univ. zu Berlin (Germany)	Institut für Physik
-Institut für Physik, Univ. Rostock (Germany)	Institut für Physik
+Institut für Physik, Humboldt-Univ. zu Berlin (Germany)	Humboldt
+Institut für Physik, Univ. Rostock (Germany)	Rostock
 Institut für Physikalische Chemie und Elektrochemie, Leibniz Univ. Hannover (Germany)	Leibniz Hannover
 Institut für Produktentwicklung und Gerätebau (Germany)	Institut für Produktentwicklung und Gerätebau
 Institut für Quantenoptik, Leibniz Univ. Hannover (Germany)	Leibniz Hannover
 Institut für Satellitengeodäsie und Inertialsensorik, Deutsches Zentrum für Luft-und Raumfahrt e.V. (Germany)	Institut für Satellitengeodäsie und Inertialsensorik
 Institut für Smart Systems und Services, Hochschule Pforzheim (Germany)	Institut für Smart Systems und Services
 Institut für Technische Optik (Germany)	Institut für Technische Optik
-Institut für Theoretische Physik, Univ. Bremen (Germany)	Institut für Theoretische Physik
+Institut für Theoretische Physik, Univ. Bremen (Germany)	Bremen
 Institut für Theorie der Statistischen Physik (Germany)	Institut für Theorie der Statistischen Physik
 Institut für Transport-und Automatisierungstechnik, Leibniz Univ. Hannover (Germany)	Leibniz Hannover
 Institut national de la recherche scientifique (INRS) (Canada)	INRS
 Institut pour l'Avancée des Biosciences, Univ. Grenoble Alpes, CNRS (France)	Grenoble Alpes
-Institut univ. de pathologie, Ctr. Hospitalier Univ. Vaudois (Switzerland)	Institut
+Institut univ. de pathologie, Ctr. Hospitalier Univ. Vaudois (Switzerland)	CHUV
 Institute for Advanced Studies in Basic Sciences (Iran, Islamic Republic of)	Institute for Advanced Studies in Basic Sciences
 Institute for Advanced Studies in Basic Sciences (Ireland)	Institute for Advanced Studies in Basic Sciences
 Institute for Basic Science (Korea, Republic of)	Institute for Basic Science
-Institute for Biological and Medical Engg, Pontificia Univ. Católica de Chile (Chile)	Institute for Biological and Medical Engg
+Institute for Biological and Medical Engg, Pontificia Univ. Católica de Chile (Chile)	Católica de Chile
 Institute for Biomedical Engineering, Science and Technology (Canada)	Institute for Biomedical Engineering
 Institute for Compound Semiconductors, Cardiff Univ. (United Kingdom)	Cardiff
 Institute for High Pressure Physics (Russian Federation)	Institute for High Pressure Physics
@@ -1202,10 +1202,10 @@ Institute of Biomedical Engineering, National Tsing Hua Univ. (Taiwan)	NTHU
 Institute of Biomedical Engineering, Univ. of Toronto (Canada)	Toronto
 Institute of Cardiovascular Sciences, Univ. College London (United Kingdom)	UCL
 Institute of Chemistry and Biochemistry (Germany)	Institute of Chemistry and Biochemistry
-Institute of Chemistry and Biochemistry, Freie Univ. Berlin (Germany)	Institute of Chemistry and Biochemistry
+Institute of Chemistry and Biochemistry, Freie Univ. Berlin (Germany)	Freie
 Institute of Chemistry, Chinese Academy of Sciences (China)	CAS
 Institute of Clinical Chemistry and Laboratory Diagnostics, Universitätsklinikum Jena (Germany)	Institute of Clinical Chemistry and Laboratory Diagnostics
-Institute of Computer Vision and Robotics Research, Univ. de Girona (Spain)	Institute of Computer Vision and Robotics Research
+Institute of Computer Vision and Robotics Research, Univ. de Girona (Spain)	Girona
 Institute of Electronic Structure and Laser, Foundation for Research and Technology-Hellas (Greece)	Institute of Electronic Structure and Laser
 Institute of Experimental Medicine (Hungary)	Institute of Experimental Medicine
 Institute of High Pressure Physics (Poland)	Institute of High Pressure Physics
@@ -1238,15 +1238,15 @@ Institute of Science, Blue Marble Space (United States)	Institute of Science
 Institute of Semiconductors (China)	Institute of Semiconductors
 Institute of Semiconductors, Chinese Academy of Sciences (China)	CAS IOS Beijing
 Institute of Technical Physics, Deutsches Zentrum für Luft-und Raumfahrt e.V. (Germany)	Institute of Technical Physics
-Institute of Tissue Medicine and Pathology, Univ. Bern (Switzerland)	Institute of Tissue Medicine and Pathology
+Institute of Tissue Medicine and Pathology, Univ. Bern (Switzerland)	Bern
 Instituto Superior Técnico (Portugal)	IST Lisbon
 Instituto Superior de Engenharia de Lisboa (Portugal)	Instituto Superior de Engenharia de Lisboa
 Instituto Superior de Engenharia de Lisboa, Instituto Politécnico de Lisboa (Portugal)	Instituto Superior de Engenharia de Lisboa
-Instituto de Bioingeniería, Univ. Miguel Hernández (Spain)	Instituto de Bioingeniería
+Instituto de Bioingeniería, Univ. Miguel Hernández (Spain)	Miguel Hernández
 Instituto de Cerámica y Vidrio (Spain)	Instituto de Cerámica y Vidrio
 Instituto de Ciencia de Materiales de Madrid (Spain)	ICMM
 Instituto de Ciencia de Materiales de Madrid, Consejo Superior de Investigaciones Científicas (Spain)	CSIC
-Instituto de Energía Solar, Univ. Politécnica de Madrid (Spain)	Instituto de Energía Solar
+Instituto de Energía Solar, Univ. Politécnica de Madrid (Spain)	Politécnica de Madrid
 Instituto de Física "Gleb Wataghin" (Brazil)	Instituto de Física "Gleb Wataghin"
 Instituto de Física "Gleb Wataghin", Univ. of Campinas (Brazil)	Unicamp
 Instituto de Física Interdisciplinar y Sistemas Complejos (Spain)	Instituto de Física Interdisciplinar y Sistemas Complejos
@@ -1255,7 +1255,7 @@ Instituto de Investigaciones Científicas y Técnicas para la Defensa, Consejo N
 Instituto de Microelectrónica de Barcelona (Spain)	Instituto de Microelectrónica de Barcelona
 Instituto de Microelectrónica de Sevilla (Spain)	Instituto de Microelectrónica de Sevilla
 Instituto de Microelectrónica de Sevilla, Ctr. Nacional de Microelectrónica, Univ. de Sevilla, Consejo Superior de Investigaciones Científicas (Spain)	CSIC
-Instituto de Nanosistemas, Univ. Nacional De San Martín (Argentina)	Instituto de Nanosistemas
+Instituto de Nanosistemas, Univ. Nacional De San Martín (Argentina)	Nacional De San Martín
 Instituto de Pesquisas Energéticas e Nucleares (Brazil)	Instituto de Pesquisas Energéticas e Nucleares
 Instituto de Sistemas Optoelectrónicos y Microtecnología (Spain)	Instituto de Sistemas Optoelectrónicos y Microtecnología
 Instituto de Telecomunicações (Portugal)	Instituto de Telecomunicações
@@ -1340,7 +1340,7 @@ Joint Quantum Institute (United States)	Maryland
 Joint Quantum Institute, Univ. of Maryland, College Park (United States)	Maryland
 Joint Quantum Institute, University of Maryland (United States)	Maryland
 Jožef Stefan Institute (Slovenia)	Jozef Stefan Institute
-Julius-Maximilians-Univ. Würzburg (Germany)	Julius-Maximilians
+Julius-Maximilians-Univ. Würzburg (Germany)	Würzburg
 Juniper Networks, Inc. (United States)	Juniper Networks
 Justus-Liebig-Univ. Giessen (Germany)	Justus-Liebig
 KAIST (Korea, Republic of)	KAIST
@@ -1385,12 +1385,12 @@ King Mongkut's Institute of Technology Ladkrabang (Thailand)	King Mongkut's Inst
 King's College London (United Kingdom)	King’s College London
 Kingspoint Foot and Ankle Specialists (United States)	Kingspoint Foot and Ankle Specialists
 Kirchhoff-Institut für Physik (Germany)	Kirchhoff-Institut für Physik
-Kirchhoff-Institut für Physik, Ruprecht-Karls-Univ. Heidelberg (Germany)	Kirchhoff-Institut für Physik
+Kirchhoff-Institut für Physik, Ruprecht-Karls-Univ. Heidelberg (Germany)	Ruprecht-Karls
 Kitami Institute of Technology (Japan)	Kitami Institute of Technology
 Kitasato Univ. (Japan)	Kitasato
 Kitasato Univ. Graduate School of Medical Sciences (Japan)	Kitasato
 Klinikum Darmstadt GmbH (Germany)	Klinikum Darmstadt
-Klinikum der Univ. München (Germany)	Klinikum der
+Klinikum der Univ. München (Germany)	LMU Klinikum
 Kobe City Medical Ctr. General Hospital (Japan)	Kobe City Medical Ctr General Hospital
 Koch Institute for Integrative Cancer Research, Massachusetts Institute of Technology (United States)	MIT
 Kochi Medical School (Japan)	Kochi Medical School
@@ -1411,14 +1411,14 @@ Korea Institute of Science and Technology (Korea, Republic of)	KIST
 Korea Photonics Technology Institute (Korea, Republic of)	Korea Photonics Technology Institute
 Korea Research Institute of Chemical Technology (Korea, Democratic Peoples Republic of)	Korea Research Institute of Chemical Technology
 Korea Research Institute of Standards and Science (Korea, Republic of)	KRISS
-Korea Univ (Korea, Republic of)	Korea
-Korea Univ of Science and Technology (Korea, Republic of)	Korea
-Korea Univ. (Kiribati, Republic of)	Korea
-Korea Univ. (Korea, Republic of)	Korea
-Korea Univ. Guro Hospital (Korea, Republic of)	Korea
+Korea Univ (Korea, Republic of)	Korea Univ
+Korea Univ of Science and Technology (Korea, Republic of)	UST
+Korea Univ. (Kiribati, Republic of)	Korea Univ
+Korea Univ. (Korea, Republic of)	Korea Univ
+Korea Univ. Guro Hospital (Korea, Republic of)	Korea Univ
 Koç Univ. (Turkey)	Koç
 KrellTech (United States)	KrellTech
-Kuipers, Technische Univ. Delft (Netherlands)	Kuipers
+Kuipers, Technische Univ. Delft (Netherlands)	TU Delft
 Kumoh National Institute of Technology (Korea, Republic of)	Kumoh National Institute of Technology
 Kunming Univ. of Science and Technology (China)	Kunming
 Kwangwoon Univ. (Korea, Republic of)	Kwangwoon
@@ -1462,7 +1462,7 @@ Lab. d'Astrophysique de Marseille (France)	Lab d'Astrophysique de Marseille
 Lab. d'Astrophysique de Marseille, CNRS (France)	CNRS
 Lab. d'Optique Appliquée (France)	Lab d'Optique Appliquée
 Lab. d'Optique et Biosciences (France)	Lab d'Optique et Biosciences
-Lab. d'Optique et Biosciences, École Polytechnique (France)	Lab d'Optique et Biosciences
+Lab. d'Optique et Biosciences, École Polytechnique (France)	École Polytechnique
 Lab. de Chimie de Coordination (France)	Lab de Chimie de Coordination
 Lab. de Physique de l'Ecole Normale Supérieure (France)	ENS Paris
 Lab. de Physique des 2 Infinis Irène Joliot-Curie (France)	Lab de Physique des 2 Infinis Irène Joliot-Curie
@@ -1488,7 +1488,7 @@ Laser Operations LLC (United States)	Laser Operations
 Laser Research Center, Vilnius University (Lithuania)	Vilnius
 Laser Team Medical (Israel)	Laser Team Medical
 Laser Zentrum Hannover e.V. (Germany)	Laser Zentrum Hannover
-Laser and Plasma Research Institute, Shahid Beheshti Univ. (Iran, Islamic Republic of)	Laser and Plasma Research Institute
+Laser and Plasma Research Institute, Shahid Beheshti Univ. (Iran, Islamic Republic of)	Shahid Beheshti
 Laser-Forschungslabor (Germany)	Laser-Forschungslabor
 Laser-Forschungslabor, Klinikum der Univ. München, Ludwig-Maximilians-Univ. München (Germany)	LMU Munich
 Laser-Forschungslabor, LIFE-Center of Department of Urology, LMU University Hospital (Germany)	Laser-Forschungslabor
@@ -1531,7 +1531,7 @@ Light Research, Inc. (United States)	Light Research
 LightHouse Sp. z o.o. (Poland)	LightHouse
 LightTrans International GmbH (Germany)	LightTrans International
 Lightel Technologies, Inc. (United States)	Lightel Technologies
-Lighthouse Sp. z o.o. (Poland)	Lighthouse
+Lighthouse Sp. z o.o. (Poland)	LightHouse
 LinFiber Tech. (NanTong) Co., Ltd. (China)	LinFiber Tech
 LinQuest Corp. (United States)	LinQuest
 Linköping Univ. (Sweden)	Linköping
@@ -1558,7 +1558,7 @@ Luleå Univ. of Technology (Sweden)	Luleå
 Lumentum (United States)	Lumentum
 Lumics GmbH (Germany)	Lumics
 Lumileds, LLC (United States)	Lumileds
-Luminar Technologies, Inc. (United States)	Lumina
+Luminar Technologies, Inc. (United States)	Luminar Technologies
 Luminous Computing, Inc. (United States)	Luminous Computing
 Lumo Imaging LLC (United States)	Lumo Imaging
 Lumotive (United States)	Lumotive
@@ -1601,7 +1601,7 @@ Marwadi Univ. (India)	Marwadi
 Mass General Brigham (United States)	Mass General Brigham
 MassPhoton (Hong Kong, China)	MassPhoton
 MassPhoton (United States)	MassPhoton
-Massachuestts General Hospital (United States)	Massachuestts General Hospital
+Massachuestts General Hospital (United States)	Massachusetts General Hospital
 Massachusetts Eye and Ear (United States)	Massachusetts Eye and Ear
 Massachusetts General Hospital (United States)	Massachusetts General Hospital
 Massachusetts General Hospital, Harvard Medical School (United States)	Harvard
@@ -1616,7 +1616,7 @@ Max Planck Institute of Microstructure Physics (Germany)	MPI Microstructure
 Max-Born-Institut für Nichtlineare Optik und Kurzzeitspektroskopie (Germany)	Max Born
 Max-Born-Institut für Nichtlineare Optik und Kurzzeitspektroskopie (Japan)	Max Born
 Max-Born-Institute (Germany)	Max Born
-Max-IR Labs., LLC (United States)	Max-IR Labs
+Max-IR Labs., LLC (United States)	MAX IR Labs
 Max-Planck-Institut für Biochemie (Germany)	Max-Planck-Institut für Biochemie
 Max-Planck-Institut für Biophysikalische Chemie (Germany)	Max-Planck-Institut für Biophysikalische Chemie
 Max-Planck-Institut für Immunbiologie und Epigenetik (Germany)	Max-Planck-Institut für Immunbiologie und Epigenetik
@@ -1642,9 +1642,9 @@ Medical Univ. of South Carolina (United States)	Medical
 Medisch Spectrum Twente (Netherlands)	Medisch Spectrum Twente
 Medizincampus Oberfranken (Germany)	Medizincampus Oberfranken
 Medizinische Hochschule Hannover (Germany)	Medizinische Hochschule Hannover
-Medizinische Univ. Innsbruck (Austria)	Medizinische
-Medizinische Univ. Wien (Austria)	Medizinische
-Medizinischen Univ. Graz (Austria)	Medizinischen
+Medizinische Univ. Innsbruck (Austria)	MedUni Innsbruck
+Medizinische Univ. Wien (Austria)	MedUni Wien
+Medizinischen Univ. Graz (Austria)	MedUni Graz
 Medizinisches Laserzentrum Lübeck GmbH (Germany)	Medizinisches Laserzentrum Lübeck
 MegaWatt Lasers, Inc. (United States)	MegaWatt Lasers
 Meiji Univ. (Japan)	Meiji
@@ -1723,7 +1723,7 @@ NIBSC (United Kingdom)	NIBSC
 NICT (Japan)	NICT
 NIL Technology ApS (Denmark)	NIL Technology ApS
 NIL Technology Switzerland GmbH (Switzerland)	NIL Technology Switzerland
-NILES, Cairo Univ. (Egypt)	NILES
+NILES, Cairo Univ. (Egypt)	Cairo
 NILG.AI, LLC (United States)	NILGAI
 NIREOS s.r.l. (Italy)	NIREOS
 NIRx Medical Technologies, LLC (Germany)	NIRx Medical Technologies
@@ -1807,7 +1807,7 @@ National Institute of Information and Communications Technology (Japan)	NICT
 National Institute of Science and Technology (United States)	National Institute of Science and Technology
 National Institute of Standards and Technologies (United States)	NIST
 National Institute of Standards and Technology (United States)	NIST
-National Institute of Technology, Fukui College (Japan)	Fukui College
+National Institute of Technology, Fukui College (Japan)	NIT Fukui College
 National Institute on Drug Abuse, National Institutes of Health (United States)	National Institute on Drug Abuse
 National Institutes for Quantum Science and Technology (Japan)	National Institutes for Quantum Science and Technology
 National Institutes of Health (United	National Institutes of Health (United
@@ -1821,7 +1821,7 @@ National Research Council Canada (Canada)	NRC Canada
 National Research Council of Canada (Canada)	National Research Council of Canada
 National Research Ctr. (Egypt)	National Research Ctr
 National Semiconductor Translation and Innovation Centre (NSTIC) (Singapore)	NSTIC Singapore
-National Sun Yat-sen Univ. (Taiwan)	Sun Yat-sen
+National Sun Yat-sen Univ. (Taiwan)	NSYSU
 National Synchrotron Radiation Research Center (Taiwan)	National Synchrotron Radiation Research Center
 National Tainan Junior College of Nursing (Taiwan)	National Tainan Junior College of Nursing
 National Taipei Univ. of Technology (Taiwan)	National Taipei
@@ -1881,7 +1881,7 @@ North Carolina State Univ. (United	NC State
 North Carolina State Univ. (United States)	NC State
 North Univ. of China (China)	North
 Northeastern Univ. (United States)	Northeastern
-Northeastern Univ. at Qinhuangdao (China)	Northeastern
+Northeastern Univ. at Qinhuangdao (China)	NEU China
 Northrop Grumman Corp. (United States)	Northrop Grumman
 Northrop Grumman SYNOPTICS (United States)	Northrop Grumman
 Northumbria Univ. (United Kingdom)	Northumbria
@@ -1975,7 +1975,7 @@ Palacký Univ. Olomouc (Czech Republic)	Palacky
 Panasonic Industry Co., Ltd. (Japan)	Panasonic Industry
 Particlese LLC (United States)	Particlese
 PathWest Lab. Medicine WA (Australia)	PathWest Lab Medicine WA
-PathWest Lab. Medicine WA, Fiona Stanley Hospital (Australia)	PathWest Lab Medicine WA
+PathWest Lab. Medicine WA, Fiona Stanley Hospital (Australia)	Fiona Stanley Hospital
 Paul Scherrer Institut (Switzerland)	PSI
 Paul-Drude-Institut für Festkörperelektronik (Germany)	Paul Drude Institute
 Pavol Jozef Šafárik Univ. in Košice (Slovakia)	Pavol Jozef Šafárik
@@ -1992,14 +1992,14 @@ Perelman Ctr. for Advanced Medicine (United States)	Perelman Ctr for Advanced Me
 Perelman School of Medicine (United States)	Perelman School of Medicine
 Perimeter Institute for Theoretical Physics (Canada)	Perimeter Institute for Theoretical Physics
 PetaRay Inc. (Taiwan)	PetaRay
-Peter Munk Cardiac Ctr., Univ. Health Network (Canada)	Peter Munk Cardiac Ctr
+Peter Munk Cardiac Ctr., Univ. Health Network (Canada)	UHN
 Phacogen Institute of Technology (Vietnam)	Phacogen Institute of Technology
 Phase Sensitive Innovations, Inc. (United States)	Phase Sensitive Innovations
 Philips GmbH Innovative Technologies (Germany)	Philips GmbH Innovative Technologies
 PhosPrint P.C. (Greece)	PhosPrint
 Phosio Corp. (United States)	Phosio
 PhotoSound Technologies, Inc. (United States)	PhotoSound Technologies
-Photomedicine Institute, The Univ. of British Columbia (Canada)	Photomedicine Institute
+Photomedicine Institute, The Univ. of British Columbia (Canada)	British Columbia
 Photon AG (Germany)	Photon
 Photon Etc. Inc (Canada)	Photon Etc
 Photon Etc. Inc. (Canada)	Photon Etc
@@ -2035,7 +2035,7 @@ Politecnico di Bari (Italy)	PoliBa
 Politecnico di Milano (Italy)	PoliMi
 Politecnico di Torino (Italy)	PoliTo
 Politehnica University of Timisoara (Romania)	Politehnica
-Politi, Univ. of Peloponnese (Greece)	Politi
+Politi, Univ. of Peloponnese (Greece)	Peloponnese
 Polytechnic Institute of New York Univ. (United States)	NYU
 Polytechnic of Turin (Italy)	Polytechnic of Turin
 Polytechnique Montréal (Canada)	Polytechnique Montreal
@@ -2054,8 +2054,8 @@ Precitec GmbH & Co. KG (Germany)	Precitec
 Precitec Optronik GmbH (Germany)	Precitec Optronik
 Precitec Vision Gmbh & Co. KG (Switzerland)	Precitec Vision
 Prince of Songkla Univ. (Thailand)	Prince of Songkla
-Princess Margaret Cancer Ctr. (Canada)	Princess Margaret Cancer Ctr
-Princess Margaret Cancer Ctr., Univ. Health Network (Canada)	Princess Margaret Cancer Ctr
+Princess Margaret Cancer Ctr. (Canada)	Princess Margaret Cancer Centre
+Princess Margaret Cancer Ctr., Univ. Health Network (Canada)	Princess Margaret Cancer Centre
 Princeton Infrared Technologies, Inc. (United States)	Princeton
 Princeton Plasma Physics Lab. (United States)	Princeton
 Princeton Univ. (United States)	Princeton
@@ -2105,7 +2105,7 @@ Quarles & Brady LLP (United States)	Quarles & Brady LLP
 Queen Elizabeth II Medical Ctr. (Australia)	Queen Elizabeth II Medical Ctr
 Queen Mary Univ. of London (United Kingdom)	Queen Mary
 Queen's Univ. (Canada)	Queen’s
-Queen's Univ. Belfast (United Kingdom)	Queen’s
+Queen's Univ. Belfast (United Kingdom)	Queen’s Belfast
 Queens College, The City Univ. of New York (United States)	CUNY
 Queensland Univ. of Technology (Australia)	QUT
 Quel Imaging, LLC (United States)	Quel Imaging
@@ -2142,7 +2142,7 @@ Regel Therapeutics (United States)	Regel Therapeutics
 Regional Burn Ctr., Univ. of California, Irvine (United States)	UC Irvine
 Rensselaer Polytechnic Institute (United States)	RPI
 Research Ctr. for Non Destructive Testing GmbH (Austria)	Research Ctr for Non Destructive Testing
-Research Foundation for The State Univ. of New York (United States)	Research Foundation for The State
+Research Foundation for The State Univ. of New York (United States)	SUNY
 Research Institute of Electronics, Shizuoka Univ. (Japan)	Shizuoka
 Research Support Instruments, Inc. (United States)	Research Support Instruments
 Resolute Photonics Ltd. (Ireland)	Resolute Photonics
@@ -2152,7 +2152,7 @@ Rice Univ. (United States)	Rice
 Rigshospitalet (Denmark)	Rigshospitalet
 Ritsumeikan Univ. (Japan)	Ritsumeikan
 Riverside Research Institute (United States)	Riverside Research Institute
-Robarts Research Institute, Western Univ. (Canada)	Robarts Research Institute
+Robarts Research Institute, Western Univ. (Canada)	Western
 Robert Herrick Consulting (United States)	Robert Herrick Consulting
 Rochester Dermatologic Surgery (United States)	Rochester Dermatologic Surgery
 Rochester Institute of Technology (United States)	RIT
@@ -2197,7 +2197,7 @@ STMicroelectronics (France)	STMicro
 STMicroelectronics (United Kingdom)	STMicro
 STMicroelectronics S.A. (France)	STMicro
 STMicroeletronics (United Kingdom)	STMicro
-SUNY Polytechnic Institute (United States)	SUNY Polytechnic Institute
+SUNY Polytechnic Institute (United States)	SUNY Poly
 Sacher Lasertechnik GmbH (Germany)	Sacher Lasertechnik
 Sadovsky Institute of Geosphere Dynamics (Russian Federation)	Sadovsky Institute of Geosphere Dynamics
 SafetySpect Inc. (United States)	SafetySpect
@@ -2222,12 +2222,12 @@ Saurashtra Univ. (India)	Saurashtra
 Save Sight Institute, The Univ. of Sydney (Australia)	Sydney
 Saxion Univ. of Applied Sciences (Netherlands)	Saxion
 Scantox Neuro GmbH (Austria)	Scantox Neuro
-School of Biomedical Engineering, The Univ. of British Columbia (Canada)	School of Biomedical Engineering
+School of Biomedical Engineering, The Univ. of British Columbia (Canada)	British Columbia
 School of Biotechnology and Biomolecular Sciences, The Univ. of New South Wales (Australia)	UNSW
 School of Electrical and Electronic Engineering (Singapore)	School of Electrical and Electronic Engineering
 School of Electrical and Electronic Engineering, Nanyang Technological University (Singapore)	NTU Singapore
 School of Materials Science and Engineering, Nanyang Technological University (Singapore)	NTU Singapore
-School of Medicine, Univ. of St. Andrews (United Kingdom)	School of Medicine
+School of Medicine, Univ. of St. Andrews (United Kingdom)	St Andrews
 SciLifeLab (Sweden)	SciLifeLab
 Science Systems and Applications, Inc. (United States)	Science Systems and Applications
 Science and Technology Facilities Council (United Kingdom)	Science and Technology Facilities Council
@@ -2372,7 +2372,7 @@ Sumitomo Chemical Co., Ltd. (Japan)	Sumitomo Chemical
 Sumitomo Electric Industries, Ltd. (Japan)	Sumitomo Electric Industries
 Sun Yat-Sen Univ. (China)	Sun Yat-sen
 Sungkyunkwan Univ. (Korea, Republic of)	Sungkyunkwan
-Support Ctr. for Advanced Neuroimaging, Inselspital, Univ. Bern (Switzerland)	Support Ctr for Advanced Neuroimaging
+Support Ctr. for Advanced Neuroimaging, Inselspital, Univ. Bern (Switzerland)	Bern
 Suzhou Everbright Photonics Co., Ltd. (China)	Suzhou Everbright Photonics
 Swabian Instruments GmbH (Germany)	Swabian Instruments
 Swabian Instruments USA Inc. (United States)	Swabian Instruments
@@ -2494,8 +2494,8 @@ The Aerospace Corp. (United States)	Aerospace
 The Aga Khan Univ. (Pakistan)	Aga Khan
 The American Univ. in Cairo (Egypt)	AUC
 The Australian National Univ. (Australia)	ANU
-The Catholic Univ. of Korea (Korea, Republic of)	Catholic
-The Catholic University (Korea, Republic of)	Catholic
+The Catholic Univ. of Korea (Korea, Republic of)	CUK
+The Catholic University (Korea, Republic of)	CUK
 The Chaim Sheba Medical Ctr., Tel Hashomer (Israel)	Chaim Sheba Medical Ctr
 The Children's Hospital of Philadelphia (United States)	Children's Hospital of Philadelphia
 The Chinese Univ. of Hong Kong (China)	CUHK
@@ -2507,11 +2507,11 @@ The City Univ. of New York (United States)	CUNY
 The City Univ. of New York Advanced Science Research Ctr. (United States)	CUNY
 The Cleveland Clinic Foundation (United States)	Cleveland Clinic Foundation
 The Dodd-Walls Ctr. for Photonic and Quantum Technologies (New Zealand)	Dodd-Walls Centre
-The First Affiliated Hospital of Wenzhou Medical Univ. (China)	First Affiliated Hospital of Wenzhou Medical
+The First Affiliated Hospital of Wenzhou Medical Univ. (China)	Wenzhou Medical
 The First Affiliated Hospital, Zhejiang Univ. School of Medicine (China)	Zhejiang
 The Forsyth Institute (United States)	Forsyth Institute
 The George Washington Univ. (United States)	GW
-The Graduate Ctr., CUNY (United States)	Graduate Ctr
+The Graduate Ctr., CUNY (United States)	CUNY
 The Hague Univ. of Applied Sciences (Netherlands)	Hague
 The Hebrew Univ. of Jerusalem (Israel)	Hebrew
 The Hong Kong Polytechnic Univ. (China)	PolyU HK
@@ -2563,8 +2563,8 @@ The Univ. of Melbourne (Australia)	Melbourne
 The Univ. of Memphis (United States)	Memphis
 The Univ. of New Mexico (United States)	UNM
 The Univ. of New South Wales (Australia)	UNSW
-The Univ. of Newcastle (Australia)	Newcastle
-The Univ. of North Carolina at Chapel Hill (United States)	North Carolina at Chapel Hill
+The Univ. of Newcastle (Australia)	Newcastle Australia
+The Univ. of North Carolina at Chapel Hill (United States)	UNC Chapel Hill
 The Univ. of North Carolina at Charlotte (United States)	UNC Charlotte
 The Univ. of Nottingham (United Kingdom)	Nottingham
 The Univ. of Oklahoma (United States)	Oklahoma
@@ -2685,7 +2685,7 @@ UNICAMP (Brazil)	Unicamp
 UNIFESP (Brazil)	UNIFESP
 UNINOVA (Portugal)	UNINOVA
 UNINOVA-CTS and LASI (Portugal)	UNINOVA-CTS and LASI
-US Conec Ltd. (United States)	NEC
+US Conec Ltd. (United States)	US Conec
 USDA Agricultural Research Service (United States)	USDA Agricultural Research Service
 USMX Technologies (United States)	USMX Technologies
 UT Southwestern Medical Center (United States)	UT Southwestern Medical Center
@@ -2696,12 +2696,12 @@ Ultimate Holography (France)	Ultimate Holography
 UltraFast Innovations GmbH (Germany)	UltraFast Innovations
 Umeå Univ. (Sweden)	Umeå
 Umicore IR Glass (France)	Umicore IR Glass
-Umicore IR glass (France)	Umicore IR glass
+Umicore IR glass (France)	Umicore IR Glass
 Uniklinik RWTH Aachen (Germany)	RWTH Aachen
 United States Naval Observatory (United States)	United States Naval Observatory
-Univ of California Davis (United States)	California Davis
-Univ of California, Davis (United States)	California
-Univ of Illinois (United States)	Illinois
+Univ of California Davis (United States)	UC Davis
+Univ of California, Davis (United States)	UC Davis
+Univ of Illinois (United States)	UIUC
 Univ. Augsburg (Germany)	Augsburg
 Univ. Autònoma de Barcelona (Spain)	Autònoma de Barcelona
 Univ. Autónoma Metropolitana (Mexico)	Autónoma Metropolitana
@@ -2723,7 +2723,7 @@ Univ. College Cork (Ireland)	University College Cork
 Univ. College Dublin (Ireland)	University College Dublin
 Univ. College London (United Kingdom)	UCL
 Univ. Complutense de Madrid (Spain)	Complutense de Madrid
-Univ. Côte d'Azur (France)	Côte d'Azur
+Univ. Côte d'Azur (France)	Côte d’Azur
 Univ. Côte d'Azur, CNRS (France)	CNRS
 Univ. Côte d’Azur (France)	Côte d’Azur
 Univ. Duisburg-Essen (Germany)	Duisburg-Essen
@@ -2736,14 +2736,14 @@ Univ. Federal do Ceará (Brazil)	Federal do Ceará
 Univ. Federal do Espírito Santo (Brazil)	Federal do Espírito Santo
 Univ. Federal do Paraná (Brazil)	Federal do Paraná
 Univ. Federal do Piauí (Brazil)	Federal do Piauí
-Univ. Federal do Vale do São Francisco (Brazil)	Cisco
+Univ. Federal do Vale do São Francisco (Brazil)	Federal do Vale do São Francisco
 Univ. Gent (Belgium)	Ghent
 Univ. Grenoble Alpes (France)	Grenoble Alpes
 Univ. Grenoble Alpes, CEA (France)	Grenoble Alpes
 Univ. Grenoble Alpes, CEA-LETI, MINATEC (France)	Grenoble Alpes
 Univ. Hamburg (Germany)	Hamburg
 Univ. Hasselt (Belgium)	Hasselt
-Univ. Health Network (Canada)	Health Network
+Univ. Health Network (Canada)	UHN
 Univ. Health Network, Univ. of Toronto (Canada)	Toronto
 Univ. Hospital Southampton NHS Foundation Trust (United Kingdom)	Hospital Southampton
 Univ. Innsbruck (Austria)	Innsbruck
@@ -2782,8 +2782,8 @@ Univ. Ulm (Germany)	Ulm
 Univ. Wien (Austria)	Wien
 Univ. Zürich (Switzerland)	Zürich
 Univ. at Albany (United States)	SUNY Albany
-Univ. at Buffalo (United States)	at Buffalo
-Univ. at Buffalo, The State Univ. of New York (United States)	at Buffalo
+Univ. at Buffalo (United States)	SUNY Buffalo
+Univ. at Buffalo, The State Univ. of New York (United States)	SUNY Buffalo
 Univ. de Alcalá (Spain)	Alcalá
 Univ. de Antioquia (Colombia)	Antioquia
 Univ. de Aveiro (Portugal)	Aveiro
@@ -2833,8 +2833,8 @@ Univ. de Vigo (Spain)	Vigo
 Univ. de Zaragoza (Spain)	Zaragoza
 Univ. degli Studi del Molise (Italy)	Molise
 Univ. degli Studi del Sannio (Italy)	Sannio
-Univ. degli Studi dell'Aquila (Italy)	degli Studi dell'Aquila
-Univ. degli Studi dell'Insubria (Italy)	degli Studi dell'Insubria
+Univ. degli Studi dell'Aquila (Italy)	L'Aquila
+Univ. degli Studi dell'Insubria (Italy)	Insubria
 Univ. degli Studi di Bari Aldo Moro (Italy)	Bari Aldo Moro
 Univ. degli Studi di Bologna (Italy)	Bologna
 Univ. degli Studi di Brescia (Italy)	Brescia
@@ -2844,7 +2844,7 @@ Univ. degli Studi di Catania (Italy)	Catania
 Univ. degli Studi di Firenze (Italy)	Florence
 Univ. degli Studi di Genova (Italy)	Genova
 Univ. degli Studi di Milano (Italy)	Milano
-Univ. degli Studi di Milano Bicocca (Italy)	Milano Bicocca
+Univ. degli Studi di Milano Bicocca (Italy)	Milano-Bicocca
 Univ. degli Studi di Milano-Bicocca (Italy)	Milano-Bicocca
 Univ. degli Studi di Modena e Reggio Emilia (Italy)	Modena e Reggio Emilia
 Univ. degli Studi di Napoli Federico II (Italy)	Napoli Federico II
@@ -2870,7 +2870,7 @@ Univ. du Québec à Montréal (Canada)	Québec à Montréal
 Univ. of Alaska Fairbanks (United States)	Alaska Fairbanks
 Univ. of Alberta (Canada)	Alberta
 Univ. of Amsterdam (Netherlands)	Amsterdam
-Univ. of Applied Sciences and Arts (Germany)	Applied Sciences and Arts
+Univ. of Applied Sciences and Arts (Germany)	University of Applied Sciences and Arts
 Univ. of Arkansas (United States)	Arkansas
 Univ. of Arkansas for Medical Sciences (United States)	Arkansas
 Univ. of Belgrade (Serbia)	Belgrade
@@ -2879,14 +2879,14 @@ Univ. of Bristol (United Kingdom)	Bristol
 Univ. of Calgary (Canada)	Calgary
 Univ. of California (United States)	UC
 Univ. of California, Berkeley (United States)	UC Berkeley
-Univ. of California, Berkley (United States)	UC
+Univ. of California, Berkley (United States)	UC Berkeley
 Univ. of California, Davis (United States)	UC Davis
 Univ. of California, Irvine (United States)	UC Irvine
 Univ. of California, Irvine School of Medicine (United States)	UC Irvine
 Univ. of California, Los Angeles (United States)	UCLA
 Univ. of California, Riverside (United States)	UC Riverside
 Univ. of California, San Diego (United States)	UC San Diego
-Univ. of California, San Francisco (United States)	UC
+Univ. of California, San Francisco (United States)	UCSF
 Univ. of California, Santa Barbara (United States)	UC Santa Barbara
 Univ. of California, Santa Cruz (United States)	UC Santa Cruz
 Univ. of Cambridge (United Kingdom)	Cambridge
@@ -2906,7 +2906,7 @@ Univ. of Delaware (United States)	Delaware
 Univ. of East Anglia (United Kingdom)	East Anglia
 Univ. of Eastern Finland (Finland)	Eastern Finland
 Univ. of Electronic Science and Technology of China (China)	UESTC
-Univ. of Engineering and Technology, Taxila (Pakistan)	Engineering and Technology
+Univ. of Engineering and Technology, Taxila (Pakistan)	UET Taxila
 Univ. of Exeter (United Kingdom)	Exeter
 Univ. of Florida (United States)	Florida
 Univ. of Florida Proton Therapy Institute (United States)	Florida
@@ -2982,7 +2982,7 @@ Univ. of Regina (Canada)	Regina
 Univ. of Rochester (United	Rochester
 Univ. of Rochester (United States)	Rochester
 Univ. of Rochester Medical Ctr. (United States)	Rochester
-Univ. of Science and Technology (Korea, Republic of)	Science and Technology
+Univ. of Science and Technology (Korea, Republic of)	UST
 Univ. of Science and Technology of China (China)	USTC
 Univ. of Shanghai for Science and Technology (China)	Shanghai for Science and Technology
 Univ. of South Africa (South Africa)	South Africa
@@ -2998,7 +2998,7 @@ Univ. of Strathclyde (United Kingdom)	Strathclyde
 Univ. of Surrey (United Kingdom)	Surrey
 Univ. of Szeged (Hungary)	Szeged
 Univ. of Technology Sydney (Australia)	UTS Sydney
-Univ. of Technology, Sydney (Australia)	Technology
+Univ. of Technology, Sydney (Australia)	UTS Sydney
 Univ. of Texas at Austin (United States)	UT Austin
 Univ. of Texas at Dallas (United States)	UT Dallas
 Univ. of Texas at Dallas Chapter (United States)	UT Dallas
@@ -3026,13 +3026,13 @@ Univ. of the Incarnate Word (United States)	Incarnate Word
 Univ. of the Ryukyus (Japan)	Ryukyus
 Univ. of the Witwatersrand, Johannesburg (South Africa)	Witwatersrand
 Univ. of Žilina (Slovakia)	Žilina
-Univ. zu Köln (Germany)	zu Köln
-Univ. zu Lübeck (Germany)	zu Lübeck
+Univ. zu Köln (Germany)	Köln
+Univ. zu Lübeck (Germany)	Lübeck
 Unive. de Lille (France)	Unive de Lille
 Universitat de Girona (Spain)	Girona
 University College London (United Kingdom)	UCL
 University Corp. for Atmospheric Research (United States)	Corp for Atmospheric Research
-University Health Network (Canada)	Health Network
+University Health Network (Canada)	UHN
 University of Adelaide (Australia)	Adelaide
 University of Athens (Greece)	Athens
 University of British Columbia (Canada)	British Columbia
@@ -3114,7 +3114,7 @@ ViaSat, Inc. (United States)	ViaSat
 Victoria Univ. of Wellington (New	Victoria Wellington
 Victoria Univ. of Wellington (New Zealand)	Victoria Wellington
 Viettel High-Tech Industrial Corp. (Vietnam)	Viettel High-Tech Industrial
-Vilnius Gediminas Technical Univ. (Lithuania)	Vilnius Gediminas Technical
+Vilnius Gediminas Technical Univ. (Lithuania)	Vilnius Tech
 Vilnius Univ. (Lithuania)	Vilnius
 Vilnius University (Lithuania)	Vilnius
 Vinca Institute of Nuclear Sciences (Serbia)	Vinca Institute of Nuclear Sciences
@@ -3138,7 +3138,7 @@ Wake Forest Univ. School of Medicine (United States)	Wake Forest
 Wallace H. Coulter Dept. of Biomedical Engineering at Emory Univ. (United States)	Emory
 Wallace H. Coulter Dept. of Biomedical Engineering at Georgia Institute of Technology (United States)	Georgia Tech
 Wallace H. Coulter Dept. of Biomedical Engineering at Georgia Tech & Emory Univ. (United States)	Emory
-Walter Schottky Institut (Germany)	Walter Schottky Institut
+Walter Schottky Institut (Germany)	Walter Schottky Institute
 Warsaw Univ. of Technology (Poland)	Warsaw UT
 Warsaw University of Technology (Poland)	Warsaw UT
 Washington State Univ. (United States)	Washington State
@@ -3209,14 +3209,14 @@ Yokohama National University (Japan)	Yokohama National
 Yonsei Univ. (Korea, Republic of)	Yonsei
 Yonsei Univ. College of Medicine (Korea, Republic of)	Yonsei
 Yonsei Univ. Health System (Korea, Republic of)	Yonsei
-York Univ. (Canada)	York
+York Univ. (Canada)	York Canada
 Yu, Univ. of Arkansas (United States)	Arkansas
 Yuan Ze Univ. (Taiwan)	Yuan Ze
 Yuzuncu Yil Univ. (Turkey)	Yuzuncu Yil
 ZEISS Research Microscopy Solutions (Germany)	ZEISS Research Microscopy Solutions
 Zentralinstitut für Translationale Krebsforschung, Technische Univ. München (Germany)	TU Munich
 Zentrum für Mechatronik und Automatisierungstechnik gGmbH (Germany)	Zentrum für Mechatronik und Automatisierungstechnik gGmbH
-Zentrum für Medizinische Physik und Biomedizinische Technik, Medizinische Univ. Wien (Austria)	Zentrum für Medizinische Physik und Biomedizinische Technik
+Zentrum für Medizinische Physik und Biomedizinische Technik, Medizinische Univ. Wien (Austria)	MedUni Wien
 Zentrum für Optische Quantentechnologien (Germany)	Zentrum für Optische Quantentechnologien
 Zentrum für Telematik e.V. (Germany)	Zentrum für Telematik
 Zewail City of Science and Technology (Egypt)	Zewail City of Science and Technology
@@ -3228,7 +3228,7 @@ Zürcher Hochschule für Angewandte Wissenschaften (Switzerland)	Zürcher Hochsc
 ams AG (Switzerland)	ams
 ams-OSRAM AG (Germany)	ams-OSRAM
 ams-OSRAM AG (Switzerland)	ams-OSRAM
-ams-OSRAM International GmbH (Germany)	ams-OSRAM International
+ams-OSRAM International GmbH (Germany)	ams-OSRAM
 art photonics GmbH (Germany)	art photonics
 bFriedrich Schiller University Jena/ Institute of Applied Physics, Abbe Center of Photonics (Germany)	Jena
 beihang university (China)	Beihang
@@ -3246,14 +3246,14 @@ iThera Medical GmbH (Germany)	iThera Medical
 imec (Belgium)	imec
 imec (Netherlands)	imec
 imec, Univ. Gent (Belgium)	imec
-lnstitut de recherche interdisciplinaire de Grenoble (France)	lnstitut de recherche interdisciplinaire de Grenoble
+lnstitut de recherche interdisciplinaire de Grenoble (France)	Institut de Recherche Interdisciplinaire de Grenoble
 microfluidic ChipShop GmbH (Germany)	microfluidic ChipShop
 mirSense (France)	mirSense
-n2-Photonics GbR (Germany)	n2-Photonics GbR
+n2-Photonics GbR (Germany)	n2-Photonics
 n2-Photonics GmbH (Germany)	n2-Photonics
 nLIGHT, Inc. (United States)	nLIGHT
 nLIGHT, Inc., Lohja (Finland)	nLIGHT
-nanoplus Nanosystems and Technologies GmbH (Germany)	nanoplus Nanosystems and Technologies
+nanoplus Nanosystems and Technologies GmbH (Germany)	nanoplus
 onsemi (United States)	onsemi
 ppqSense S.r.l. (Italy)	ppqSense
 rmit (Australia)	RMIT

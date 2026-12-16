@@ -175,6 +175,12 @@ def normalize(s: str) -> str:
     # NOT touched (it's a legal abbreviation token in foreign forms like
     # "Univ Politec.").
     s = re.sub(r'\buniv\.', 'university', s)
+    # The same abbreviation written without its dot, in the two English shapes
+    # where it cannot be anything else: "Univ of <X>" and a trailing "<X> Univ"
+    # (before a comma, a parenthesis or the end). Other dotless uses are left
+    # alone, as above.
+    s = re.sub(r'\buniv(?= of\b)', 'university', s)
+    s = re.sub(r'\buniv(?=\s*(?:[,(]|$))', 'university', s)
     # Folks sometimes ASCII-fy the German umlaut as "ae" (Universitaet for
     # Universität); fold to the diacritic-stripped form normalize() already
     # produces from the accented spelling, so a single anchor catches both.
@@ -206,6 +212,12 @@ def normalize(s: str) -> str:
     s = re.sub(r'\breasearch\b', 'research', s)
     s = re.sub(r'\bmetropokitan\b', 'metropolitan', s)
     s = re.sub(r'\bpolytechinic\b', 'polytechnic', s)
+    # Misspellings of "California", which every UC campus anchor (and Caltech,
+    # USC, ...) keys on: without this "University of Calfornia, <Campus>" misses
+    # them all and the fallback shortens it to the misspelt word.
+    s = re.sub(r'\b(?:calfornia|califonia|califronia|califorina|californa|'
+               r'callifornia|caifornia)\b',
+               'california', s)
     # City/location MISSPELLINGS that change which campus anchor a string
     # resolves to. Explicit and word-boundary anchored, like the lists above, so
     # a legit token is never touched. "los angles" -> "los angeles" lets the UCLA
@@ -214,6 +226,8 @@ def normalize(s: str) -> str:
     # "Shenzen" for "Shenzhen" — is shortened from the raw string by the fallback
     # and can't be folded here.)
     s = re.sub(r'\blos angles\b', 'los angeles', s)
+    s = re.sub(r'\b(california\W+)berkley\b', r'\1berkeley', s)
+    s = re.sub(r'\bmassachus+et+s\b', 'massachusetts', s)
     # The Indian IITs are often written "Indian Institute of Technology, <City>"
     # / "IIT, <City>" with a comma before the campus. Drop that comma so the
     # per-campus anchors below (which key on "... technology delhi" etc.) match
@@ -228,10 +242,93 @@ def normalize(s: str) -> str:
 #   - a regex string, indicated by starting with "re:" — useful when a short
 #     acronym like "ARL" or "LLE" would falsely match inside longer words
 #     ("Arlington", "Melbourne", "Bouville").
-def _anchor_matches(needle: str, norm: str) -> bool:
+#
+# A plain needle that is one short word ("cisco", "riken", "nyu", "aston,") must
+# start at the start of a word: as a bare substring it also matched inside
+# unrelated words ("San Francisco", "Laserfabriken", "Qianyuan", "Easton,"). A
+# very short one ("ibm") must end at the end of a word too ("IBMD"). Longer and
+# multi-word needles stay plain substrings, since many are written as stems on
+# purpose ("oak ridge national lab" for Laboratory/Laboratories) and some source
+# strings glue a footnote letter or a missing space onto the name.
+_SHORT_NEEDLE = 8        # one word of at most this many characters: whole-word start
+_TINY_NEEDLE = 4         # ... and at most this many letters/digits: whole-word end too
+
+
+def _match_spans(needle: str, norm: str):
+    """Yield (start, end) for each place the needle matches in the normalized
+    string, in order."""
     if needle.startswith('re:'):
-        return re.search(needle[3:], norm, flags=re.IGNORECASE) is not None
-    return needle in norm
+        for m in re.finditer(needle[3:], norm, flags=re.IGNORECASE):
+            yield m.start(), m.end()
+        return
+    core = needle.strip()
+    one_word = bool(core) and len(core) <= _SHORT_NEEDLE and not re.search(r'\s', core)
+    tiny = one_word and sum(c.isalnum() for c in core) <= _TINY_NEEDLE
+    i = norm.find(needle)
+    while i != -1:
+        j = i + len(needle)
+        ok = True
+        if one_word and needle[0].isalnum() and i > 0 and norm[i - 1].isalnum():
+            ok = False
+        if ok and tiny and needle[-1].isalnum() and j < len(norm) and norm[j].isalnum():
+            ok = False
+        if ok:
+            yield i, j
+        i = norm.find(needle, i + 1)
+
+
+# "<Name> University" / "<Name> College" / "<Name> Institute of Technology": an
+# institution written name-first. What follows it after a comma is its address,
+# not a campus (unlike "University of <State>, <Campus>").
+_NAMED_INSTITUTION_RE = re.compile(
+    r'^(?!(?:the\s+)?(?:university|college|institute)\b).*\S\s+'
+    r'(?:university|college|institute of technology)$')
+
+
+def _address_parts(norm: str) -> list[tuple[int, int, str]]:
+    """The comma-separated parts of the normalized string that are the address
+    of an institution named before them: (start, end, text) for each part that
+    comes after a "<Name> University/College/Institute of Technology" part and
+    has at least one more part after it (the state or country). Empty for most
+    strings.
+
+    An anchor that matches only such a part is naming the city, not the
+    institution ("<Name> College, Columbia, MD" is not Columbia University), so
+    _canonicalize() skips it there.
+    """
+    if ',' not in norm:
+        return []
+    # Blank out parentheticals, keeping every position, so a comma inside one
+    # ("(korea, republic of)") does not split a part.
+    flat = re.sub(r'\([^()]*\)', lambda m: ' ' * len(m.group(0)), norm)
+    # A part that carries a parenthetical ("<Name> Univ. (<Country>)") belongs
+    # to a list of affiliations, not to an address: it neither names the
+    # institution the address is of, nor is it part of one.
+    parts = []
+    pos = 0
+    for piece in flat.split(','):
+        plain = '(' not in norm[pos:pos + len(piece)]
+        parts.append((pos, pos + len(piece), piece.strip(), plain))
+        pos += len(piece) + 1
+    named = next((k for k, (_, _, t, plain) in enumerate(parts)
+                  if plain and _NAMED_INSTITUTION_RE.match(t)), None)
+    if named is None:
+        return []
+    return [part[:3] for k, part in enumerate(parts)
+            if named < k < len(parts) - 1 and part[2] and part[3]]
+
+
+def _anchor_matches(needle: str, norm: str, address: list | None = None) -> bool:
+    """True when the needle matches the normalized string. With `address` (from
+    _address_parts), a match that is exactly one address part does not count."""
+    for start, end in _match_spans(needle, norm):
+        if not address:
+            return True
+        hit = norm[start:end].strip(' ,')
+        if not any(a_start <= start and end <= a_end + 1 and hit == text
+                   for a_start, a_end, text in address):
+            return True
+    return False
 
 
 # Separator between a state-university name and its campus/branch qualifier.
@@ -246,7 +343,7 @@ def _anchor_matches(needle: str, norm: str) -> bool:
 # and fall through to the bare flagship label. Anchored with leading/trailing
 # spaces so it always consumes at least one separator character (never matches
 # an empty gap, which would let "californiairvine"-style runs through).
-_UC_SEP = r'(?:\s*,\s*|\s+at\s+|\s*-\s*|\s+)'
+_UC_SEP = r'(?:\s*,\s*|\s+(?:at|in)\s+|\s*-\s*|\s+)'
 
 
 # ---------------------------------------------------------------------------
@@ -279,7 +376,7 @@ _ANCHORS_SRC: list = [
     # "U Miami" is kept verbatim (see _POLISH_KEEP) rather than reduced to "Miami".
     ('university of miami', 'U Miami'),   # Florida
     ('miami university', 'Miami Ohio'),   # Ohio
-    (['national taiwan university of science and technology', 'national taiwan univ of science', 'ntust'], 'NTUST'),
+    (['national taiwan university of science', 'ntust'], 'NTUST'),
     ('national taiwan university of sport', 'NTU Sport'),
     ('missouri university of science and technology', 'Missouri S&T'),
     ('queensland university of technology', 'QUT'),  # vs Univ. of Queensland
@@ -289,6 +386,21 @@ _ANCHORS_SRC: list = [
     # "Vrije University Amsterdam" form (normalize turns "Univ." -> "university").
     (['vrije universiteit amsterdam', 'vrije university amsterdam'], 'VU Amsterdam'),
     ('george washington', 'GW'),  # GWU (DC) — must beat the "washington university" -> WashU anchor
+    # More pairs of different institutions that came out under one short name.
+    # Each keeps the bare name for the one the programs name most and gives the
+    # other its own acronym, or the name with its country.
+    (r"re:queen'?s university,? (?:of )?belfast", 'Queen’s Belfast'),   # vs Queen's (Canada)
+    (r're:(?<!new )\byork university\b', 'York Canada'),                # vs Univ. of York (UK)
+    (r're:university of newcastle\b.*\b(?:australia|callaghan|nsw)\b', 'Newcastle Australia'),  # vs Newcastle (UK)
+    (r're:northeastern university(?: at qinhuangdao| \(china\)|, (?:shenyang|qinhuangdao))', 'NEU China'),  # vs Northeastern (US)
+    (['national sun yat-sen', 'national sun yat sen'], 'NSYSU'),        # Taiwan, vs Sun Yat-sen (China)
+    ('american university of the middle east', 'AUM'),                  # vs American Univ. (US)
+    ('san francisco state university', 'San Francisco State'),          # first-listed, ahead of any later name
+    (r're:\bfhnw\b', 'FHNW'),                                           # "... Northwestern Switzerland", vs Northwestern (US)
+    ('vilnius gediminas technical', 'Vilnius Tech'),                    # vs Vilnius Univ.
+    (r're:national \(?metsovi\w+\)? technical university of athens', 'NTUA'),  # vs Univ. of Athens
+    (r're:bilkent university\s*-\s*unam', 'Bilkent'),                   # its institute, vs UNAM (Mexico)
+    (['guangdong technion', r're:\bgtiit\b'], 'GTIIT'),                 # vs Technion (Israel)
     ('tokyo university of technology', 'Tokyo Technology'),  # vs Univ. of Tokyo
     # University of Texas system: the broad "University of Texas" anchor folds
     # every campus to UT Austin, so pin the distinct ones first.
@@ -377,7 +489,7 @@ _ANCHORS_SRC: list = [
     ('princeton', 'Princeton'),
     ('yale', 'Yale'),
     ('cornell', 'Cornell'),
-    (['columbia university', 'columbia,'], 'Columbia'),
+    (['columbia university', r're:(?<!british )(?<!district of )columbia,'], 'Columbia'),
     (['university of pennsylvania', 'upenn'], 'UPenn'),
     ('johns hopkins', 'Johns Hopkins'),
     ('duke university', 'Duke'),
@@ -408,6 +520,7 @@ _ANCHORS_SRC: list = [
     # space. _UC_SEP captures all of those so each campus needs only ONE anchor
     # and a stray separator variant can't fall through to the bare "UC" form.
     (r're:university of california' + _UC_SEP + r'berkeley', 'UC Berkeley'),
+    (r're:university of california' + _UC_SEP + r'san francisco', 'UCSF'),
     ('uc berkeley', 'UC Berkeley'),
     (r're:university of california' + _UC_SEP + r'irvine', 'UC Irvine'),
     ('uc irvine', 'UC Irvine'),
@@ -423,11 +536,11 @@ _ANCHORS_SRC: list = [
     (['uc santa barbara', 'ucsb'], 'UC Santa Barbara'),
     (r're:university of california' + _UC_SEP + r'davis', 'UC Davis'),
     ('uc davis', 'UC Davis'),
-    # Tolerate the 'Califonia' (missing-r) misspelling seen in the input,
-    # consistent with the typo-absorbing philosophy. Separator-tolerant like
-    # the other campuses; must precede the bare "university of california"
-    # fallback.
-    (r're:university of califo[r]?nia' + _UC_SEP + r'los angeles', 'UCLA'),
+    # Separator-tolerant like the other campuses; must precede the bare
+    # "university of california" fallback. (Misspellings of "California" are
+    # folded in normalize().)
+    (r're:university of california' + _UC_SEP + r'los angeles', 'UCLA'),
+    ('david geffen school of medicine', 'UCLA'),   # named without its campus
     ('ucla', 'UCLA'),
     (r're:university of california' + _UC_SEP + r'merced', 'UC Merced'),
     (r're:university of california' + _UC_SEP + r'santa cruz', 'UC Santa Cruz'),
@@ -542,7 +655,8 @@ _ANCHORS_SRC: list = [
       'university park, pa', 'university park pa', 'university park, pennsylvania',
       '16802'], 'Penn State'),
     ('north carolina state', 'NC State'),
-    (['university of north carolina at charlotte', 'university of north carolina charlotte', 'unc charlotte', 'univ of north carolina at charlotte'], 'UNC Charlotte'),
+    ([r're:university of north carolina(?: at|,)? charlotte', 'unc charlotte'], 'UNC Charlotte'),
+    ([r're:university of north carolina(?: at|,)? chapel hill', 'unc chapel hill'], 'UNC Chapel Hill'),
     (['north carolina agricultural and technical state', 'north caorlina agriculture and technology'], 'NC A&T'),
     (['georgia institute of technology', 'georgia tech'], 'Georgia Tech'),
     (['virginia polytechnic', 'virginia tech'], 'Virginia Tech'),
@@ -604,6 +718,11 @@ _ANCHORS_SRC: list = [
     ('dartmouth', 'Dartmouth'),
     ('stony brook', 'SUNY Stony Brook'),
     (['university at albany', 'suny albany'], 'SUNY Albany'),
+    # "University at Buffalo" has "at" where the fallback expects "of", so it
+    # was shortened to "at Buffalo"; with the SUNY forms it is one campus.
+    (['university at buffalo', 'university of buffalo', 'suny at buffalo',
+      'suny buffalo', 'suny-buffalo',
+      'state university of new york at buffalo'], 'SUNY Buffalo'),
     # CUNY: all "CUNY" variants → CUNY per ground truth; the bare
     # "Physics and Astronomy, College of Staten Island, Staten Island, NY"
     # (no CUNY in string) maps to 'Staten Island' via the LATE anchor.
@@ -641,7 +760,7 @@ _ANCHORS_SRC: list = [
     ('university of calgary', 'Calgary'),
     ('simon fraser', 'SFU'),
     ('queens college', 'CUNY'),
-    (r"re:queen's university", 'Queen’s University'),
+    (r"re:queen'?s university", 'Queen’s University'),
     ('concordia', 'Concordia'),
     ('lakehead', 'Lakehead University'),
     ([
@@ -681,7 +800,7 @@ _ANCHORS_SRC: list = [
     (['lumentum', 'mentum,'], 'Lumentum'),
     ('lam research', 'Lam Research Corporation'),
     ('thermo fisher', 'Thermo Fisher Scientific'),
-    (['global foundries', 'globalfoundries'], 'GlobalFoundries'),
+    (['global foundries', 'globalfoundries', 'globalfoundires'], 'GlobalFoundries'),
     ('broadcom', 'Broadcom'),
     # "Marvell Technologies (formerly Polariton Technologies AG)" — substring
     # anchor on the parent name catches both the bare "Marvell" form and the
@@ -768,6 +887,8 @@ _ANCHORS_SRC: list = [
     ([
         'max-planck-institut fur quantenoptik',
         'max planck institute of quantum optics', 'mpq,',
+        'max-planck institute of quantum optics',
+        'max-planck-institute of quantum optics',
     ], 'MPQ'),
     ('max plank for multidisciplinary sciences', 'MPI Multidisc Sci'),
     (['max born institute', 'max-born institute', 'max-born-institut'], 'Max Born'),
@@ -815,6 +936,7 @@ _ANCHORS_SRC: list = [
     (['karlsruhe institute of technology', 'karlsruher institut fur technologie', 'kit,'], 'KIT'),
     ([
         'humboldt-universitat', 'humboldt universitat', 'humboldt university',
+        'humbholdt',
     ], 'Humboldt'),
     ([
         'friedrich-schiller-universitat jena', 'friedrich-schiller',
@@ -822,7 +944,7 @@ _ANCHORS_SRC: list = [
         'friedrich schiller',
     ], 'Jena'),
     ('iap jena', 'IAP Jena'),
-    ('university of stuttgart', 'Stuttgart'),
+    (['university of stuttgart', 'university of stuttgrt'], 'Stuttgart'),
     ('institute for microelectronics stuttgart', 'IMS CHIPS'),
     ('si stuttgart instruments', 'SI Stuttgart Instruments GmbH'),
     ('siloriX', 'SilOriX'),
@@ -862,7 +984,7 @@ _ANCHORS_SRC: list = [
     # "Munster Technological University" (Cork) — the bare substring would grab
     # it once accents are folded, so exclude that one specific institution and
     # let it fall through to the fallback shortener, which keeps its full name.
-    (['re:munster(?! technological)', 'university of munster', 'westfalische wilhelms'], 'Münster'),
+    (['re:munster(?! technological)', 'university of munster', 'university of muenster', 'westfalische wilhelms'], 'Münster'),
     ('saot', 'SAOT Erlangen'),
     # FAU Erlangen-Nürnberg: all Friedrich-Alexander spellings (hyphen,
     # en-dash, no-hyphen, English "Erlangen-Nuremberg") collapse to 'FAU'.
@@ -873,7 +995,7 @@ _ANCHORS_SRC: list = [
     # institutions handled by their own anchors above/below and are untouched.
     (['friedrich-alexander', 'friedrich alexander', 'fau,'], 'FAU'),
     ('ihp gmbh', 'IHP'),
-    ('chemnitz', 'TU Chemnitz'),
+    (r're:\bchemnitz\b', 'TU Chemnitz'),
     ('brandenburgische technische', 'BTU Cottbus'),
     ('rheinland-pfalzische', 'RPTU'),
     ([
@@ -882,7 +1004,8 @@ _ANCHORS_SRC: list = [
     ], 'Kiel'),
     ('otto-von-guericke', 'Otto-von-Guericke-Universitat Magdeburg'),
     (['fbh', 'ferdinand-braun-institut'], 'FBH'),
-    (['physikalisch-technische bundesanstalt', 'physikalisch-technsche'], 'PTB'),
+    (['physikalisch-technische bundesanstalt', 'physikalisch-technsche',
+      'physikalisch technische bundesanstalt', 'physikalisch techniche bundesanstalt'], 'PTB'),
     ('cluster of excellence', 'Cluster of Excellence PhoenixD'),
     (['dlr,', 'german aerospace center'], 'DLR'),
     ('deeplight', 'DeepLight S.A./GmbH'),
@@ -1048,7 +1171,7 @@ _ANCHORS_SRC: list = [
     ('sezione di roma', 'Sezione di Roma'),
     ('osservatorio astrofisico di catania', 'Osservatorio Astrofisico di Catania'),
     ('enrico fermi research center', 'Enrico Fermi Research Center (CREF)'),
-    ('university of l\'aquila', 'University of L\'Aquila'),
+    ([r"re:university of l' ?aquila", "degli studi dell'aquila"], 'University of L\'Aquila'),
 
     # ---- Spain -------------------------------------------------------------
     (['icfo', 'institute of photonic sciences'], 'ICFO'),
@@ -1115,6 +1238,7 @@ _ANCHORS_SRC: list = [
     # ---- Nordics -----------------------------------------------------------
     ([
         'technical university of denmark', 'danmarks tekniske universitet',
+        'denmark technical university', 'danmark technical university',
         'dtu copenhagen',
     ], 'DTU'),
     (['danish national metrology institute', 'danish fundamental metrologi'], 'DFM'),
@@ -1268,7 +1392,8 @@ _ANCHORS_SRC: list = [
     (['peking university', 'peking universit', 'pekin university', 'pku'], 'Peking U'),
     (['beijing institute of technology', 'bit,'], 'BIT'),
     ('beihang', 'Beihang'),
-    (['beijing university of posts and telecomm', 'bupt,'], 'BUPT'),
+    (['beijing university of posts and telecom', 'beijing university of posts & telecom', 'bupt,'], 'BUPT'),
+    ('beijing university of technology', 'BJUT'),   # bare "Beijing" names no one university
     (['beijing normal university', 'bnu,'], 'BNU'),
     ('beijing univ of posts', 'BUPT'),
     ('fudan', 'Fudan'),
@@ -1347,7 +1472,7 @@ _ANCHORS_SRC: list = [
     # their own anchors above, and everything else should fall through to the
     # fallback shortener, which keeps the leading institution name.
     ('nwpu', 'NWPU'),
-    (['university of electronic science and technology of china', 'university of electronic science and technology', 'university electronic sci. & tech. of china', 'univ of electronic science & tech china', 'uestc'], 'UESTC'),
+    (['university of electronic science and technology of china', 'university of electronic science and technology', 'university electronic sci. & tech. of china', 'university of electronic science & tech', 'uestc'], 'UESTC'),
     ([
         'university of science and technology of china',
         'university of science and technology of chin,', 'ustc,',
@@ -1364,7 +1489,8 @@ _ANCHORS_SRC: list = [
     ('shenzhen technology', 'Shenzhen Tech U'),
     (['southern university of science and technology', 'sustech'], 'SUSTech'),
     # HK: order matters — more-specific first.
-    (['hong kong university of science and technology', 'hkust'], 'HKUST'),
+    (['hong kong university of science and technology', 'hong kong university of sci', 'hkust'], 'HKUST'),
+    (r're:^hong kong university(?! of)', 'HKU'),
     (['city university of hong kong', 'city university hong kong'], 'CityU HK'),
     ([
         'chinese university of hong kong (shenzhen)',
@@ -1398,9 +1524,11 @@ _ANCHORS_SRC: list = [
     ('hon hai research', 'Hon Hai Research Institute'),
     ('artilux', 'Artilux Inc.'),
     ('chengdu', 'Chengdu'),
+    # Its other campuses fall to the late "CUP" entry.
     ([
-        'university of petroleum (beijing)', 'china university of petroleum',
-    ], 'China University of Petroleum (Beijing)'),
+        'university of petroleum (beijing)',
+        r're:china university of petroleum,? beijing',
+    ], 'CUP Beijing'),
     ('central south university', 'Central South University'),
     ('south university of science', 'SUSTech'),
     ('north china electric', 'North China Electric Power University'),
@@ -1556,7 +1684,7 @@ _ANCHORS_SRC: list = [
     ('epiphotonics usa', 'EpiPhotonics USA'),
     ('cellid', 'Cellid'),
     ('optqc', 'OptQC Corp.'),
-    ('photonic inc', 'Photonic Inc'),
+    (r're:\bphotonic inc', 'Photonic Inc'),   # not "<Name>Photonic Inc."
     ('center for quantum information and quantum biology', 'Osaka'),
     ('extreme photonics research team', 'Extreme Photonics Research Team'),
     ('joint attosecond science laboratory', 'Joint Attosecond Science Laboratory'),
@@ -1578,7 +1706,9 @@ _ANCHORS_SRC: list = [
     # mislabels UST as Korea University (Seoul), an unrelated school. One base
     # needle covers the bare form and the "(UST)"/"(KIST)" campus variants.
     ('korea university of science and technology', 'UST'),
-    ('korea university', 'Korea U'),
+    # "Korea" alone is the country, so this one keeps its designator (see
+    # _POLISH_KEEP).
+    ('korea university', 'Korea Univ'),
     (['postech', 'pohang university of science and technology'], 'POSTECH'),
     ('sungkyunkwan', 'Sungkyunkwan'),
     ('hanyang', 'Hanyang'),
@@ -1643,8 +1773,18 @@ _ANCHORS_SRC: list = [
     ('chulalongkorn', 'Chulalongkorn'),
 
     # ---- India -------------------------------------------------------------
+    # Campuses first, each under "IIT <Campus>"; a string that names no campus
+    # falls to the bare entries below. normalize() has dropped the comma after
+    # the institute's name, so "..., New Delhi" reads "... new delhi" here.
+    (['iit gandhinagar', 'indian institute of technology gandhinagar'], 'IIT Gandhinagar'),
+    (['iit dharwad', 'indian institute of technology dharwad'], 'IIT Dharwad'),
+    (['indian institute of technology (bhu)', 'iit (bhu)', 'iit bhu'], 'IIT BHU'),
+    (['indian institute of technology (indian school of mines)', 'iit (ism)', 'iit ism'], 'IIT ISM Dhanbad'),
+    ('indian institute of technology new delhi', 'IIT Delhi'),
+    ('indian institute of technology chennai', 'IIT Madras'),
+    ('indian institute of technology kharagour', 'IIT Kharagpur'),
     ('iit bombay', 'IIT Bombay'),
-    ('indian institute of technology - bombay', 'Indian Institute of Technology - Bombay'),
+    ('indian institute of technology - bombay', 'IIT Bombay'),
     ('indian institute of technology bombay', 'IIT Bombay'),
     (['iit delhi', 'indian institute of technology delhi'], 'IIT Delhi'),
     (['iit madras', 'indian institute of technology madras'], 'IIT Madras'),
@@ -1659,7 +1799,7 @@ _ANCHORS_SRC: list = [
     ], 'IIT Jodhpur'),
     ([
         'indian institute of technology ropar', 'iit ropar',
-    ], 'Indian Institute of Technology Ropar'),
+    ], 'IIT Ropar'),
     ([
         'indian institute of technology,', 'indian institute of technology ',
     ], 'Indian Institute of Technology'),
@@ -1683,7 +1823,8 @@ _ANCHORS_SRC: list = [
     ('monash', 'Monash'),
     (['royal melbourne institute of technology', 'rmit'], 'RMIT'),
     (['university of western australia', r're:\buwa\b'], 'UWA'),
-    (['university of technology sydney', 'uts sydney'], 'UTS Sydney'),
+    (['university of technology sydney', 'uts sydney',
+      r're:university of technology' + _UC_SEP + r'sydney'], 'UTS Sydney'),
     (['university of adelaide', 'adelaide university'], 'Adelaide University'),
     ('macquarie', 'Macquarie'),
     # COMBS Centre (ARC Centre of Excellence in Optical Microcombs for
@@ -1755,7 +1896,7 @@ _ANCHORS_SRC: list = [
     ('bowling green state', 'Bowling Green State University'),
     ('augustana', 'Augustana'),
     ('washington & jefferson', 'Washington & Jefferson College'),
-    ('williams', 'Williams'),
+    (r're:\bwilliams\b', 'Williams'),   # not "Williamsburg"
     ('mount holyoke', 'Mount Holyoke College'),
     ('east tennessee state', 'East Tennessee State University'),
     (['middle tennessee state', 'middle tennesse state', 'middle tenesse state'], 'Middle Tennessee State'),
@@ -1819,7 +1960,7 @@ _ANCHORS_SRC: list = [
     ('femtovision', 'FemtoVision'),
     ('avo photonics', 'Avo Photonics'),
     ('pinc technologies', 'PINC Technologies Inc.'),
-    ('lumina', 'Lumina'),
+    (r're:\blumina\b', 'Lumina'),       # not "Luminar", "Luminate"
     ('lightera labs', 'Lightera Labs'),
     ('icarus quantum', 'Icarus Quantum Inc.'),
     ('mesa quantum', 'Mesa Quantum'),
@@ -1877,7 +2018,7 @@ _ANCHORS_SRC: list = [
     ('columbus technologies', 'Columbus Technologies and Services'),
     ('photonic crystal', 'Photonic Inc'),
     ([
-        'north carolina,', 'north carolina state university,',
+        r're:(?<!university of )north carolina,', 'north carolina state university,',
         'north carolina, raleigh',
     ], 'NC State'),
     ('photon design,', 'Photon Design'),
@@ -1997,7 +2138,8 @@ _ANCHORS_SRC: list = [
     # "Institute of Quantum Electronics Zurich (ETHZ)" and similar ETH Zürich
     # spellings -> ETH Zürich (matches the existing ETH handling).
     (['quantum electronics zurich', r're:\bethz\b'], 'ETH Zürich'),
-    ('university of wurzburg', 'Würzburg'),
+    (['university of wurzburg', 'university wurzburg',
+      'university of wuerzburg', 'university wuerzburg'], 'Würzburg'),
     ('european laboratory for non-linear spectroscopy', 'LENS'),
     ('ernst ruska-centre', 'Ernst Ruska Centre'),
     # NEST = the CNR-Istituto Nanoscienze + Scuola Normale Superiore lab in Pisa,
@@ -2055,6 +2197,58 @@ _LATE_ANCHORS_SRC: list = [
     # center still resolves to its acronym.
     (['illinois quantum information science and technology', r're:\biquist\b'], 'IQUIST'),
     ('joint center for quantum information and computer science', 'QuICS'),
+
+    # Universities whose name, with the designator dropped, is no name at all
+    # (a country, an adjective, a subject). Each gets its usual acronym, or
+    # keeps its designator. Late, so that a more specific anchor above still
+    # wins for a string that names something else as well.
+    ('china university of geosciences', 'CUG'),
+    ('china university of mining', 'CUMT'),
+    ('china university of petroleum', 'CUP'),
+    (['catholic university of korea', r're:catholic university \(korea'], 'CUK'),
+    (r're:\bamerican university\b(?! (?:of|in)\b)', 'American Univ'),
+    (['state university of new york polytechnic', 'suny poly'], 'SUNY Poly'),
+    ('state university of new york', 'SUNY'),
+    (['institut university de france', 'institut universitaire de france'], 'IUF'),
+    ('princess margaret cancer', 'Princess Margaret Cancer Centre'),   # known by its own name
+    ('university health network', 'UHN'),
+    (['hospitalier university vaudois', 'hospitalier universitaire vaudois'], 'CHUV'),
+    (r're:\bcrchum\b', 'CRCHUM'),
+    ("hospitalier de l'university de montreal", 'CHUM'),
+    (['klinikum der university munchen', 'klinikum der universitat munchen'], 'LMU Klinikum'),
+    (['ospedaliera university careggi', 'ospedaliero-universitaria careggi'], 'AOU Careggi'),
+    ('institut fur lasertechnologien in der medizin', 'ILM Ulm'),
+    (['pontifical catholic university of chile', 'pontificia universidad catolica de chile'], 'Católica de Chile'),
+    (r're:university of ss\.? cyril and meth?odius', 'UCM Trnava'),   # vs Ss. Cyril and Methodius (Skopje)
+
+    # One institution written two ways, or misspelt, in strings that no anchor
+    # above matches. The fallback shortens from the raw text, so each spelling
+    # would otherwise be a short name of its own.
+    (['university of aberdeen', 'university of abeerden'], 'Aberdeen'),
+    ('shenzen university', 'Shenzhen'),
+    ('technische university illmenau', 'TU Ilmenau'),
+    ('massachuestts general hospital', 'Massachusetts General Hospital'),
+    (['elettra sincrotrone', 'elettra-sincrotrone', 'elettra sinchrotrone'], 'Elettra Sincrotrone Trieste'),
+    ('fiona stanely hospital', 'Fiona Stanley Hospital'),
+    (['macronicx', 'macronix'], 'Macronix'),
+    (['nicolo cusano', 'niccolo cusano'], 'Niccolò Cusano'),
+    (['quantum valley ideas lab', 'quantum vally ideas lab'], 'Quantum Valley Ideas Lab'),
+    (r're:\brise[ -]research institutes? of sweden', 'RISE'),
+    ('walter schottky institut', 'Walter Schottky Institute'),
+    (r're:\b(?:ams|asm)[ -]osram', 'ams-OSRAM'),
+    ('nstitut de recherche interdisciplinaire de grenoble', 'Institut de Recherche Interdisciplinaire de Grenoble'),
+    ('interuniversity microelectronics cent', 'imec'),
+    (['la luce cristallina', 'la luce crystallina'], 'La Luce Cristallina'),
+    (r're:\bempa\b', 'Empa'),
+    ('femto-st', 'FEMTO-ST'),
+    (r're:\bnanoplus\b', 'nanoplus'),
+    (r're:\bsk hynix\b', 'SK hynix'),
+
+    # Institutions written after one of their own units, in a form the
+    # fallback reads as a city or a second unit.
+    (r're:graduate (?:center|ctr\.?),\s*cuny\b', 'CUNY'),
+    (r're:\bsokendai\b', 'SOKENDAI'),
+    (r're:\binstitute of science,? tokyo\b', 'Tokyo Tech'),
 ]
 
 
@@ -2116,11 +2310,40 @@ DEPT_HINT_WORDS = re.compile(
 # unambiguous top-level institution nouns, NOT department words like
 # "institute of" (which DEPT_HINT_WORDS owns).
 INSTITUTION_HINT_WORDS = re.compile(
+    r'\b(university|univ|universit[eé]|universidad|universidade|universität|'
+    r'universitat|università|universita|universiteit|universitet|'
+    r'college|polytechnic|politecnico|institute of technology|'
+    r'national lab|national laboratory)\b',
+    re.IGNORECASE,
+)
+
+# The institution words as they were before the "Univ." abbreviation and the
+# unaccented foreign forms joined them. A string that lists several
+# affiliations is still read with these, so its short name stays the one it had.
+_SPELLED_INSTITUTION_RE = re.compile(
     r'\b(university|universit[eé]|universidad|universität|università|'
     r'college|polytechnic|politecnico|institute of technology|'
     r'national lab|national laboratory)\b',
     re.IGNORECASE,
 )
+
+# The same, without "college": the words that make a comma-segment a university
+# in its own right, used to pick the university over a unit listed before it.
+_UNIVERSITY_SEGMENT_RE = re.compile(
+    r'\b(university|univ|universit[eé]|universidad|universidade|universität|'
+    r'universitat|università|universita|universiteit|universitet|'
+    r'polytechnic|politecnico|institute of technology)\b',
+    re.IGNORECASE,
+)
+# A segment that is a hospital, or a company (it ends in a legal designator),
+# is an affiliation of its own, not a unit of the university named after it.
+_OWN_BODY_RE = re.compile(
+    r'\b(hospital|hôpital|hopital|hospitalier|\w*spital|klinikum|klinik|clinic|'
+    r'infirmary|(?:medical|cancer|cardiac) (?:center|centre|ctr)|'
+    r'[eé]cole|institut sup[eé]rieur)\b', re.IGNORECASE)
+# "Name (Country), Name (Country)": several affiliations in one string. The
+# parenthetical is a country, not an acronym like "(INA)".
+_SEVERAL_AFFILIATIONS_RE = re.compile(r'\((?![A-Z0-9+&-]{2,10}\))[^()]*\)\s*,')
 
 # Bare department-name segments that imply they're a department label,
 # not the institution. Matched on the whole segment (case-insensitive).
@@ -2136,6 +2359,7 @@ DEPT_BARE_NAMES = {
     'ece department', 'ee department', 'physics dept',
     'applied physics', 'engineering physics',
     'physics, applied physics, & astronomy', 'physics, applied physics and astronomy',
+    'research', 'r&d', 'research and development',
 }
 
 # Country/region tokens — comma-segments matching these are addresses, not institutions.
@@ -2184,10 +2408,62 @@ COMMON_REGION_TOKENS = {
 _UNIV_WORD = (r'(?:université|universität|università|universidade|universidad|'
               r'universiteit|universite|universitat|universita|university|univ)')
 # Connective after a leading designator ("University OF X", "Univ. DE X").
-_UNIV_CONN = r'(?:of|de|del|della|di|do|da|der|des|du)'
+# "zu"/"zur" (German "Universität zu Köln") and the elided French/Italian
+# "d'"/"dell'" ("Univ. d'Angers", "Univ. degli Studi dell'Insubria"), which
+# take no space before the name, are connectives too.
+_UNIV_CONN = r'(?:of|de|del|della|di|do|da|der|des|du|zu|zur)'
 _UNIV_TOKEN_RE = re.compile(
     r'(?i)^(?P<before>.*?)\s*\b' + _UNIV_WORD + r'\b\.?\s*'
-    r'(?P<conn>(?:' + _UNIV_CONN + r')\s+)?(?P<after>.*)$')
+    r"(?P<conn>(?:" + _UNIV_CONN + r")\s+|d'\s*|dell'\s*)?(?P<after>.*)$")
+
+# Subject words a university can be "of" in place of a place: "University of
+# Science and Technology", "University of Applied Sciences <City>". Dropping
+# the designator from such a name leaves no name at all ("Science and
+# Technology"), so it is abbreviated instead (see _subject_university).
+_SUBJECT_WORDS = {
+    'science', 'sciences', 'technology', 'technologies', 'engineering',
+    'applied', 'arts', 'chemistry', 'electronic', 'electronics', 'information',
+    'mining', 'medicine', 'medical', 'education', 'economics',
+}
+
+
+def _subject_university(segment: str) -> tuple[str, str] | None:
+    """For a university named after its subjects rather than a place, return
+    (short, place):
+        "University of Science and Technology"      -> ("UST", "")
+        "Univ. of Applied Sciences <City>"          -> ("UAS", "<City>")
+        "University of Technology"                  -> ("University of Technology", "")
+    The short is the usual acronym, "U" plus the subjects' initials; with only
+    one subject that would be two letters and mean nothing, so the name is kept
+    whole. None for every other shape, including "<Name> University of ..."
+    (the name before the designator is the short) and a subject run that
+    continues into words this does not know ("... of Medicine and Pharmacy").
+    """
+    m = re.match(r'(?i)^(?:the\s+)?(?:university|univ\b\.?)\s+of\s+(?P<after>.+)$',
+                 segment.strip())
+    if not m:
+        return None
+    words = m.group('after').split()
+    letters = []
+    i = 0
+    while i < len(words):
+        w = words[i].strip(',').lower()
+        if w in _SUBJECT_WORDS:
+            letters.append(w[0].upper())
+            i += 1
+        elif (w in ('and', '&') and letters and i + 1 < len(words)
+              and words[i + 1].strip(',').lower() in _SUBJECT_WORDS):
+            i += 1
+        else:
+            break
+    if not letters:
+        return None
+    place = ' '.join(words[i:]).strip(' ,')
+    if re.match(r'(?i)(?:and|&|of|for)\b', place):
+        return None
+    if len(letters) == 1:
+        return ('University of ' + ' '.join(words[:i]).strip(' ,'), place)
+    return ('U' + ''.join(letters), place)
 
 # Generic university qualifiers: when one of these is all that precedes the
 # designator, the distinctive name is what FOLLOWS ("Technische University
@@ -2214,6 +2490,14 @@ def _strip_university_word(segment: str) -> str:
     "University College X", a distinct institution type, from being cut down.
     """
     s = re.sub(r'^the\s+', '', segment.strip(), flags=re.IGNORECASE)
+    subject = _subject_university(s)
+    if subject:
+        short, place = subject
+        if not place and short.isupper() and short != 'UST':
+            # No city to tell it by, and no acronym in general use for the
+            # bare name: keep the name whole.
+            return re.sub(r'(?i)^(?:the\s+)?univ\w*\.?', 'University', s.strip())
+        return ' '.join(x for x in subject if x)
     # German closed compounds ("Universitätsklinikum/Universitätsmedizin/
     # UniversitätsSpital Bonn") — the designator is glued to a noun, so the
     # word-boundary split below can't see it. Keep the distinctive name before
@@ -2225,11 +2509,16 @@ def _strip_university_word(segment: str) -> str:
     m = _UNIV_TOKEN_RE.match(s)
     if not m:
         return s
-    before = m.group('before').strip(' ,-')
+    before = m.group('before').strip(' ,-\u2013\u2014')
     after = m.group('after').strip()
     # Italian "Università degli Studi di X" and the "Studi di X" tail -> X.
-    after = re.sub(r"(?i)^(?:degli\s+studi\s+|studi\s+)(?:di|del|della|dell'?)\s+",
+    # "dell'" takes no space before the name ("degli Studi dell'Insubria").
+    after = re.sub(r"(?i)^(?:degli\s+studi\s+|studi\s+)"
+                   r"(?:(?:di|del|della)\s+|dell'\s*)",
                    '', after).strip()
+    # A lowercase article left by "de la <Name>" ("Univ. de la <Name>"); a
+    # capitalised one is part of the name ("Univ. de La Laguna") and stays.
+    after = re.sub(r"^(?:la|le|les|los|las|el)\s+(?=[^\Wa-z_])", '', after)
     # "University College X" / "Univ. College X" — keep as-is (not "College X").
     if not before and re.match(r'college\b', after, re.IGNORECASE):
         return s
@@ -2239,6 +2528,13 @@ def _strip_university_word(segment: str) -> str:
     # what follows.
     if before.lower() in {'technische', 'technical', 'technological'} and after:
         return 'TU ' + after          # standard short for technical universities
+    if before.lower() in {'medizinische', 'medizinischen'} and after:
+        # "Medizinische Univ. <City>[ - <Name>]": the medical universities'
+        # own short form; the bare adjective would name none of them.
+        return 'MedUni ' + re.split(r'\s+[-–—]\s+', after)[0]
+    # "<...> Affiliated Hospital of <Name> Univ.": the name is what follows
+    # "Hospital of".
+    before = re.sub(r'(?i)^.*\bhospital\s+of\s+(?=\S)', '', before)
     if before and before.lower() not in _GENERIC_QUALIFIER:
         return before
     if after:
@@ -2268,7 +2564,7 @@ def _final_clean(s: str) -> str:
     # e.g. a residue of a stripped legal tail — an internal "&" ("Texas A&M",
     # "Johnson & Johnson") is kept since strip() only trims the ends.
     s = re.sub(r'^(?:&|\+)\s+|\s+(?:&|\+)$', '', s)
-    return s.strip(' -&+')
+    return s.strip(' -&+\u2013\u2014')
 
 
 def _strip_legal_suffix(s: str) -> str:
@@ -2289,7 +2585,7 @@ def _strip_legal_suffix(s: str) -> str:
         r'co\.,?\s*kgaa', r'co\.,?\s*kg', r'kgaa', r'kg',
         r'ag', r's\.r\.l\.?', r's\.a\.?', r'b\.v\.?',
         r'plc', r'pty\.?\s*ltd\.?',
-        r'k\.?k\.?', r'oy', r'ab', r'a/s', r's\.p\.a\.?', r'spa',
+        r'k\.?k\.?', r'oy', r'ab', r'a/s', r's\.p\.a\.?', r'spa', r'gbr',
         r'oyj', r'asa', r'nv', r'n\.v\.?', r'sas', r's\.a\.s\.?',
         r'co\.', r'company',
         # German registered association / Mexican civil association / Czech &
@@ -2391,6 +2687,7 @@ def fallback_shorten(raw: str) -> str:
     # "(Korea, Republic of)", or an embedded "(China)") before anything else, so
     # no short name ever carries parentheses and a "(Country, qualifier)" tail
     # can't survive the comma-split below as a stray "Republic of)" fragment.
+    several = bool(_SEVERAL_AFFILIATIONS_RE.search(raw))
     raw = _strip_parens(raw)
     raw = _strip_legal_suffix(raw)
     parts = [p.strip() for p in raw.split(',') if p.strip()]
@@ -2415,18 +2712,39 @@ def fallback_shorten(raw: str) -> str:
     # Strings shaped like "Key Laboratory ..., Beijing ... University" leave
     # [Lab, University] after the tail strip; blindly popping the last segment
     # would discard the actual university and leave the lab behind.
-    if len(parts) >= 2 and not INSTITUTION_HINT_WORDS.search(parts[-1]):
-        parts.pop()
+    city = ''
+    hint = _SPELLED_INSTITUTION_RE if several else INSTITUTION_HINT_WORDS
+    # A hospital in last place is the institution, not the city it is in.
+    if (len(parts) >= 2 and not hint.search(parts[-1])
+            and not (not several and _OWN_BODY_RE.search(parts[-1]))):
+        city = parts.pop()
 
-    # Drop leading department-like segments.
+    # Drop leading department-like segments. "<Name> Institute of Technology"
+    # is an institution, though it contains "institute of", unless a
+    # university is named after it (then it is that university's institute).
     while len(parts) > 1 and (
         DEPT_HINT_WORDS.search(parts[0])
         or parts[0].lower().strip().rstrip('.') in DEPT_BARE_NAMES
-    ):
+    ) and not (re.search(r'(?i)\binstitute of technology\b', parts[0])
+               and not any(re.search(r'(?i)\buniv', later) for later in parts[1:])):
         parts.pop(0)
 
     if not parts:
         return raw.split(',')[0].strip()
+
+    # A unit the department words above do not know ("Institut für <Fach>",
+    # "<Group name>", a person's name) listed before its university: the
+    # university is the institution. Not when the string holds several
+    # affiliations, where the first one listed stands, nor when the first
+    # segment is a body of its own (a hospital, a company).
+    if (len(parts) > 1 and not several
+            and not _UNIVERSITY_SEGMENT_RE.search(parts[0])
+            and not _OWN_BODY_RE.search(parts[0])
+            and _strip_legal_suffix(parts[0]) == parts[0]):
+        for later in parts[1:]:
+            if _UNIVERSITY_SEGMENT_RE.search(later) and not _OWN_BODY_RE.search(later):
+                parts = [later]
+                break
 
     inst = parts[0]
     # Re-strip a legal/corporate designator that was sitting on the chosen
@@ -2436,6 +2754,18 @@ def fallback_shorten(raw: str) -> str:
     # survives until now (it's the tail of parts[0]). Strip it here so
     # "HyperLight Corp." -> "HyperLight", "Metalenz Inc" -> "Metalenz", etc.
     inst = _strip_legal_suffix(inst)
+    # A university named after its subjects, with its city in the next segment
+    # ("Univ. of <Subject> and <Subject>, <City>"): the city tells such
+    # universities apart, so it joins the acronym.
+    subject = _subject_university(inst)
+    if subject and not subject[1] and city and not several and len(subject[0]) <= 6:
+        inst = subject[0] + ' ' + city
+    # The same for the national institutes of technology, each of which is
+    # known by the campus that follows the comma.
+    if inst.lower() == 'national institute of technology' and not several:
+        campus = parts[1] if len(parts) > 1 else city
+        if campus:
+            return _final_clean('NIT ' + campus)
     # Reduce a university designator to its place/proper-noun ("University of
     # Michigan" -> "Michigan", "Konkuk Univ." -> "Konkuk") and strip any
     # remaining stray punctuation.
@@ -2498,7 +2828,17 @@ RAW_OVERRIDES: dict[str, str] = {
 
 # Curated labels kept verbatim by _polish — the bare place name would be
 # ambiguous, so the disambiguating "U " prefix is deliberately preserved.
-_POLISH_KEEP = {'U Miami'}
+_POLISH_KEEP = {'U Miami', 'Korea Univ', 'American Univ'}
+
+
+# Misspellings of common words, put right in the short name itself. normalize()
+# folds the same ones for matching, but a short the fallback takes from the raw
+# text would otherwise keep the misspelling and stand apart from the correctly
+# spelt name of the same institution.
+_SHORT_SPELLING = [
+    (re.compile(r'\b(?:Institue|Institite|Insitute|Insttute|Intitute)\b'), 'Institute'),
+    (re.compile(r'\bMassachus+et+s\b'), 'Massachusetts'),
+]
 
 
 def _polish(short: str) -> str:
@@ -2533,6 +2873,8 @@ def _polish(short: str) -> str:
     # Expand the "Nat"/"Natl" abbreviation that some short forms carry
     # ("Seoul Nat" -> "Seoul National", "Hefei Natl Lab" -> "Hefei National Lab").
     s = re.sub(r'(?i)\bnatl?\b', 'National', s)
+    for pattern, word in _SHORT_SPELLING:
+        s = pattern.sub(word, s)
     out = _final_clean(s)
     # Never collapse to nothing: a degenerate input that is only a legal tag
     # ("A.C.") keeps its parenthesis-free, comma-free original rather than ''.
@@ -2552,11 +2894,19 @@ def _canonicalize(raw: str) -> str:
     if raw in RAW_OVERRIDES:
         return RAW_OVERRIDES[raw]
     norm = normalize(raw)
+    address = _address_parts(norm)
     for needle, short in ANCHORS:
-        if _anchor_matches(needle, norm):
+        if _anchor_matches(needle, norm, address):
             return short
+    # A string that lists several affiliations is named, when no anchor above
+    # claims it, by the fallback from its first-listed one; a late anchor found
+    # in a later one must not take it from that.
+    listed = _SEVERAL_AFFILIATIONS_RE.search(raw)
+    if listed:
+        norm = normalize(raw[:listed.end()])
+        address = _address_parts(norm)
     for needle, short in LATE_ANCHORS:
-        if _anchor_matches(needle, norm):
+        if _anchor_matches(needle, norm, address):
             return short
     result = fallback_shorten(raw)
 
@@ -2657,30 +3007,72 @@ _CURATED_SHORTS = ({s for _, s in ANCHORS}
                    | {s for _, s in LATE_ANCHORS})
 
 
+# Shorts shorter than this (letters and digits only) are merged only when they
+# differ by diacritics alone: two different acronyms can share their letters
+# and differ in case.
+_VARIANT_MIN_LETTERS = 5
+
+_SMALL_WORDS = {'and', 'of', 'for', 'in', 'the', 'de', 'des', 'du', 'di', 'la'}
+
+
+def _variant_key(short: str) -> str:
+    """What two spellings of one short name have in common: the letters and
+    digits, without diacritics, case, spaces, hyphens or apostrophes."""
+    bare = _strip_accents(short)
+    letters = re.sub(r'[^a-z0-9]', '', bare.lower())
+    return letters if len(letters) >= _VARIANT_MIN_LETTERS else bare
+
+
+def _odd_words(short: str) -> int:
+    """How many words of a short name are written unusually: a first word with
+    no capital at all, a long word all in capitals, a capitalized connector.
+    Between two spellings of one name, the one with fewer is the better kept."""
+    words = short.split()
+    odd = 0
+    for k, word in enumerate(words):
+        letters = ''.join(c for c in word if c.isalpha())
+        if not letters:
+            continue
+        if k == 0 and letters.islower():
+            odd += 1
+        elif letters.isupper() and len(letters) > 4:
+            odd += 1
+        elif k > 0 and word.lower() in _SMALL_WORDS and word != word.lower():
+            odd += 1
+    return odd
+
+
 def _consolidate_accent_variants(mapping: dict[str, str]) -> dict[str, str]:
-    """Remap shorts that differ only by diacritics onto one winner spelling.
+    """Remap shorts that are one name spelt differently onto one winner.
+
+    Two shorts are one name when they differ only by diacritics, or (for
+    names of _VARIANT_MIN_LETTERS letters or more) only by case, spaces,
+    hyphens or apostrophes.
 
     Winner per group, by descending preference:
       1. a curated (anchor/override) spelling — the intended canonical form;
-      2. the spelling the most raw strings already resolve to (data consensus);
-      3. the accented spelling (the native, more-correct orthography);
-      4. the longer spelling, then alphabetical — purely for determinism.
-    No-op for any conference whose shorts have no accent-only collisions, so
-    maps without such variants are byte-for-byte unchanged.
+      2. the spelling with the fewest unusually written words (_odd_words);
+      3. the spelling the most raw strings already resolve to (data consensus);
+      4. the accented spelling (the native, more-correct orthography);
+      5. the spelling with more capitals;
+      6. the longer spelling, then alphabetical — purely for determinism.
+    No-op for any conference whose shorts have no such collisions, so maps
+    without variants are byte-for-byte unchanged.
     """
     from collections import Counter, defaultdict
     counts = Counter(mapping.values())            # raw strings per short label
     curated = _CURATED_SHORTS | set(RAW_OVERRIDES.values())
     groups: dict[str, set] = defaultdict(set)
     for short in set(mapping.values()):
-        groups[_strip_accents(short)].add(short)
+        groups[_variant_key(short)].add(short)
 
     winner_of: dict[str, str] = {}
     for variants in groups.values():
         if len(variants) < 2:
             continue
         winner = max(variants, key=lambda s: (
-            s in curated, counts[s], s != _strip_accents(s), len(s), s))
+            s in curated, -_odd_words(s), counts[s], s != _strip_accents(s),
+            sum(c.isupper() for c in s), len(s), s))
         for v in variants:
             if v != winner:
                 winner_of[v] = winner

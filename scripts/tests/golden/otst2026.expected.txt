@@ -23,14 +23,14 @@ Princeton University, USA	Princeton
 RIKEN, Japan	RIKEN
 Ruhr University Bochum, Germany	RUB
 SLAC National Accelerator Lab, USA	SLAC
-Shenzen University, China	Shenzen
+Shenzen University, China	Shenzhen
 Shenzhen University, China	Shenzhen
 Stony Brook University, USA	SUNY Stony Brook
 Syracuse University, USA	Syracuse
 Technical University of Denmark, Denmark	DTU
 US Army DEVCOM, USA	DEVCOM
 Universite de Lorraine, France	Lorraine
-University at Buffalo, USA	at Buffalo
+University at Buffalo, USA	SUNY Buffalo
 University of Birmingham, UK	Birmingham
 University of California, Los Angeles, USA	UCLA
 University of California, Los Angles, USA	UCLA

@@ -54,9 +54,9 @@ III-V Lab, Palaiseau (France)	III-V Lab
 INL-Ecole Centrale de Lyon (France)	Ecole Centrale de Lyon
 INSA (France)	INSA
 Infineon Technologies (Austria)	Infineon Technologies
-Institut Prime, Université de Poitiers (France)	Institut Prime
+Institut Prime, Université de Poitiers (France)	Poitiers
 Institut Universitaire de France – IUF (France)	IUF
-Institut für Biophysik, Goethe Universität Frankfurt (Germany)	Institut für Biophysik
+Institut für Biophysik, Goethe Universität Frankfurt (Germany)	Goethe
 Institut für Halbleiter und Festkörperphysik, Johannes Kepler Universität (Austria)	Johannes Kepler
 Institute for Quantum Electronics and Quantum Center, ETH Zürich (Switzerland)	ETH Zürich
 Institute for Quantum Electronics, Department pf Physics, ETH Zürich (Switzerland)	ETH Zürich
@@ -97,12 +97,12 @@ Laboratoire de physique de l’ENS, Université Paris Cité, Ecole Normale Supé
 Laboratoire d’ondes et traitement du signal (OTS), Thales Research and Technology, Thales Research and Technology (France)	Thales
 Laser Components Germany GmbH (Germany)	Laser Components
 Materials Science and Engineering, Pennsylvania State University (USA)	Penn State
-Mirsense (France)	Mirsense
+Mirsense (France)	mirSense
 NEST CNR-Istituto Nanoscienze and Scuola Normale Superiore (Italy)	NEST
 NEST, CNR – Istituto Nanoscienze and Scuola Normale Superiore (Italy)	NEST
 NEST, CNR-Istituto Nanoscienze and Scuola Normale Superiore (Italy)	NEST
 NRC post-doctoral research associate residing at NRL (USA)	NRL
-Nanoplus Nanosystems and Technologies GmbH (Germany)	Nanoplus Nanosystems and Technologies
+Nanoplus Nanosystems and Technologies GmbH (Germany)	nanoplus
 Naval Research Laboratory (USA)	NRL
 ONERA (France)	ONERA
 Paul Drude Institute for Solid State Electronics (Germany)	Paul Drude Institute
@@ -129,7 +129,7 @@ TUM School of Computation, Information and Technology, Technical University of M
 Tampere University (Finland)	Tampere
 Technical Univeristy of Dresden, Institute of Applied Physics (Germany)	TU Dresden
 Technical University Vienna (Austria)	TU Vienna
-Technische Physik, Physikalisches Institut, University Würzburg (Germany)	Technische Physik
+Technische Physik, Physikalisches Institut, University Würzburg (Germany)	Würzburg
 Technische Universität München, Walter Schottky Institut	TU Munich
 Technische Universität Wien (Austria)	TU Vienna
 Thales Research and Technology (France)	Thales
@@ -154,6 +154,6 @@ Walter Schottky Institute, Technical University of Munich (Germany)	TU Munich
 Wroclaw Universityof Science & Technology (Poland)	Wroclaw
 mirSense (France)	mirSense
 mirSense – France	mirSense
-nanoplus Advanced Photonics Gerbrunn GmbH (Germany)	nanoplus Advanced Photonics Gerbrunn
+nanoplus Advanced Photonics Gerbrunn GmbH (Germany)	nanoplus
 nextnano GmbH (Germany)	nextnano
 nextnano Lab (France)	nextnano
