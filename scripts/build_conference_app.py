@@ -2422,8 +2422,8 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --g-min-h: 44px;
   --g-plus: 36px;         /* the + circle */
   --g-plus-r: 6px;        /* from the + to the bubble's right edge */
-  --g-ring: 1.5px;        /* the "added" and conflict rings */
-  --g-ring-thin: 1px;     /* the "partial" and "implicit" rings */
+  --g-ring: 1.5px;        /* the conflict rings */
+  --g-ring-thin: 1px;     /* the ring on a "partial" or "implicit" circle */
   --g-sess-title: 14.5px;
   --g-title: 14px;
   --g-sub: 12px;          /* a bubble's second line */
@@ -2448,7 +2448,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
   --accent-soft: rgba(214,84,28,.12);
   --accent-faint: rgba(214,84,28,.45);
   /* Keyboard-selection ring — a cool blue kept deliberately distinct from the
-     warm --accent used for the "added"/"partial" schedule rings. */
+     warm --accent used for the "partial" schedule ring. */
   --sel-ring: rgba(37,99,235,.70);
   --sel-soft: rgba(37,99,235,.10);
   --tile-overlay: rgba(246,246,244,.65);
@@ -3331,8 +3331,12 @@ body[data-active-view="session-detail"] .abstract-body {
   position: relative;
   z-index: 1;
 }
-/* The schedule rings ("added", "partial", "implicit", "conflict") go around
-   the whole bubble, its colour bar included. An inset shadow on the bubble
+/* What the schedule has to say about an item is said on its circle: filled
+   when it is on, a thin ring when it is partly on or on through its session,
+   a red ring when adding it would collide (see .schedule-btn below). The one
+   ring that goes around a bubble is that of a conflict on the Me schedule,
+   where a red connector runs into it. It goes around the whole bubble, its
+   colour bar included. An inset shadow on the bubble
    itself stops at the bar (the bar is its border), so the ring is drawn by a
    layer that covers the bar as well; being a layer on top, it also stays
    clear of a session's handle. The classes below only pick the ring
@@ -3344,17 +3348,18 @@ body[data-active-view="session-detail"] .abstract-body {
   box-shadow: var(--ring, none);
   pointer-events: none;
 }
-.bubble.added { --ring: inset 0 0 0 var(--g-ring) var(--accent); }
 
 /* "Partial" — session is not in schedule, but at least one of its talks is.
-   A thinner, lower-opacity outline so it sits between unscheduled and fully
-   added. */
-.bubble.partial { --ring: inset 0 0 0 var(--g-ring-thin) var(--accent-faint); }
+   A thin, lower-opacity outline around its +, so it sits between unscheduled
+   and fully added. */
+.bubble.partial .schedule-btn {
+  box-shadow: inset 0 0 0 var(--g-ring-thin) var(--accent-faint);
+}
 
 /* Keyboard-navigation cursor (two-pane / wide layouts only): a cool-blue ring
    just outside the bubble, plus a faint blue lift. Deliberately blue (not the
-   warm --accent) so it never reads as the orange "added"/"partial" schedule
-   rings. Uses `outline` (not box-shadow) so it composes with those inset rings
+   warm --accent) so it never reads as the orange "partial" schedule
+   ring. Uses `outline` (not box-shadow) so it composes with those inset rings
    when a bubble is both selected and scheduled. */
 .bubble.selected {
   outline: 1.5px solid var(--sel-ring);
@@ -3420,22 +3425,23 @@ body[data-active-view="session-detail"] .abstract-body {
 }
 /* "Implicit" — a talk that is on the schedule only through its scheduled
    session (see isOnSchedule). It keeps the − (it can be taken off), but is
-   not shown as added in its own right: the same thin outline as a .partial
-   session, and the plain, unfilled circle. */
-.bubble.added.implicit { --ring: inset 0 0 0 var(--g-ring-thin) var(--accent-faint); }
-/* A scheduled item that overlaps another one (meConflictGroups sets the class):
-   the ring turns red, in place of the orange "added" ring, listed-through-a-
-   session or not. */
+   not shown as added in its own right: the plain, unfilled circle, with the
+   thin outline a .partial session's + has (below). */
+/* A scheduled item that overlaps another one (meConflictGroups sets the class)
+   gets a red ring, listed-through-a-session or not. */
 .bubble.added.conflict,
 .bubble.added.implicit.conflict { --ring: inset 0 0 0 var(--g-ring) var(--conflict-line); }
 /* On the Me schedule (the Me tab's list, and the wide layout's Me pane)
-   everything listed is on the schedule, so a ring saying so adds nothing:
-   only the conflict ring is drawn there. */
-#me-content .bubble:not(.conflict),
-body[data-active-view="schedule"] #content .bubble:not(.conflict) {
-  --ring: none;
+   everything listed is on the schedule, so a ring on a circle saying how
+   adds nothing: only the conflict ring is drawn there. */
+#me-content .bubble .schedule-btn,
+body[data-active-view="schedule"] #content .bubble .schedule-btn {
+  box-shadow: none;
 }
-.bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.55); color: var(--text); }
+.bubble.added.implicit .schedule-btn {
+  background: rgba(255,255,255,.55); color: var(--text);
+  box-shadow: inset 0 0 0 var(--g-ring-thin) var(--accent-faint);
+}
 @media (prefers-color-scheme: dark) {
   .bubble.added.implicit .schedule-btn { background: rgba(255,255,255,.12); }
 }
@@ -4056,6 +4062,19 @@ body[data-active-view="schedule"] #content .bubble:not(.conflict) {
   margin-top: 2px;
 }
 .dh-meta strong { color: var(--text); font-weight: 600; }
+/* The time and the room of a detail head each start with a small symbol,
+   a clock and a pin, in the line's own grey. The symbol sits in the
+   line's indent, so a line that wraps stays clear of it. */
+.dh-meta.dh-sym {
+  padding-left: calc(1.15em + 6px);
+  text-indent: calc(-1.15em - 6px);
+}
+.dh-meta.dh-sym > * { text-indent: 0; }
+.dh-meta.dh-sym > .dh-ic {
+  display: inline-block; width: 1.15em; height: 1.15em;
+  margin-right: 6px; vertical-align: -.2em; opacity: .85;
+}
+.dh-ic svg { display: block; width: 100%; height: 100%; }
 .dh-add {
   /* Detail-head add/remove circle. Same construction as .schedule-btn: a
      bar-drawn +/- (perfectly centered, font-metric-independent) on a circle
@@ -4090,7 +4109,10 @@ body[data-active-view="schedule"] #content .bubble:not(.conflict) {
 .dh-add.added { background: var(--accent); color: white; }
 /* A talk on the schedule only through its session: − on the plain circle
    (see .bubble.added.implicit). */
-.dh-add.added.implicit { background: rgba(255,255,255,.55); color: var(--text); }
+.dh-add.added.implicit {
+  background: rgba(255,255,255,.55); color: var(--text);
+  box-shadow: inset 0 0 0 var(--g-ring-thin) var(--accent-faint);
+}
 @media (prefers-color-scheme: dark) {
   .dh-add.added.implicit { background: rgba(255,255,255,.14); }
 }
@@ -4134,6 +4156,12 @@ body[data-active-view="schedule"] #content .bubble:not(.conflict) {
 .add-menu button svg { font-size: calc(17px * var(--fs)); flex: 0 0 auto; color: var(--muted); }
 .add-menu button:hover, .add-menu button:active { background: var(--accent-soft); }
 .add-menu button.off { color: var(--muted); }
+/* The line the keyboard is on (see the menu's keys, by openAddMenu). */
+.add-menu button.cur { background: var(--accent-soft); }
+.add-menu button.swap-item.cur {
+  filter: brightness(1.15);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
 /* "Add in place of:" and, under it, what would be taken off the schedule
    (see openAddMenu). Each of those is a small bubble, in the item's colour,
    that says what its bubble says, less the place and time: the title on up
@@ -5823,6 +5851,7 @@ function hiddenIds() {
 const EYE_OFF_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.500 6.500 9.500 6.500-3.500 6.500-9.500 6.500S2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/><path d="M4.500 3.500l15 17"/></svg>';
 
 const EYE_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12s3.5-6.5 9.5-6.5 9.500 6.500 9.500 6.500-3.500 6.500-9.500 6.500S2.500 12 2.500 12z"/><circle cx="12" cy="12" r="2.800"/></svg>';
+const CLOCK_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>';
 const PIN_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s-6.5-5.9-6.5-11.3a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11.3-6.5 11.3z"/><circle cx="12" cy="10.2" r="2.4"/></svg>';
 const HANDLE_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>';
 const PLUS_SVG = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M12 5v14"/></svg>';
@@ -6048,13 +6077,68 @@ document.addEventListener("contextmenu", (e) => {
   }
   openAddMenu(t.btn, t.item, t.at);
 }, true);
-// Any key closes the menu. Escape does only that: it is kept from the page's
-// own shortcuts, which would also go back.
+// The menu's keys. Down and Up move along its lines, and Enter or Space does
+// the line they are on (a menu the 0 key opened starts on its first line; see
+// openItemMenuByKey). 0 puts the menu away again, as Escape does. Any other
+// key closes the menu and is then acted on as usual. The keys the menu takes
+// are kept from the page's own shortcuts, which would also move the
+// selection, open the item or go back.
+function setAddMenuLine(line) {
+  if (!_addMenu || !line) return;
+  for (const b of _addMenu.querySelectorAll(".add-menu button.cur")) b.classList.remove("cur");
+  line.classList.add("cur");
+  line.scrollIntoView({ block: "nearest" });
+}
 document.addEventListener("keydown", (e) => {
   if (!_addMenu) return;
+  const take = () => { e.preventDefault(); e.stopImmediatePropagation(); };
+  if (!e.ctrlKey && !e.metaKey && !e.altKey) {
+    const lines = [..._addMenu.querySelectorAll(".add-menu button")];
+    const at = lines.findIndex(b => b.classList.contains("cur"));
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      take();
+      const down = e.key === "ArrowDown";
+      const to = at < 0 ? (down ? 0 : lines.length - 1)
+                        : Math.max(0, Math.min(lines.length - 1, at + (down ? 1 : -1)));
+      setAddMenuLine(lines[to]);
+      return;
+    }
+    if (at >= 0 && (e.key === "Enter" || e.key === " " || e.key === "Spacebar")) {
+      take();
+      if (!e.repeat) lines[at].click();
+      return;
+    }
+    if (e.key === "0") {
+      take();
+      if (!e.repeat) closeAddMenu();
+      return;
+    }
+  }
   closeAddMenu();
-  if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); }
+  if (e.key === "Escape") take();
 }, true);
+/* The 0 key: open the menu of the item the keyboard is on, as a right-click
+   on it does, with its first line ready for Enter. On a talk's or session's
+   page with nothing selected, it is the menu of the page's own item. Says
+   whether a menu was opened. */
+function openItemMenuByKey() {
+  let host = typeof cursorItemEl === "function" ? cursorItemEl() : null;
+  if (host && !isSchedulable(host)) host = null;
+  const picked = !!host;
+  if (!host) host = document.querySelector("#content .detail-head[data-detail-id]");
+  if (!host) return false;
+  const head = host.classList.contains("detail-head");
+  const btn = host.querySelector(head ? ".dh-add" : ":scope > .schedule-btn");
+  const id = host.dataset.bubbleId || host.dataset.detailId;
+  const item = id && (talkMap[id] || sessionMap[id]);
+  if (!btn || !item) return false;
+  btn.scrollIntoView({ block: "nearest" });
+  // Show which item the menu is for.
+  if (picked && !_selActive) { _selActive = true; applySelection(); }
+  openAddMenu(btn, item);
+  setAddMenuLine(_addMenu.querySelector(".add-menu button"));
+  return true;
+}
 window.addEventListener("resize", closeAddMenu);
 // A press on a bubble or a + is never the start of a text selection, whatever
 // the browser's own long press finds under the finger: not while it is held,
@@ -6381,12 +6465,29 @@ function setScheduleState(id, op) {
   const sess = sessionMap[id];
   const released = (sess && op === "del")
     ? sessionTalks(sess).filter(t => isSkipped(t.id)) : [];
-  if (released.length) beginUndoBatch();
+  // A scheduled session whose last talk is taken out goes with it: it would
+  // otherwise stay on the schedule with none of its talks. (A session that
+  // has no talks to begin with never comes here: it is an event in itself.)
+  // The same one undo step, in the order a session's own removal has: its
+  // talks let go first, then the session. Not while undo or redo replays a
+  // step, which already holds every one of these changes.
+  const talk = talkMap[id];
+  const host = (op === "skip" && talk && talk.session_id && !_replayingSchedule
+                && state.schedule.includes(talk.session_id))
+    ? sessionMap[talk.session_id] : null;
+  const emptied = !!host
+    && sessionTalks(host).every(t => t.id === id || isSkipped(t.id));
+  const batch = released.length > 0 || emptied;
+  if (batch) beginUndoBatch();
   try {
     for (const t of released) writeScheduleState(t.id, "del", "skip");
     writeScheduleState(id, op, from);
+    if (emptied) {
+      for (const t of sessionTalks(host)) writeScheduleState(t.id, "del", "skip");
+      writeScheduleState(host.id, "del", "add");
+    }
   } finally {
-    if (released.length) endUndoBatch();
+    if (batch) endUndoBatch();
   }
   saveState();
   if (_deferScheduleRefresh) return;
@@ -6447,7 +6548,8 @@ function writeScheduleState(id, op, from) {
    schedule through its session: not listed on Me, not shown as added. The
    skip ends when the talk is added in its own right (+ on it), or when the
    session leaves the schedule: adding the session again brings every talk
-   back. That second rule is also held by the timestamps, so it survives a
+   back. Taking out the last of a session's talks takes the session off as
+   well (see setScheduleState). That second rule is also held by the timestamps, so it survives a
    sync — a skip older than the session's latest "add" does not count. */
 function isSkipped(id) {
   const log = state.scheduleLog || {};
@@ -8695,7 +8797,7 @@ function renderTalksList(c) {
    gets no note. */
 function appendListHint(c) {
   if (!c.querySelector(".bubble")) return;
-  c.appendChild(el("div", { class: "sess-list-hint" }, "Hold an item for more"));
+  c.appendChild(el("div", { class: "sess-list-hint" }, "Hold an item for more options"));
 }
 
 /* =============================================================== */
@@ -9009,6 +9111,7 @@ function tunerMain(init) {
    bar for session-detail views (see pageTitleFor). */
 /* The "when" and "where" lines of a detail head: the date and time on one
    line, the location on the next (a link to the map when the map has it).
+   Each starts with a small symbol: a clock, a pin.
 
    The time is a link too: it opens a row under it for delaying the start, to
    cope with a session running behind (a negative number moves it earlier).
@@ -9037,7 +9140,8 @@ function appendWhereWhen(container, item, loc, isTalk) {
     title: "Delay the start",
     "aria-expanded": "false",
   }, `${dateLabelLong(sd)} · ${timeRange(item)}`);
-  const line = el("div", { class: "dh-meta" }, [time]);
+  const symbol = (svg) => el("span", { class: "dh-ic", html: svg, "aria-hidden": "true" });
+  const line = el("div", { class: "dh-meta dh-sym" }, [symbol(CLOCK_SVG), time]);
   if (item._shift) {
     line.appendChild(el("span", { class: "dh-shift" },
       ` ${item._shift > 0 ? "+" : "\u2212"}${Math.abs(item._shift)} min`));
@@ -9065,7 +9169,10 @@ function appendWhereWhen(container, item, loc, isTalk) {
     el("span", { class: "delay-unit" }, "min"),
   ]);
   container.appendChild(row);
-  if (loc) container.appendChild(el("div", { class: "dh-meta" }, [locationNode(loc)]));
+  if (loc) {
+    container.appendChild(el("div", { class: "dh-meta dh-sym" },
+      [symbol(PIN_SVG), locationNode(loc)]));
+  }
 
   const toggle = (e) => {
     e.stopPropagation();
@@ -9839,9 +9946,10 @@ function renderSuggestions(raw) {
 }
 
 /* "Add all" of a search, in the top bar: it acts on every result at once.
-   It puts each result that is not yet on the schedule onto it (a talk of a
-   scheduled session is already there); once every result is on the schedule
-   it reads "Remove all", which takes them all off (a talk listed through its
+   It puts each result onto the schedule in its own right — also a talk that
+   is there only through its scheduled session, which then stays when that
+   session is taken off. Once every result is on the schedule in its own
+   right it reads "Remove all", which takes them all off (a talk of a
    scheduled session is taken out of it, as its own − would). One undo step
    either way. `hits` are the results as rendered; the button keeps them and
    re-reads the schedule whenever it changes (refreshAddAllButtons), so a −
@@ -9856,7 +9964,7 @@ function setAddAllHits(hits) {
 }
 function makeAddAllButton(hits) {
   const btn = el("button", { class: "add-all-btn" });
-  const allOn = () => hits.every(h => isOnSchedule(h.id));
+  const allOn = () => hits.every(h => state.schedule.includes(h.id));
   const refresh = () => {
     const all = allOn();
     btn.classList.toggle("added", all);
@@ -9874,7 +9982,8 @@ function makeAddAllButton(hits) {
     try {
       withDeferredRefresh(() => {
         for (const h of hits) {
-          if (isOnSchedule(h.id) === removing) toggleOnSchedule(h.id);
+          if (removing) { if (isOnSchedule(h.id)) toggleOnSchedule(h.id); }
+          else setScheduleState(h.id, "add");
         }
       });
     } finally {
@@ -15780,8 +15889,9 @@ document.addEventListener("keydown", (e) => {
   focusSearch();
 });
 
-/* Single-key tab shortcuts: S / T / F / M jump straight to Sessions / Talks /
-   Find / Me. They fire in both layouts but NEVER while a field is focused (the
+/* Single-key shortcuts: S / T / F / M jump straight to Sessions / Talks /
+   Find / Me; E expands or collapses all the sessions of the Sessions list; 0
+   opens the selected item's menu. They fire in both layouts but NEVER while a field is focused (the
    search box, a notes textarea, any input/contenteditable) or with a modifier
    held, so typing an "s" into a note doesn't teleport you to Sessions. On a wide
    layout "f" routes through focusSearch (drops the cursor in the box, ready to
@@ -15793,7 +15903,26 @@ document.addEventListener("keydown", (e) => {
   if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable))
     return;
   if (document.querySelector(".sheet-overlay")) return;   // a sheet owns the keys
-  const tab = _TAB_KEYS[(e.key || "").toLowerCase()];
+  const key = (e.key || "").toLowerCase();
+  // E: the Sessions list's corner button — expand all the sessions, or
+  // collapse them all when any is open.
+  if (key === "e") {
+    if (state.activeTab !== "sessions" || currentTopView() !== "list") return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if ((state.expandedSessions || []).length) collapseAllSessions();
+    else expandAllSessions();
+    return;
+  }
+  // 0: the menu of the selected item (see openItemMenuByKey). With the map on
+  // screen the key is the map's (back to the whole floor).
+  if (key === "0") {
+    if (_mapCtl && _mapCtl.stage.isConnected) return;
+    if (e.repeat) { e.preventDefault(); return; }
+    if (openItemMenuByKey()) e.preventDefault();
+    return;
+  }
+  const tab = _TAB_KEYS[key];
   if (!tab) return;
   e.preventDefault();
   if (tab === "search" && isWide()) focusSearch();
@@ -16220,6 +16349,8 @@ function _setupCarried(carry) {
                   long-presses into the detail. Multi-selection: if any selected
                   are Sessions, expand/collapse them all
      →/←        add (→) / remove (←) the schedule for EVERY selected item
+     0          the menu of the item the selection is on (a right-click's menu);
+                ↑/↓ and Enter work it, 0 or Esc puts it away
      Esc        drilled-in views (talk/session detail, click-search results) →
                 Back; a root list → clears the selection
 

@@ -161,6 +161,13 @@ CURATOR = None
 #   - Each elevator bank has four cars. The two on its south side are the
 #     passenger cars and are the ones mapped; the two to the north are for
 #     staff.
+#   - The passenger cars open on their south side into a small lobby of
+#     their own, which is the way from the cars to the hall: through doors
+#     in its side on the upper floors, and straight onto the main floor at
+#     the lobby level. The plan in data/ draws that lobby walled
+#     off, or not at all, on some floors; it is mapped there as hall, with
+#     an outline of its own, so that no bank stands apart from the hall.
+#     The pair by the west stairs has such a lobby on its east side.
 #   - The floors' plans draw the cars of a bank at slightly different sizes.
 #     Each car has one outline here, the middle of those, on every floor.
 #   - The "align" points are the middles of those two banks, which run through
@@ -270,6 +277,15 @@ VENUE_MAPS = [
                "east elevators": [391.6, 509.6]},
      "areas": [
         {"kind": "hall", "at": [275.7, 522]},
+        {"kind": "hall",
+         "points": [[192.9, 573.5], [201.4, 570.6], [205.3, 577.2],
+                    [196.9, 580]]},
+        {"kind": "hall",
+         "points": [[390, 515.8], [398.9, 512.7], [403.8, 520.5],
+                    [391.7, 524.7], [389.9, 521.6], [392.7, 520.8]]},
+        {"kind": "hall",
+         "points": [[203, 583.2], [208.7, 581.2], [216.4, 593.9],
+                    [213.5, 595], [207.9, 585.9], [205.2, 586.8]]},
         {"kind": "room", "name": "101", "at": [240.7, 563.2]},
         {"kind": "room", "name": "102", "at": [256.8, 557.6]},
         {"kind": "room", "name": "103", "at": [272, 552.2]},
@@ -366,6 +382,10 @@ VENUE_MAPS = [
          "points": [[388.6, 235], [406.8, 228.6], [409.6, 233.3],
                     [420.4, 229.5], [422.3, 232.7], [408.5, 237.5],
                     [405.7, 232.9], [390.6, 238.2]]},
+        {"kind": "hall",
+         "points": [[191.8, 227.4], [200.5, 224.4], [201.5, 224.7],
+                    [203, 224.2], [204.8, 227.2], [203.3, 227.7],
+                    [204.7, 230], [195.3, 233.2]]},
         {"kind": "room", "name": "151", "at": [368.1, 267.6]},
         {"kind": "room", "name": "152", "at": [416, 250.8]},
         {"kind": "room", "name": "153", "at": [386, 290.8]},
@@ -431,8 +451,12 @@ VENUE_MAPS = [
      "areas": [
         {"kind": "hall", "at": [462.2, 182.2]},
         {"kind": "hall",
-         "points": [[458.3, 250.4], [490.4, 250.4], [490.4, 264.3],
+         "points": [[458.3, 250], [490.4, 250], [490.4, 264.3],
                     [458.3, 264.3]]},
+        {"kind": "hall",
+         "points": [[85.9, 233.7], [104.5, 233.7], [104.5, 235.7],
+                    [108.5, 235.7], [108.5, 241], [104.5, 241],
+                    [104.5, 243.1], [85.9, 243.1]]},
         {"kind": "room", "name": "201", "at": [154.3, 192.1]},
         {"kind": "room", "name": "202", "at": [188.4, 192.1]},
         {"kind": "room", "name": "203", "at": [226.6, 192.1]},
