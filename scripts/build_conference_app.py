@@ -10525,8 +10525,8 @@ function renderMe(c) {
   // of its program; the app name (links to
   // the GitHub repo, styled subtly so it reads as tappable without shouting
   // "link") and the app author; and finally the split-rights note — the app
-  // is MIT-licensed; the program data belongs to the conference and its
-  // publishers, not to this project.
+  // is MIT-licensed (the line links to the license); the program data
+  // belongs to the conference and its publishers, not to this project.
   const settings = el("div", { class: "me-settings" });
   // Same style and z-index lift as the Notes heading above it (so it reads
   // identically and stays crisp over the Me-page connector overlay). See
@@ -10637,9 +10637,16 @@ function renderMe(c) {
   ]));
 
   about.appendChild(el("div", { class: "me-attribution me-rights" }, [
-    "App: MIT License",
+    el("a", {
+      class: "me-attribution-link",
+      href: "https://github.com/burghoff/fine_conference_app/blob/main/LICENSE",
+      target: "_blank",
+      rel: "noopener noreferrer",
+    }, "App is MIT licensed"),
     el("br"),
-    "Data: Copyrighted by conference and its publishers",
+    "Data is copyrighted by conference",
+    el("br"),
+    "and its publishers",
   ]));
 
   c.appendChild(about);
