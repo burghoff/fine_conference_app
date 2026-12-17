@@ -1,6 +1,6 @@
 # The Fine Conference App
 
-The Fine Conference App is a free, lightweight planner that can replace clunky conference apps. A conference's entire program becomes one interactive webpage—there is nothing to install and no login. You can use it on a phone or a computer, and you can copy your saved schedule between them using a sync code. See it in action [here](https://htmlpreview.github.io/?https://github.com/burghoff/fine_conference_app/blob/main/conferences/test2026/test2026_app.html)! 
+The Fine Conference App is an open-source, lightweight planner that replaces clunky conference apps. A conference's entire program becomes one interactive webpage—there is nothing to install and no login. You can use it on a phone or a computer, and you can copy your saved schedule between them using a sync code. See it in action [here](https://htmlpreview.github.io/?https://github.com/burghoff/fine_conference_app/blob/main/conferences/test2026/test2026_app.html)! 
 
 <table>
   <tr>
