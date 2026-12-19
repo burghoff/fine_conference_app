@@ -99,8 +99,8 @@ def main() -> None:
     if moved:
         print(f"note: with these strings in, {moved} name(s) already in the "
               f"file would come out differently (one institution, spelled "
-              f"another way here). See them with:\n"
-              f"    pytest tests/test_affiliation_map.py --update-golden")
+              f"another way here). The test names them; settle each "
+              f"spelling in _SPELLINGS (build_affiliation_map.py).")
     print("now read the added lines, then run:  "
           "pytest tests/test_affiliation_map.py")
 

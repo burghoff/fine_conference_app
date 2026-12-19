@@ -14,10 +14,15 @@ Each run shortens the file's left column and asserts the result reproduces the
 file byte-for-byte. Any unintended change fails the test with a readable,
 line-level diff (e.g. `'Würzburg' -> 'GENERIC_UNI'`).
 
-All the strings are shortened together, as one pool. Where conferences spell
-one institution differently (an accent, a hyphen, capitals), `build()` keeps a
-single spelling for the whole pool, so for those few the file can differ from
-what a conference's own app shows: an app is built from its own strings only.
+All the strings are shortened together, as one pool, while an app is built
+from its own conference's strings only. A second test keeps the two in step:
+every string, shortened on its own, must get the name it has in the file, so a
+name never depends on which other strings are there.
+
+That test fails when programs spell one institution differently (an accent, a
+hyphen, capitals) and nothing says which spelling to keep. Settle it by adding
+the spelling to `_SPELLINGS` in `build_affiliation_map.py`, or by giving the
+institution an anchor. Every app then shows that one spelling.
 
 ## Layout
 

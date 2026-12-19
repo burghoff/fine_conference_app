@@ -72,6 +72,21 @@ produces an answer wins:
      (e.g. "X University" -> "X"; "University of X" -> "U X"). NOTE many common
      "University of X" names are given explicit ANCHORS so they resolve to the
      bare place name ("Bristol") instead of this fallback's "U X" form.
+     A fallback name of 30 or more characters gives way to the acronym the
+     string itself puts in parentheses after that name ("<Long Name> (ABC)").
+     The fallback also reads past a misspelt "University", drops a job
+     title printed straight in front of the employer ("Chief Executive
+     Officer <Company>"), and takes the university from "University of
+     <Place> School of <Subject>".
+
+A university system whose campuses all go by "<System> <Campus>" has one
+campus anchor ("UC {campus}", see _CAMPUS) in place of one per campus. A
+company's regional arm ("<Company> Europe", "<Company> <Country> GmbH") is
+shortened to the company by the fallback.
+
+An anchor earns its place only by naming something the fallback cannot work
+out: an acronym, a parent institution, a translation, a namesake to tell
+apart. One that gives the name the fallback would give anyway is clutter.
 
 Misspellings are absorbed by the anchor patterns (a pattern matching the
 substring "ublin" catches both "Dublin" and the typo "Dunlin"), or by a
@@ -324,6 +339,32 @@ def _address_parts(norm: str) -> list[tuple[int, int, str]]:
             if named < k < len(parts) - 1 and part[2] and part[3]]
 
 
+_NOT_A_CAMPUS = frozenset((
+    'the and of for at in on usa us u.s.a u.s united states department dept '
+    'school college faculty division institute center centre lab laboratory '
+    'hospital medical health science sciences cancer system campus university '
+    'main research graduate md observatory').split())
+
+
+def _campus_label(needle: str, short: str, norm: str) -> str | None:
+    """The label of a campus anchor (see _CAMPUS) for the normalized string,
+    or None when the anchor does not match or what it caught is no campus."""
+    for m in re.finditer(needle[3:], norm):
+        words = m.group('campus').strip(" .'").split()
+        if (words and not any(w.strip('.') in _NOT_A_CAMPUS for w in words)
+                and ' '.join(words) not in _PLACE_WORDS()):
+            return short.format(campus=' '.join(w.capitalize() for w in words))
+    return None
+
+
+def _anchor_label(needle: str, short: str, norm: str,
+                  address: list | None = None) -> str | None:
+    """The short name the anchor gives the normalized string, or None."""
+    if '{campus}' in short:
+        return _campus_label(needle, short, norm)
+    return short if _anchor_matches(needle, norm, address) else None
+
+
 def _anchor_matches(needle: str, norm: str, address: list | None = None) -> bool:
     """True when the needle matches the normalized string. With `address` (from
     _address_parts), a match that is exactly one address part does not count."""
@@ -351,6 +392,18 @@ def _anchor_matches(needle: str, norm: str, address: list | None = None) -> bool
 # an empty gap, which would let "californiairvine"-style runs through).
 _UC_SEP = r'(?:\s*,\s*|\s+(?:at|in)\s+|\s*-\s*|\s+)'
 
+# The campus itself, for a system whose campuses all go by "<System> <Campus>":
+# an anchor written "re:<system name>" + _UC_SEP + _CAMPUS with the label
+# "<System> {campus}" names every campus of the system, present and future, so
+# only the campuses known by another name need an anchor of their own (before
+# it). One to three words, ending where the string, a comma, a parenthesis or
+# a unit of the campus ("... School of Medicine") begins; _campus_label()
+# rejects what is no campus (a country, a department).
+_CAMPUS = (r"(?P<campus>[a-z][a-z'.]*(?: [a-z][a-z'.]*){0,2}?)"
+           r"(?=\s*(?:[,;/(]|$)|\s+-\s|\s+(?:and|&)\s"
+           r"|\s+(?:school|college|department|dept|faculty|division|institute|"
+           r"center|centre|lab|laboratory|hospital|medical|health|campus)\b)")
+
 
 # ---------------------------------------------------------------------------
 # Anchor patterns: ordered list of (needle_lowercase, canonical_short).
@@ -373,32 +426,24 @@ _ANCHORS_SRC: list = [
     # anchor for the bare flagship (e.g. NTUST before the NTU-Taiwan anchor).
     # A broader anchor further down would give each of these to another
     # institution: a campus to its flagship, a namesake to the better-known one.
-    (r're:university (?:of )?texas' + _UC_SEP + r'tyler', 'UT Tyler'),
     ('university of texas rio grande valley', 'UTRGV'),
     (r're:university (?:of )?texas' + _UC_SEP + r'san antonio', 'UTSA'),
     ('western washington university', 'Western Washington'),      # vs WashU
-    ('indian institute of science education and research bhopal', 'IISER Bhopal'),
-    ('indian institute of science education and research kolkata', 'IISER Kolkata'),
-    ('indian institute of science education and research pune', 'IISER Pune'),
-    ('indian institute of science education and research mohali', 'IISER Mohali'),
     ('indian institute of science education and research thiruvananthapuram',
      'IISER TVM'),
+    (r're:indian institute of science education and research' + _UC_SEP + _CAMPUS,
+     'IISER {campus}'),
     ('indian institute of science education and research', 'IISER'),  # vs IISc
-    (['helmholtz zentrum muenchen', 'helmholtz zentrum munchen',
-      'helmholtz-zentrum munchen', 'helmholtz munich'], 'Helmholtz Munich'),
+    (['helmholtz zentrum muenchen', 'helmholtz zentrum munchen'], 'Helmholtz Munich'),
     ('hereon', 'Hereon'),
-    (['helmholtz-zentrum berlin', 'helmholtz zentrum berlin'], 'HZB'),
+    ('helmholtz-zentrum berlin', 'HZB'),
     ('medical university of south carolina', 'MUSC'),
     ('liberty high school', 'Liberty High School'),
-    (['helmholtz-zentrum dresden-rossendorf',
-      'helmholtz zentrum dresden-rossendorf'], 'HZDR'),
-    ([r're:university of the philippines[ ,(-]*diliman',
-      'national institute of physics, university of the philippines'],
-     'UP Diliman'),
+    ('helmholtz-zentrum dresden-rossendorf', 'HZDR'),
+    ('national institute of physics, university of the philippines', 'UP Diliman'),
     ('hamamatsu university', 'Hamamatsu Medical'),                # vs the company
     ("xi'an jiaotong-liverpool", 'XJTLU'),                        # vs Xi'an Jiaotong
-    (['vrije university brussel', 'vrije universiteit of brussels',
-      'vrije universiteit brussels', 'vrije university of brussels'], 'VUB'),
+    (['vrije university brussel', 'vrije universiteit of brussels'], 'VUB'),
     (r're:vrije universiteit \(vu\) amsterdam', 'VU Amsterdam'),
     ('notre dame de chartres', 'Notre Dame de Chartres Hospital'),  # vs Notre Dame (US)
     (r're:(?:^|, )(?:the )?national university hospital', 'NUH Singapore'),
@@ -410,35 +455,36 @@ _ANCHORS_SRC: list = [
     ('german university in cairo', 'GUC'),
     ('may university in cairo', 'MUC'),
     # A university's hospital goes by the university's name.
-    (['inselspital', 'inelspital', 'bern university hospital'], 'Bern'),
+    (['inselspital', 'inelspital'], 'Bern'),
     ('university hospitals coventry', 'UHCW'),
     ('university hospital southampton', 'Southampton'),
     ('klinikum rechts der isar', 'TU Munich'),
     # A university better known by its town than by the person it is named
     # for, as the rest of the German ones are shortened.
-    (['georg-august', 'georg august university'], 'Göttingen'),
-    (['heinrich-heine', 'heinrich heine university'], 'Düsseldorf'),
+    ('georg-august', 'Göttingen'),
+    ('heinrich-heine', 'Düsseldorf'),
     (['justus-liebig', 'justus liebig university'], 'Giessen'),
-    (['philipps university', 'philipps universitat', 'philipps-university'],
-     'Marburg'),
+    (['philipps universitat', 'philipps-university'], 'Marburg'),
     ('leibniz university', 'Leibniz U Hannover'),
-    (['hannover centre for optical technologies',
-      'hannover center for optical technologies',
-      'hanover centre for optical technologies',
+    (['hannover centre for optical technologies', 'hannover center for optical technologies',
       'hannoversches zentrum fur optische technologien'], 'Leibniz U Hannover'),
     # One institution that the fallback wrote several ways, or cut short.
     ('federal university of sao carlos', 'Federal de São Carlos'),
-    (['autonomous university of madrid', 'universidad autonoma de madrid'],
-     'Autónoma de Madrid'),
+    ('autonomous university of madrid', 'Autónoma de Madrid'),
     ('medical university of innsbruck', 'MedUni Innsbruck'),
     ('medical university of gdansk', 'Gdansk Medical'),
     ('polytechnic university, bari', 'PoliBa'),
-    (['fern university hagen', 'fernuniversitat'], 'FernUni Hagen'),
+    (['fern university hagen', 'fernuniv'], 'FernUni Hagen'),
+    ('deutsches zentrum fur luft', 'DLR'),
+    (r're:\bvsb\b', 'VSB Ostrava'),
+    ("l'oreal", "L'Oréal"),
+    ('nacional autonoma de mexico', 'UNAM'),
+    (['peng cheng lab', 'pengcheng lab'], 'PCL Shenzhen'),
+    ('libre de bruxelles', 'ULB'),
+    (['polytechnic university of valencia', 'politecnica de valencia'],
+     'Universitat Politecnica de Valencia'),
     ('university of defence', 'UNOB Brno'),
-    ('university din craiova', 'Craiova'),
-    ('university de. sao paulo', 'São Paulo'),
     (r're:universi\w+ de la republica', 'República'),
-    ('university of kentucky', 'Kentucky'),
     ('asan medical center', 'Asan Medical Ctr'),
     ('university of ulsan', 'Ulsan'),
     ('aschaffenburg', 'Aschaffenburg'),
@@ -450,8 +496,7 @@ _ANCHORS_SRC: list = [
     ('publica de navarra', 'Pública de Navarra'),
     (r're:^[^()]*food and drug administration', 'FDA'),
     (['leibniz institute of photonic technolog',
-      'leibniz-institut fur photonische technologien',
-      'leibniz ipht', 'leibniz-ipht'], 'Leibniz IPHT'),
+      'leibniz-institut fur photonische technologien'], 'Leibniz IPHT'),
     ('physik des lichts', 'MPI Light'),
     ('science for life lab', 'SciLifeLab'),
     (r're:international cent(?:er|re) for translational eye research', 'ICTER'),
@@ -477,7 +522,7 @@ _ANCHORS_SRC: list = [
     # Vrije Universiteit Amsterdam (VU) — distinct from Univ. of Amsterdam (UvA),
     # which keeps the bare "Amsterdam". Covers the Dutch spelling and the folded
     # "Vrije University Amsterdam" form (normalize turns "Univ." -> "university").
-    (['vrije universiteit amsterdam', 'vrije university amsterdam'], 'VU Amsterdam'),
+    ('vrije university amsterdam', 'VU Amsterdam'),
     ('george washington', 'GW'),  # GWU (DC) — must beat the "washington university" -> WashU anchor
     # More pairs of different institutions that came out under one short name.
     # Each keeps the bare name for the one the programs name most and gives the
@@ -486,23 +531,20 @@ _ANCHORS_SRC: list = [
     (r're:(?<!new )\byork university\b', 'York Canada'),                # vs Univ. of York (UK)
     (r're:university of newcastle\b.*\b(?:australia|callaghan|nsw)\b', 'Newcastle Australia'),  # vs Newcastle (UK)
     (r're:northeastern university(?: at qinhuangdao| \(china\)|, (?:shenyang|qinhuangdao))', 'NEU China'),  # vs Northeastern (US)
-    (['national sun yat-sen', 'national sun yat sen'], 'NSYSU'),        # Taiwan, vs Sun Yat-sen (China)
+    ('national sun yat-sen', 'NSYSU'),        # Taiwan, vs Sun Yat-sen (China)
     ('american university of the middle east', 'AUM'),                  # vs American Univ. (US)
     ('san francisco state university', 'San Francisco State'),          # first-listed, ahead of any later name
-    (r're:\bfhnw\b', 'FHNW'),                                           # "... Northwestern Switzerland", vs Northwestern (US)
     ('vilnius gediminas technical', 'Vilnius Tech'),                    # vs Vilnius Univ.
     (r're:national \(?metsovi\w+\)? technical university of athens', 'NTUA'),  # vs Univ. of Athens
     (r're:bilkent university\s*-\s*unam', 'Bilkent'),                   # its institute, vs UNAM (Mexico)
-    (['guangdong technion', r're:\bgtiit\b'], 'GTIIT'),                 # vs Technion (Israel)
+    ('guangdong technion', 'GTIIT'),                 # vs Technion (Israel)
     ('tokyo university of technology', 'Tokyo Technology'),  # vs Univ. of Tokyo
-    # University of Texas system: the broad "University of Texas" anchor folds
-    # every campus to UT Austin, so pin the distinct ones first.
+    # University of Texas system: the campus rule further down names a campus
+    # "UT <Campus>", so the ones known by another name are pinned first.
     ('university of texas m.d. anderson', 'MD Anderson'),
     ('university of texas, md anderson', 'MD Anderson'),
     ('university of texas md anderson', 'MD Anderson'),
-    ('university of texas at arlington', 'UT Arlington'),
-    ('university of texas at san antonio', 'UTSA'),
-    ('university of texas at el paso', 'UTEP'),
+    (r're:university (?:of )?texas' + _UC_SEP + r'el paso', 'UTEP'),
     ('university of texas southwestern', 'UT Southwestern'),
     ('university of texas medical branch', 'UTMB'),
     ('university of texas health science center at san antonio', 'UT Health San Antonio'),
@@ -522,7 +564,7 @@ _ANCHORS_SRC: list = [
     # Maryland) is also in the string, it wins; the center acronym is only used
     # for a standalone mention.
     ('organic chemistry and biochemistry of the cas', 'IOCB'),
-    (['transformative meta-optical systems', r're:\btmos\b'], 'TMOS'),
+    ('transformative meta-optical systems', 'TMOS'),
 
     # ---- US national labs (specific names before generic) ------------------
     ('los alamos national lab', 'LANL'),
@@ -532,19 +574,19 @@ _ANCHORS_SRC: list = [
     ('pacific northwest national', 'PNNL'),
     ('brookhaven', 'Brookhaven'),
     ('argonne', 'Argonne'),
-    (['sandia nat. laboratories', 'sandia'], 'Sandia'),
+    ('sandia', 'Sandia'),
     # CINT (Center for Integrated Nanotechnologies) is a Sandia/Los Alamos
     # user facility; map it to Sandia. Some CINT strings carry no "Sandia"
     # token (just the center name + city), so they'd otherwise fall through
     # to the fallback shortener and keep the long center name.
     ('center for integrated nanotechnologies', 'Sandia'),
-    (['air force research laboratory', 'air force research lab', 'afrl munitions', 'afrl,', 'afrl ', r're:\bafrl$'], 'AFRL'),
+    (['air force research lab', 'afrl munitions', r're:\bafrl$'], 'AFRL'),
     ('naval research lab', 'NRL'),
-    ('naval surface warfare', 'Naval Surface Warfare Center'),
     ('naval air warfare', 'Naval Air Warfare Center'),
-    (['mit lincoln', 'mitll', 'lincoln laboratory, massachusetts institute', 'lincoln laboratory, mit', 'massachusetts inst of tech lincoln lab'], 'MIT Lincoln Lab'),
+    (['mit lincoln', 'mitll', 'lincoln laboratory, massachusetts institute',
+      'massachusetts inst of tech lincoln lab'], 'MIT Lincoln Lab'),
     ('mitre', 'MITRE'),
-    ([r're:\bnist\b', 'national institute of standards and technology'], 'NIST'),
+    (r're:\bnist\b', 'NIST'),
     # Abbreviated short-forms from the institution strings. The anchors above
     # only match the fully spelled-out name ("Institute" / "and"); these catch
     # the "Inst" / "&" contractions.
@@ -558,9 +600,9 @@ _ANCHORS_SRC: list = [
     ('noaa', 'NOAA'),
     ('slac', 'SLAC'),
     ('jila', 'JILA'),
-    ([r're:\blle,\s+rochester\b', 'laboratory for laser energetics'], 'Rochester'),
-    (['darpa mto', 'darpa'], 'DARPA'),
-    (['army research lab', r're:\barl\b'], 'ARL'),
+    ('laboratory for laser energetics', 'Rochester'),
+    ('darpa mto', 'DARPA'),
+    ('army research lab', 'ARL'),
     # The US Army Combat Capabilities Development Command: the spelled-out name,
     # its former "CCDC" acronym, and the current "DEVCOM" branding are all the
     # same command, so they fold to one short. (The ARL anchor above still wins
@@ -569,11 +611,10 @@ _ANCHORS_SRC: list = [
     # "combat capabilities" and is handled by its own anchor far below.
     (['us army ccdc', 'combat capabilities development command', 'devcom'], 'DEVCOM'),
     ('hrl', 'HRL'),
-    ('draper', 'Draper'),
-    (['jhu/apl', 'johns hopkins applied physics'], 'JHU APL'),
+    ('johns hopkins applied physics', 'JHU APL'),
 
     # ---- US elite private universities ------------------------------------
-    (['massachusetts institute of technology', ', mit,', r're:\bmit,'], 'MIT'),
+    (['massachusetts institute of technology', ', mit,'], 'MIT'),
     # Tolerate the 'Insttute' (missing-i) misspelling seen in the ground
     # truth, consistent with the typo-absorbing philosophy above.
     (['re:california inst[i]?tute of technology', 'caltech'], 'Caltech'),
@@ -582,63 +623,45 @@ _ANCHORS_SRC: list = [
     ('princeton', 'Princeton'),
     ('yale', 'Yale'),
     ('cornell', 'Cornell'),
-    (['columbia university', r're:(?<!british )(?<!district of )columbia,'], 'Columbia'),
-    (['university of pennsylvania', 'upenn'], 'UPenn'),
+    ('university of pennsylvania', 'UPenn'),
     ('johns hopkins', 'Johns Hopkins'),
     ('duke university', 'Duke'),
     (['vanderbilt', 'vandertbilt'], 'Vanderbilt'),
     ('northwestern polytechnical', 'NWPU'),
-    (['northwestern university', 'northwestern'], 'Northwestern'),
-    (['northeastern university', 'northeastern'], 'Northeastern'),
     ('carnegie mellon', 'Carnegie Mellon'),
-    ('rice university', 'Rice'),
-    (['baylor university', 'baylor'], 'Baylor'),
+    ('baylor', 'Baylor'),
     (['washington university', 'washu'], 'WashU'),
     ('tufts', 'Tufts'),
-    ('tulane', 'Tulane'),
     # Word-anchored: the bare substring fires inside "Memory" (memory
     # companies and labs).
     (r're:(?<![a-z])emory(?![a-z])', 'Emory'),
-    ('university of chicago', 'U Chicago'),
     ('boston university', 'BU'),
     (['new york university', 'nyu'], 'NYU'),
     # Saint Louis University (the private Jesuit university), distinct from
     # University of Missouri-St. Louis (UMSL). Anchor on the full institution
     # name (not the bare city "St. Louis") so it can't fire on address lines.
-    (['saint louis university', 'st. louis university', 'st louis university'], 'SLU'),
+    ('saint louis university', 'SLU'),
 
-    # ---- UC system (specific campus before the generic word) --------------
-    # The campus qualifier may be joined to "california" by a comma, the word
-    # "at", a spaced hyphen ("University of California - Irvine"), or just a
-    # space. _UC_SEP captures all of those so each campus needs only ONE anchor
-    # and a stray separator variant can't fall through to the bare "UC" form.
-    (r're:university of california' + _UC_SEP + r'berkeley', 'UC Berkeley'),
+    # ---- UC system ---------------------------------------------------------
+    # Every campus is "UC <Campus>" by the campus rule below; the campuses
+    # known by another name come first. The campus may be joined to
+    # "california" by a comma, the word "at", a spaced hyphen or just a space
+    # (_UC_SEP).
     (r're:university of california' + _UC_SEP + r'san francisco', 'UCSF'),
-    ('uc berkeley', 'UC Berkeley'),
-    (r're:university of california' + _UC_SEP + r'irvine', 'UC Irvine'),
-    ('uc irvine', 'UC Irvine'),
-    (r're:university of california' + _UC_SEP + r'riverside', 'UC Riverside'),
-    ('uc riverside', 'UC Riverside'),
-    (r're:university of california' + _UC_SEP + r'san diego', 'UC San Diego'),
-    ('uc san diego', 'UC San Diego'),
     # La Jolla is UC San Diego's town; some strings give only the city
     # ("University of California, La Jolla") with no "San Diego" token, so pin
     # it explicitly before the bare "UC" fallback.
     (r're:university of california' + _UC_SEP + r'la jolla', 'UC San Diego'),
-    (r're:university of california' + _UC_SEP + r'santa barbara', 'UC Santa Barbara'),
-    (['uc santa barbara', 'ucsb'], 'UC Santa Barbara'),
-    (r're:university of california' + _UC_SEP + r'davis', 'UC Davis'),
+    ('ucsb', 'UC Santa Barbara'),
     ('uc davis', 'UC Davis'),
-    # Separator-tolerant like the other campuses; must precede the bare
-    # "university of california" fallback. (Misspellings of "California" are
-    # folded in normalize().)
+    # (Misspellings of "California" are folded in normalize().)
     (r're:university of california' + _UC_SEP + r'los angeles', 'UCLA'),
     ('david geffen school of medicine', 'UCLA'),   # named without its campus
     ('ucla', 'UCLA'),
-    (r're:university of california' + _UC_SEP + r'merced', 'UC Merced'),
-    (r're:university of california' + _UC_SEP + r'santa cruz', 'UC Santa Cruz'),
+    (r're:university of california' + _UC_SEP + _CAMPUS, 'UC {campus}'),
+    (r're:\buc ' + _CAMPUS, 'UC {campus}'),
     ('university of california', 'UC'),  # fallback bare form
-    (['university of southern california', ' usc,'], 'USC'),
+    ('university of southern california', 'USC'),
 
     # ---- Other big US state schools ---------------------------------------
     # UMBC has irregular ground-truth treatment; most variants → UMBC, but
@@ -648,11 +671,8 @@ _ANCHORS_SRC: list = [
     # joined to "maryland" by a space OR a comma. Must precede the bare
     # "university of maryland" anchor so it doesn't degrade to "Maryland".
     (r're:university of maryland' + _UC_SEP + r'baltimore', 'UMBC'),
-    ('umbc', 'UMBC'),
-    ([
-        'laboratory for physical sciences, college park',
-        'laboratory for telecommunication science', 'lps maryland',
-    ], 'LPS Maryland'),
+    (['laboratory for physical sciences, college park',
+      'laboratory for telecommunication science'], 'LPS Maryland'),
     # IREAP and the Institute for Physical Science and Technology are
     # both at Maryland College Park.
     ([
@@ -663,30 +683,17 @@ _ANCHORS_SRC: list = [
     # Ann Arbor flagship. Separator-tolerant and listed before the bare
     # "university of michigan" anchor so they don't degrade to "Michigan".
     (r're:university of michigan' + _UC_SEP + r'dearborn', 'UM-Dearborn'),
-    (r're:university of michigan' + _UC_SEP + r'flint', 'UM-Flint'),
     ('university of michigan', 'Michigan'),
-    # UT Austin campus. Separator-tolerant (_UC_SEP covers "at"/comma/space/
-    # hyphen), so "...at Austin", "..., Austin", and the plain "Texas Austin"
-    # form all land here instead of the fallback's "U Texas Austin". The "of"
-    # is optional so the "University Texas at Austin" form (no "of", as some
-    # sources print it, e.g. via the "Univ. Texas at Austin" abbreviation) also
-    # hits this anchor instead of needing a per-string RAW_OVERRIDE.
-    (r're:university (?:of )?texas' + _UC_SEP + r'austin', 'UT Austin'),
-    ('ut austin', 'UT Austin'),
     # UT Dallas campus — listed before the bare flagship fallback below.
     (r're:university (?:of )?texas' + _UC_SEP + r'dallas', 'UT Dallas'),
-    ('ut dallas', 'UT Dallas'),
-    # Bare "University of Texas" / "University Texas" with NO campus qualifier
-    # resolves to the flagship (UT Austin). Only Austin and Dallas campuses
-    # appear in the data, and both are caught by the campus anchors above, so
-    # this generic form is safe here as a last resort for the Texas system.
+    # Every other campus is "UT <Campus>"; "University of Texas" with no
+    # campus is the flagship.
+    (r're:university (?:of )?texas' + _UC_SEP + _CAMPUS, 'UT {campus}'),
     (r're:university (?:of )?texas\b', 'UT Austin'),
-    (['university of central florida', 'ucf,', 'creol'], 'UCF'),
+    (['university of central florida', 'creol'], 'UCF'),
     ('university of florida', 'Florida'),
-    (['university of arizona', r're:univ\.? of arizona'], 'Arizona'),
-    ('wyant college', 'Wyant College of Optical Sciences'),
-    (['arizona state university', 'asu,'], 'ASU'),
-    ('northern arizona university', 'Northern Arizona University'),
+    ('wyant college', 'Arizona'),
+    ('arizona state university', 'ASU'),
     (r're:university of colorado' + _UC_SEP + r'boulder', 'CU Boulder'),
     ('cu boulder', 'CU Boulder'),
     # CU Denver and CU Colorado Springs are separate campuses, not the Boulder
@@ -695,7 +702,7 @@ _ANCHORS_SRC: list = [
     (r're:university of colorado' + _UC_SEP + r'colorado springs', 'UCCS'),
     ('university of colorado', 'Colorado'),
     ('colorado school of mines', 'Colorado School of Mines'),
-    (['university of washington', 'uw seattle'], 'UW Seattle'),
+    ('university of washington', 'UW Seattle'),
     # UW-Milwaukee is a separate campus; pin it before the flagship anchors so
     # it can't be swallowed by the bare "university of wisconsin" form below.
     (r're:university of wisconsin' + _UC_SEP + r'milwaukee', 'UW-Milwaukee'),
@@ -703,24 +710,11 @@ _ANCHORS_SRC: list = [
     # Covers the explicit "-Madison" form and the bare "University of Wisconsin"
     # (no other campus besides Milwaukee appears in the data, and that's caught
     # above), so the campus-less form resolves to the flagship.
-    (r're:university of wisconsin' + _UC_SEP + r'madison', 'Wisconsin'),
-    (['university of wisconsin', 'uw-madison'], 'Wisconsin'),
-    ([
-        'university of illinois urbana champaign',
-        'university of illinois at urbana-champaign',
-        'university of illinois urbana-champaign',
-        'university of illinois at urbana champaign',
-    ], 'UIUC'),
-    # Misspelling guard: catch any "Illinois … Urbana … Champa{ign,gne,…}"
-    # spelling (the data carries a "Urbana Champagne" typo) so it still lands on
-    # UIUC instead of falling through to the fallback shortener. Requires both
-    # "urbana" and a "champa…" token, so it can't fire on "University of
-    # Illinois Chicago" or the bare "University of Illinois".
-    ([r're:university of illinois.*\burbana\b.*\bchampa', 'university of illinois,', 'univ of illinois at urbana'], 'UIUC'),
+    ('university of wisconsin', 'Wisconsin'),
     # UIC (Chicago campus) must precede the bare-Illinois fallback below so it
     # isn't swallowed by it. Covers the "at chicago" and bare "illinois chicago"
     # spellings and the "UIC," initialism.
-    (['university of illinois at chicago', 'university of illinois chicago', 'uic,'], 'UIC'),
+    (['university of illinois at chicago', 'university of illinois chicago'], 'UIC'),
     # Bare "University of Illinois" (no campus qualifier) -> the flagship UIUC.
     # The Urbana-Champaign and Chicago campus anchors above already win for those
     # spellings; only the campus-less form reaches here.
@@ -730,12 +724,9 @@ _ANCHORS_SRC: list = [
     # unambiguous (distinct from Caltech's "Beckman Institute" and City of Hope's
     # "Beckman Research Institute"), so map the full phrase to UIUC.
     ('beckman institute for advanced science and technology', 'UIUC'),
-    ('uiuc', 'UIUC'),
     ('purdue', 'Purdue'),
     ('university of minnesota', 'Minnesota'),
-    ('michigan state', 'Michigan State'),
     ('michigan technological', 'Michigan Tech'),
-    ('ohio state', 'Ohio State'),
     # Penn State. The main campus is "University Park, PA 16802", so some
     # affiliations name only the campus town / ZIP (e.g. an institute line like
     # "Materials Research Institute, University Park, PA 16802") without the
@@ -744,27 +735,21 @@ _ANCHORS_SRC: list = [
     # below (which would otherwise degrade them to "University Park"). The
     # "university park" needles are PA-qualified / ZIP-qualified so they don't
     # also grab the unrelated "University Park, TX" (SMU's town).
-    (['penn state', 'pennsylvania state',
-      'university park, pa', 'university park pa', 'university park, pennsylvania',
-      '16802'], 'Penn State'),
+    ('pennsylvania state', 'Penn State'),
     ('north carolina state', 'NC State'),
-    ([r're:university of north carolina(?: at|,)? charlotte', 'unc charlotte'], 'UNC Charlotte'),
-    ([r're:university of north carolina(?: at|,)? chapel hill', 'unc chapel hill'], 'UNC Chapel Hill'),
+    (r're:university of north carolina(?: at|,)? charlotte', 'UNC Charlotte'),
+    (r're:university of north carolina(?: at|,)? chapel hill', 'UNC Chapel Hill'),
     (['north carolina agricultural and technical state', 'north caorlina agriculture and technology'], 'NC A&T'),
     (['georgia institute of technology', 'georgia tech'], 'Georgia Tech'),
-    (['virginia polytechnic', 'virginia tech'], 'Virginia Tech'),
-    (['university of virginia', ', uva,'], 'UVA'),
-    (['university of pittsburgh', 'pittsburgh, '], 'Pittsburgh'),
-    ('pennsylvania state university', 'Penn State'),
-    (['rensselaer', 'rpi,'], 'RPI'),
-    (['rochester institute of technology', ', rit,'], 'RIT'),
-    (['university of rochester', 'university of rochester lle', 'institute of optics, university of rochester', 'the institute of optics, university of rochester', 'the institute of optics,', 'laboratory of laser and energetics'], 'Rochester'),
+    ('virginia polytechnic', 'Virginia Tech'),
+    ('university of virginia', 'UVA'),
+    ('pittsburgh, ', 'Pittsburgh'),
+    ('rensselaer', 'RPI'),
+    ('rochester institute of technology', 'RIT'),
+    (['university of rochester', 'laboratory of laser and energetics'], 'Rochester'),
     ('sydor technologies', 'Sydor'),
-    ('vpiphotonics', 'VPIphotonics'),
     ('photonect', 'Photonect'),
     ('texas a&m', 'Texas A&M'),
-    ('texas tech', 'Texas Tech'),
-    ('university of oklahoma', 'U Oklahoma'),
     ('university of arkansas', 'Arkansas'),
     # UAB (Birmingham) and UAH (Huntsville) are separate campuses, not the
     # Tuscaloosa flagship. They're joined by "at"/"in"/comma/hyphen, so allow
@@ -772,90 +757,48 @@ _ANCHORS_SRC: list = [
     # "university of alabama" flagship anchor.
     (r're:university of alabama(?:' + _UC_SEP + r'|\s+in\s+)birmingham', 'UAB'),
     (r're:university of alabama(?:' + _UC_SEP + r'|\s+in\s+)huntsville', 'UAH'),
-    ('auburn', 'Auburn'),
-    ('clemson', 'Clemson'),
     # UT Chattanooga is a separate campus from the Knoxville flagship.
     (r're:university of tennessee' + _UC_SEP + r'chattanooga', 'UT Chattanooga'),
     ('university of tennessee', 'U Tennessee'),
-    ([
-        'university of louisiana at lafayette',
-        'university of louisiana lafayette',
-    ], 'U Louisiana Lafayette'),
+    ('university of louisiana at lafayette', 'U Louisiana Lafayette'),
     # University of Missouri-Kansas City (UMKC) and -St. Louis (UMSL) are
     # separate campuses from the Columbia flagship.
     (r're:university of missouri' + _UC_SEP + r'kansas city', 'UMKC'),
-    (r're:university of missouri' + _UC_SEP + r'st\.? louis', 'UMSL'),
     ('university of missouri', 'Missouri'),
-    ('university of utah', 'Utah'),
-    ('university of idaho', 'Idaho'),
     ('university of hawaii', 'Hawaii'),
-    ('university of miami', 'U Miami'),
-    ('delaware state', 'Delaware State'),
-    ('university of north texas', 'U North Texas'),
-    (['university of new mexico', 'unm,'], 'UNM'),
-    ('umass amherst', 'UMass Amherst'),
-    ('umass lowell', 'UMass Lowell'),
-    ('umass boston', 'UMass Boston'),
-    ('umass dartmouth', 'UMass Dartmouth'),
-    # Separator-tolerant campus anchors (comma / space / spaced-hyphen forms all
-    # appear, e.g. "University of Massachusetts-Amherst"). Each must precede the
-    # bare "university of massachusetts" flagship so a hyphen/comma variant
-    # can't degrade to plain "UMass".
-    (r're:university of massachusetts' + _UC_SEP + r'amherst', 'UMass Amherst'),
-    (r're:university of massachusetts' + _UC_SEP + r'lowell', 'UMass Lowell'),
-    (r're:university of massachusetts' + _UC_SEP + r'boston', 'UMass Boston'),
-    (r're:university of massachusetts' + _UC_SEP + r'dartmouth', 'UMass Dartmouth'),
-    (['university of massachusetts', 'umass'], 'UMass'),
+    ('university of new mexico', 'UNM'),
+    # Every campus is "UMass <Campus>", however it is joined to the name
+    # ("University of Massachusetts-Amherst", "..., Lowell").
+    (r're:university of massachusetts' + _UC_SEP + _CAMPUS, 'UMass {campus}'),
+    ('university of massachusetts', 'UMass'),
     # Dartmouth College — placed AFTER the UMass Dartmouth anchors above, so the
     # bare 'dartmouth' token can't hijack "UMass Dartmouth" (a different school).
     ('dartmouth', 'Dartmouth'),
     ('stony brook', 'SUNY Stony Brook'),
-    (['university at albany', 'suny albany'], 'SUNY Albany'),
+    ('university at albany', 'SUNY Albany'),
     # "University at Buffalo" has "at" where the fallback expects "of", so it
     # was shortened to "at Buffalo"; with the SUNY forms it is one campus.
-    (['university at buffalo', 'university of buffalo', 'suny at buffalo',
-      'suny buffalo', 'suny-buffalo',
-      'state university of new york at buffalo'], 'SUNY Buffalo'),
+    (['university at buffalo', 'suny at buffalo'], 'SUNY Buffalo'),
     # CUNY: all "CUNY" variants → CUNY per ground truth; the bare
     # "Physics and Astronomy, College of Staten Island, Staten Island, NY"
     # (no CUNY in string) maps to 'Staten Island' via the LATE anchor.
-    ([
-        'cuny advanced science research center', 'cuny,', 'cuny graduate center',
-        ', cuny,', 'the graduate center,', 'graduate center cuny',
-        'graduate center of the city university of new york',
-        'city university of new york',
-    ], 'CUNY'),
+    (['cuny advanced science research center', 'cuny,', 'cuny graduate center',
+      'the graduate center,', 'graduate center cuny', 'city university of new york'], 'CUNY'),
     ('city college of new york', 'CCNY'),
     ('rutgers', 'Rutgers'),
     ('stevens', 'Stevens'),
-    ('syracuse', 'Syracuse'),
-    ([
-        'university of indiana', 'iu bloomington',
-        'indiana university bloomington', 'indiana university,',
-        'indiana university ',
-    ], 'IU Bloomington'),
-    ('oregon state university', 'Oregon State'),
+    (['indiana university,', 'indiana university '], 'IU Bloomington'),
     ('florida international university', 'FIU'),
-    ('florida polytechnic university', 'Florida Polytechnic'),
     ('florida state university', 'FSU'),
-    ('mcgill', 'McGill'),
-    ('mcmaster', 'McMaster'),
     ('university of toronto', 'U Toronto'),
     ('university of ottawa', 'U Ottawa'),
     ('universite laval', 'Laval'),
-    (['universite de montreal', 'university of montreal'], 'U Montreal'),
-    ('university of waterloo', 'Waterloo'),
-    ('university of alberta', 'U Alberta'),
-    (['universite de sherbrooke', 'university of sherbrooke'], 'Sherbrooke'),
+    ('universite de montreal', 'U Montreal'),
+    ('universite de sherbrooke', 'Sherbrooke'),
     ('institut national de la recherche scientifique', 'INRS'),
-    ('inrs-emt', 'INRS-EMT'),
-    (['inrs ', 'inrs,'], 'INRS'),
-    ('university of calgary', 'Calgary'),
     ('simon fraser', 'SFU'),
     ('queens college', 'CUNY'),
     (r"re:queen'?s university", 'Queen’s University'),
-    ('concordia', 'Concordia'),
-    ('lakehead', 'Lakehead University'),
     ([
         'polytechnique montreal', 'ecole polytechnique de montreal',
     ], 'Polytechnique Montreal'),
@@ -865,20 +808,13 @@ _ANCHORS_SRC: list = [
     # BAE Systems, incl. the "SMS" and spelled-out "Space and Missions Systems"
     # (Boulder, CO) sub-unit forms, all fold to the parent "BAE Systems".
     ('bae systems', 'BAE Systems'),
-    (['apple inc', 'apple,'], 'Apple'),
-    ('google', 'Google'),
-    (['meta platforms', 'meta,', 'meta inc'], 'Meta'),
+    (['meta platforms', 'meta,'], 'Meta'),
     ('microsoft', 'Microsoft'),
     ('amazon', 'Amazon'),
-    (['intel ', 'intel,'], 'Intel'),
+    ('intel ', 'Intel'),
     ('nvidia', 'Nvidia'),  # most are lowercase nv...; existing map also has NVDIA typo - handle specifically below
-    ('nvdia', 'NVDIA'),
     ('ibm', 'IBM'),
-    ([
-        'hewlett packard enterprise', 'hewlett packard labs', 'hpe labs belgium',
-        'hpe labs', 'hpe,',
-    ], 'HPE Labs'),
-    ('hewlett-packard', 'HP'),
+    (['hewlett packard enterprise', 'hewlett packard labs'], 'HPE Labs'),
     ('cisco', 'Cisco'),
     ('nokia bell labs', 'Nokia Bell Labs'),
     ('bell labs', 'Bell Labs'),
@@ -889,81 +825,51 @@ _ANCHORS_SRC: list = [
     ('thorlabs', 'Thorlabs'),
     ('newport', 'Newport'),
     ('corning', 'Corning'),
-    ('amentum,', 'Amentum'),
-    (['lumentum', 'mentum,'], 'Lumentum'),
-    ('lam research', 'Lam Research Corporation'),
-    ('thermo fisher', 'Thermo Fisher Scientific'),
-    (['global foundries', 'globalfoundries', 'globalfoundires'], 'GlobalFoundries'),
-    ('broadcom', 'Broadcom'),
+    ('globalfoundires', 'GlobalFoundries'),
     # "Marvell Technologies (formerly Polariton Technologies AG)" — substring
     # anchor on the parent name catches both the bare "Marvell" form and the
     # parenthetical-former-name form.
     ('marvell', 'Marvell'),
-    ('western digital', 'Western Digital Corporation'),
     ('stmicro', 'STMicro'),
     ('samsung', 'Samsung'),
     ('texas instruments', 'Texas Instruments'),
-    ('ciena', 'Ciena'),
     ('tektronix', 'Tektronix'),
-    ('accenture', 'Accenture'),
     ('amentum', 'Amentum'),
-    ('mayo clinic florida', 'Mayo Clinic Florida'),
     ('johnson & johnson', 'Johnson & Johnson'),
-    ('lightmatter', 'Lightmatter'),
-    ('ayar labs', 'Ayar Labs Inc.'),
-    ('openlight photonics', 'OpenLight Photonics'),
     ('lionix', 'LioniX International'),  # also LiX BV; handled later
     ('ligentec', 'Ligentec'),
     ('imra', 'IMRA'),
     ('toptica', 'Toptica'),
-    ('menlo systems', 'Menlo Systems GmbH'),
-    ('menhir', 'Menhir Photonics'),
     ('vescent', 'Vescent'),
-    ('quantinuum', 'Quantinuum'),
-    ('psiquantum', 'PsiQuantum'),
-    ('ionq', 'IonQ'),
     ('xanadu', 'Xanadu'),
     ('quera', 'QuEra'),
-    ('coldquanta', 'ColdQuanta'),
-    ('vector atomic', 'Vector Atomic'),
     ('cablelabs', 'Cablelabs'),
     ('hamamatsu', 'Hamamatsu'),
     # Chi 3 Optics (Boulder, CO) shows up as "Chi 3 Optics", "Chi-3 Optics",
     # and "Chi3 Optics LLC". The hyphen is already folded to "-" by normalize(),
     # so one regex tolerating an optional space/hyphen between "chi" and "3"
     # catches all forms; canonical label uses the spaced form.
-    (r're:chi[\s-]?3 optics', 'Chi 3 Optics'),
     (['center for microsystem technology', 'imec'], 'imec'),
 
     # ---- UK ----------------------------------------------------------------
-    ('imperial college london', 'Imperial'),
     ('university of oxford', 'Oxford'),
-    (['university of cambridge', 'cambridge university'], 'Cambridge'),
-    (['university college london', ', ucl,'], 'UCL'),
+    ('university of cambridge', 'Cambridge'),
+    ('university college london', 'UCL'),
     # normalize() folds curly apostrophes to ASCII, so one needle covers both
     # "King's" and "King’s".
-    ('king\'s college london', 'King’s College London'),
-    (['heriot-watt', 'heriot watt'], 'Heriot-Watt'),
-    (['university of glasgow', 'glasgow university'], 'Glasgow'),
-    (['university of strathclyde', 'strathclyde'], 'Strathclyde'),
+    ('strathclyde', 'Strathclyde'),
     ('university of southampton', 'Southampton'),
     # The Optoelectronics Research Centre (ORC) is at the University of
     # Southampton; standalone mentions (no "University of Southampton" token)
     # fold to the same short.
     ('optoelectronics research centre', 'Southampton'),
-    ('university of bristol', 'Bristol'),
-    ('university of bath', 'Bath'),
-    ('university of manchester', 'U Manchester'),
-    ('cardiff', 'Cardiff'),
     # Aston: all Aston University / Aston Institute of Photonic Technologies
     # variants collapse to the single short label 'Aston'.
-    (['aston institute of photonic', 'aston university', 'aston,'], 'Aston'),
-    ('loughborough', 'Loughborough'),
+    ('aston institute of photonic', 'Aston'),
     ('plymouth', 'Plymouth'),
-    (['national physical lab', 'npl,'], 'NPL UK'),
+    ('national physical lab', 'NPL UK'),
     ('stfc', 'STFC'),
     ('epsrc centre for doctoral training in applied photonics', 'EPSRC CDT Photonics'),
-    ('university hospital southampton', 'University Hospital Southampton'),
     ('nihr biomedical research', 'NIHR Biomedical Research Centre'),
 
     # ---- Ireland -----------------------------------------------------------
@@ -973,16 +879,14 @@ _ANCHORS_SRC: list = [
     ('tyndall', 'Tyndall'),
 
     # ---- Germany -----------------------------------------------------------
-    (['max planck institute for the science of light', 'max-planck institute for the science of light', 'max-planck-inst physik des lichts'], 'MPI Light'),
+    (['max planck institute for the science of light',
+      'max-planck institute for the science of light'], 'MPI Light'),
     ('max planck institute of microstructure', 'MPI Microstructure'),
     (['max planck institute for multidisciplinary sciences',
       'multidisziplinare naturwissenschaften'], 'MPI Multidisc Sci'),
-    ([
-        'max-planck-institut fur quantenoptik',
-        'max planck institute of quantum optics', 'mpq,',
-        'max-planck institute of quantum optics',
-        'max-planck-institute of quantum optics',
-    ], 'MPQ'),
+    (['max-planck-institut fur quantenoptik', 'max planck institute of quantum optics',
+      'max-planck institute of quantum optics', 'max-planck-institute of quantum optics'],
+     'MPQ'),
     ('max plank for multidisciplinary sciences', 'MPI Multidisc Sci'),
     (['max born institute', 'max-born institute', 'max-born-institut'], 'Max Born'),
     ('max planck', 'Max Planck'),
@@ -992,20 +896,18 @@ _ANCHORS_SRC: list = [
     ('fraunhofer iof', 'Fraunhofer IOF'),
     ('fraunhofer', 'Fraunhofer'),
     ('forschungszentrum julich', 'FZJ'),
-    ('julich-aachen', 'Jülich-Aachen Research Alliance'),
-    ('peter grunberg institute', 'FZJ'),
     ('helmholtz center dresden-rossendorf', 'HZDR'),
     ('hzdr', 'HZDR'),
     # GSI (Darmstadt) — must be matched BEFORE the broad 'helmholtz' catch-all
     # below, which would otherwise swallow GSI's German name ("GSI
     # Helmholtzzentrum für Schwerionenforschung") and English name ("GSI
     # Helmholtz Centre for Heavy Ion Research") into 'Helmholtz Jena'.
-    (['gsi helmholtz', 'schwerionenforschung'], 'GSI'),
+    ('gsi helmholtz', 'GSI'),
     ('helmholtz', 'Helmholtz Jena'),
     ('rwth aachen', 'RWTH Aachen'),
     ([
-        'lmu munich', 'ludwig-maximilians', 'ludwig maximilians',
-        'ludwig maximilian university', 'ludwig-maximilian-universitat',
+        'ludwig-maximilians', 'ludwig maximilians',
+        'ludwig maximilian university',
         # LIFE Center (Laser- und Immunologie-Forschungs-Einrichtungen Zentrum)
         # is an LMU Munich facility; the dashes are folded to "-" by normalize().
         'immunologie-forschungs-einrichtungen',
@@ -1015,69 +917,37 @@ _ANCHORS_SRC: list = [
         # "Technische Univ. München" arrives as "technische university munchen"
         # (Univ.->university folded, ü->u diacritic-stripped by normalize()).
         'technische university munchen',
-        'tu munich',
     ], 'TU Munich'),
-    ([
-        'technische universitat berlin', 'technical university of berlin',
-        'tu berlin',
-    ], 'TU Berlin'),
-    ([
-        'technische universitat darmstadt', 'technical university of darmstadt',
-        'tu darmstadt',
-    ], 'TU Darmstadt'),
-    (['technische universitat dresden', 'tu dresden'], 'TU Dresden'),
-    (['karlsruhe institute of technology', 'karlsruher institut fur technologie', 'kit,'], 'KIT'),
-    ([
-        'humboldt-universitat', 'humboldt universitat', 'humboldt university',
-        'humbholdt',
-    ], 'Humboldt'),
-    ([
-        'friedrich-schiller-universitat jena', 'friedrich-schiller',
-        'friedrich schiller university jena', 'friedrich schiller university,',
-        'friedrich schiller',
-    ], 'Jena'),
-    ('iap jena', 'IAP Jena'),
+    ('tu berlin', 'TU Berlin'),
+    ('tu darmstadt', 'TU Darmstadt'),
+    ('tu dresden', 'TU Dresden'),
+    (['karlsruhe institute of technology', 'karlsruher institut fur technologie'], 'KIT'),
+    (['humboldt-universitat', 'humbholdt'], 'Humboldt'),
+    (['friedrich-schiller', 'friedrich schiller'], 'Jena'),
     (['university of stuttgart', 'university of stuttgrt'], 'Stuttgart'),
     ('institute for microelectronics stuttgart', 'IMS CHIPS'),
-    ('si stuttgart instruments', 'SI Stuttgart Instruments GmbH'),
-    ('siloriX', 'SilOriX'),
-    ('university of gottingen', 'Göttingen'),
     ('university of mainz', 'Mainz'),
     ('regensburg center for ultrafast', 'Regensburg'),
-    ([
-        'university of hannover', 'leibniz university hannover',
-        'leibniz universitat hannover',
-    ], 'Leibniz U Hannover'),
+    ('leibniz universitat hannover', 'Leibniz U Hannover'),
     ('leibniz-institut fur oberflachenmodifizierung', 'IOM'),
     # IFW Dresden — Leibniz Institute for Solid State and Materials Research
     # (German "Leibniz-Institut für Festkörper- und Werkstoffforschung"). Cover
     # the English and German names plus the standard "IFW Dresden" acronym.
-    ([
-        'leibniz institute for solid state and materials research',
-        'festkorper- und werkstoffforschung', 'ifw dresden',
-    ], 'IFW Dresden'),
-    ('cluster of excellence phoenixd', 'Cluster of Excellence PhoenixD'),
-    ('laser zentrum hannover', 'Laser Zentrum Hannover e.V'),
-    (['universitat hamburg', 'university of hamburg'], 'Universitat Hamburg'),
-    (['european xfel', 'european x-ray free electron laser', 'eu xfel'], 'European XFEL'),
-    ('xfel', 'XFEL'),
-    (['deutsches elektronen-synchrotron', 'desy'], 'DESY'),
-    ('cycle gmbh', 'Cycle GmbH'),
+    (['leibniz institute for solid state and materials research', 'ifw dresden'],
+     'IFW Dresden'),
+    ('european x-ray free electron laser', 'European XFEL'),
+    ('deutsches elektronen-synchrotron', 'DESY'),
     ('picoquant', 'PicoQuant GmbH'),
-    ('swabian instruments', 'Swabian Instruments'),
-    ('toptica photonics', 'Toptica'),
     ('trumpf', 'Trumpf'),
     ('bosch', 'Bosch'),
     ('marvel fusion', 'MARVEL Fusion GmbH'),
-    ('mpi corporation', 'MPI Corporation'),
-    ('mpi light', 'MPI Light'),
-    (['weierstraß-institut', 'weierstrass-institut', 'weierstrass institute', 'wias berlin'], 'WIAS Berlin'),
+    (['weierstraß-institut', 'weierstrass-institut'], 'WIAS Berlin'),
     ('paderborn', 'Paderborn'),
     # German city Münster (accent-folded to "munster"), but NOT Ireland's
     # "Munster Technological University" (Cork) — the bare substring would grab
     # it once accents are folded, so exclude that one specific institution and
     # let it fall through to the fallback shortener, which keeps its full name.
-    (['re:munster(?! technological)', 'university of munster', 'university of muenster', 'westfalische wilhelms'], 'Münster'),
+    (['re:munster(?! technological)', 'university of muenster'], 'Münster'),
     ('saot', 'SAOT Erlangen'),
     # FAU Erlangen-Nürnberg: all Friedrich-Alexander spellings (hyphen,
     # en-dash, no-hyphen, English "Erlangen-Nuremberg") collapse to 'FAU'.
@@ -1086,25 +956,19 @@ _ANCHORS_SRC: list = [
     # own needle.
     # SAOT (graduate school) and MPI Light, both in Erlangen, are distinct
     # institutions handled by their own anchors above/below and are untouched.
-    (['friedrich-alexander', 'friedrich alexander', 'fau,'], 'FAU'),
-    ('ihp gmbh', 'IHP'),
+    (['friedrich-alexander', 'friedrich alexander'], 'FAU'),
     (r're:\bchemnitz\b', 'TU Chemnitz'),
     ('brandenburgische technische', 'BTU Cottbus'),
     ('rheinland-pfalzische', 'RPTU'),
-    ([
-        'christian-albrechts-universitat', 'christian-albrechts',
-        'kiel university', 'university of kiel',
-    ], 'Kiel'),
+    ('christian-albrechts', 'Kiel'),
     ('otto-von-guericke', 'Magdeburg'),
-    (['fbh', 'ferdinand-braun-institut'], 'FBH'),
+    ('ferdinand-braun-institut', 'FBH'),
     (['physikalisch-technische bundesanstalt', 'physikalisch-technsche',
       'physikalisch technische bundesanstalt', 'physikalisch techniche bundesanstalt'], 'PTB'),
-    ('cluster of excellence', 'Cluster of Excellence PhoenixD'),
-    (['dlr,', 'german aerospace center'], 'DLR'),
+    ('phoenixd', 'Leibniz Hannover'),
+    ('german aerospace center', 'DLR'),
     ('deeplight', 'DeepLight S.A./GmbH'),
 
-    # ---- Switzerland -------------------------------------------------------
-    ('eth zurich', 'ETH Zürich'),
     # Bare "ETH" is always ETH Zürich — there's no other ETH worth
     # distinguishing. Word-boundary regex so it doesn't fire inside
     # "Bethesda", "Methodist", etc.
@@ -1112,26 +976,18 @@ _ANCHORS_SRC: list = [
     ('eidgenossische technische hochschule', 'ETH Zürich'),
     # All of these are EPFL in Lausanne, Switzerland — distinct from
     # France's École Polytechnique (Paris) and Polytechnique Montréal.
-    ([
-        'ecole polytechnique federale de lausanne',
-        'swiss federal institute of technology lausanne',
-        'swiss federal institute of technology, lausanne',
-        'swiss federal technology institute of lausanne', 'epfl',
-    ], 'EPFL'),
-    (['paul scherrer', ', psi,'], 'PSI'),
+    (['ecole polytechnique federale de lausanne',
+      'swiss federal institute of technology lausanne',
+      'swiss federal technology institute of lausanne', 'epfl'], 'EPFL'),
+    ('paul scherrer', 'PSI'),
     # Bern University of Applied Sciences = Berner Fachhochschule, standard
     # short name BFH. Distinct from University of Bern ('U Bern'); match the
     # full applied-sciences phrase so the two never conflate.
     (['bern university of applied sciences', 'berner fachhochschule'], 'BFH'),
-    (['university of neuchatel', 'universite de neuchatel'], 'Neuchâtel'),
     ('centre suisse d', 'CSEM'),
     # IT'IS Foundation (Zurich) — Foundation for Research on Information
     # Technologies in Society.
     ('foundation for research on information technologies in society', "IT'IS"),
-    (['empa,', r're:,\s*empa\b'], 'Empa'),
-    ('lumiphase', 'Lumiphase AG'),
-    ('lightium', 'Lightium AG'),
-    ('enlightra', 'Enlightra'),
 
     # ---- France ------------------------------------------------------------
     ('institut d\'optique', 'Institut d\'Optique'),
@@ -1145,13 +1001,12 @@ _ANCHORS_SRC: list = [
     # spellings, and the connecting "de"/"of" variants. All appear in the
     # source data (e.g. "Center of nanosciences and nanotechnologies, CNRS,
     # Univ. Paris Saclay" alongside the French forms).
-    ([r"re:cent(?:re|er) (?:de|of) nanoscience(?:s)? (?:et|and) (?:de )?nanotechnologie(?:s)?",
-      '(c2n)'], 'C2N Paris-Saclay'),
+    (r"re:cent(?:re|er) (?:de|of) nanoscience(?:s)? (?:et|and) (?:de )?nanotechnologie(?:s)?",
+     'C2N Paris-Saclay'),
     # Accept both the hyphenated official form ("Paris-Saclay") and the space-
     # separated variant ("Paris Saclay") that appears in some affiliation strings
     # (e.g. "Université Paris Saclay" without the hyphen).
-    (['universite paris-saclay', 'paris-saclay',
-      'universite paris saclay', 'paris saclay'], 'Paris-Saclay'),
+    ('paris-saclay', 'Paris-Saclay'),
     # The "Laboratoire de Physique de l'ENS / de l'École Normale Supérieure"
     # (LPENS) is the ENS physics department. Its affiliation strings list many
     # co-tutelles (ENS, PSL, CNRS, Sorbonne, Université Paris Cité) in varying
@@ -1160,7 +1015,7 @@ _ANCHORS_SRC: list = [
     # "ENS Paris". Placed before those generic anchors so it wins.
     (r"re:laboratoire de physique de l'(ens|ecole normale superieure)",
      'ENS Paris'),
-    (['universite paris cite', 'universite de paris', 'paris cite'], 'U Paris Cité'),
+    ('universite paris cite', 'U Paris Cité'),
     ('sorbonne', 'Sorbonne'),
     # Grenoble Alpes must come BEFORE CEA-LETI so combined strings with both
     # are attributed to Grenoble Alpes per ground truth. The "Univ." dotted
@@ -1168,14 +1023,12 @@ _ANCHORS_SRC: list = [
     # single "university grenoble alpes" anchor covers both spellings; the
     # no-dot "Univ Grenoble Alpes" form (untouched by the folder) keeps its
     # own anchor.
-    ([
-        'universite grenoble alpes', 'univ grenoble alpes',
-        'university grenoble alpes', 'university of grenoble',
-    ], 'Grenoble Alpes'),
+    (['universite grenoble alpes', 'university grenoble alpes', 'university of grenoble'],
+     'Grenoble Alpes'),
     # CEA: combined CEA-Leti + CEA strings → CEA; pure CEA-LETI alone → CEA-Leti.
     ('cea-leti, cea,', 'CEA'),
     ('cea-leti', 'CEA-Leti'),
-    (['cea,', 'cea-saclay'], 'CEA'),
+    ('cea,', 'CEA'),
     ('insa lyon', 'INSA Lyon'),
     # Université Marie et Louis Pasteur (Besançon) — formed 2025 from the
     # merger of UFC and UTBM. Must run BEFORE the generic 'cnrs' anchor so
@@ -1187,36 +1040,24 @@ _ANCHORS_SRC: list = [
     # (ICB UMR 6303) all fold into 'Bourgogne'. These MUST precede the generic
     # 'cnrs' (and 'dijon') anchors so a joint string like "Université Bourgogne
     # Europe, CNRS, Laboratoire ... de Bourgogne" maps to Bourgogne, not CNRS.
-    (['universite de bourgogne europe', 'universite bourgogne europe', 'universite de bourgogne', 'laboratoire interdisciplinaire carnot de bourgogne'], 'Bourgogne'),
+    (['universite bourgogne europe', 'laboratoire interdisciplinaire carnot de bourgogne'],
+     'Bourgogne'),
     ('cnrs', 'CNRS'),
     ('ecole normale superieure', 'ENS Paris'),
     # ULB's engineering faculty is literally named "École Polytechnique de
     # Bruxelles", so its affiliation strings contain "Ecole Polytechnique".
     # This must run BEFORE the generic Paris "ecole polytechnique," anchors
     # below, or the Brussels institution gets mislabelled "Polytechnique".
-    ([
-        're:ecole polytechnique.*libre de bruxelles',
-        're:ecole polytechnique.*universite libre de bruxelles',
-    ], 'ULB'),
     (['ecole polytechnique,', 'institut polytechnique de paris'], 'IP Paris'),
-    ('universite de lyon', 'U Lyon'),
     ('ecole centrale de lyon', 'Ecole Centrale de Lyon'),
-    (['universite de lille', 'university of lille'], 'Lille'),
-    ('universite de toulouse', 'U Toulouse'),
     ('universite de montpellier', 'Université de Montpellier'),
-    (['universite de limoges', 'university of limoges'], 'Université de Limoges'),
     ('universite cote d', 'Université Cote d\'Azur'),
-    (['universite de dijon', 'dijon'], 'Dijon'),
     ('xlim', 'XLIM'),
     ('iii-v lab', 'III-V Lab'),
     ('amplitude laser', 'Amplitude Laser'),
-    ('fastlite', 'Fastlite by Amplitude'),
-    (['luli', 'laboratoire pour l'], 'LULI'),
-    ('lpgp', 'Paris-Saclay'),  # gas-discharge lab at Saclay
+    ('luli', 'LULI'),
     ('thales', 'Thales'),
     ('centre national de la recherche scientifique', 'CNRS'),
-    ('exail', 'Exail'),
-    ('exail,', 'EXAIL'),
 
     # ---- Italy -------------------------------------------------------------
     # ("Politechnico" misspelling is folded to "Politecnico" in normalize().)
@@ -1226,34 +1067,18 @@ _ANCHORS_SRC: list = [
     ([
         'politecnico di bari', 'polytechnic university of bari',
     ], 'PoliBa'),
-    (["scuola superiore sant'anna", "sant'anna"], "Scuola Superiore Sant'Anna"),
+    ("sant'anna", "Scuola Superiore Sant'Anna"),
     ('sapienza', 'Sapienza'),
-    ('universita cattolica del sacro cuore', 'Università Cattolica del Sacro Cuore'),
-    ('universita nicolo cusano', 'Università Nicolò Cusano'),
-    # Italian "Università della Calabria" and the English "University of
-    # Calabria" are the same institution — fold both to one short.
-    (['universita della calabria', 'university of calabria'], 'Calabria'),
-    (['universita di trento', 'university of trento'], 'University of Trento'),
     # Florence. Cover the English name and the Italian "Università di Firenze"
     # plus the "Università degli Studi di Firenze" long form (the "degli studi di
     # firenze" needle is robust to the "Univ." abbreviation, which normalize()
     # folds to "university degli studi di firenze").
-    (['university of florence', 'universita di firenze',
-      'degli studi di firenze', 'university, florence'], 'Florence'),
-    ([
-        'university of pavia', 'universita degli studi di pavia',
-        'universita di pavia', 'universita pavia',
-    ], 'Pavia'),
-    (['universita di brescia', 'university of brescia'], 'Brescia'),
-    ([
-        'university of padua', 'university of padova', 'universita di padova',
-        'universita degli studi di padova',
-    ], 'Padua'),
-    (['universita di ferrara', 'university of ferrara'], 'Ferrara'),
-    (['universita di cagliari', 'university of cagliari'], 'Cagliari'),
+    (['universita di firenze', 'degli studi di firenze', 'university, florence'], 'Florence'),
+    ('universita di pavia', 'Pavia'),
+    ('university of padova', 'Padua'),
     # (Università della Campania is anchored later as 'UniCampania' — search
     # for "Luigi Vanvitelli" below.)
-    ('istituto di fotonica e nanotecnologie', 'Istituto di Fotonica e Nanotecnologie'),
+    ('istituto di fotonica e nanotecnologie', 'CNR-IFN'),
     ('cnit', 'CNIT'),
     ([
         'consiglio nazionale delle ricerche', 'cnr,',
@@ -1262,71 +1087,51 @@ _ANCHORS_SRC: list = [
     (['national institute of optics-national research council', 'cnr-ino'], 'CNR-INO'),
     ('sezione di perugia', 'Sezione di Perugia'),
     ('sezione di roma', 'Sezione di Roma'),
-    ('osservatorio astrofisico di catania', 'Osservatorio Astrofisico di Catania'),
+    ('osservatorio astrofisico di catania', 'INAF'),
     ('enrico fermi research center', 'Enrico Fermi Research Center (CREF)'),
-    ([r"re:university of l' ?aquila", "degli studi dell'aquila"], 'University of L\'Aquila'),
+    ("degli studi dell'aquila", 'University of L\'Aquila'),
 
     # ---- Spain -------------------------------------------------------------
-    (['icfo', 'institute of photonic sciences'], 'ICFO'),
-    (['universitat politecnica de catalunya', 'upc,'], 'UPC'),
-    ('universitat politecnica de valencia', 'Universitat Politecnica de Valencia'),
-    ('universidad politecnica de madrid', 'Universidad Politecnica de Madrid'),
-    ('universidad complutense de madrid', 'Complutense Madrid'),
+    ('icfo', 'ICFO'),
+    ('universitat politecnica de catalunya', 'UPC'),
     (['csic,', 'consejo superior de investigaciones'], 'CSIC'),
     ('instituto de ciencia de materiales de madrid', 'ICMM'),
-    ('university of vigo', 'University of Vigo'),
     ('universitat rovira', 'URV'),
-    # Spanish "Universidad de Almería" and English "University of Almería" are
-    # the same institution — fold both to one short.
-    (['universidad de almeria', 'university of almeria'], 'Almería'),
     # University of Zaragoza. The Aragón Institute of Engineering Research (I3A)
     # is a research institute hosted there; its strings carry "Universidad de
     # Zaragoza" after the institute name, but the comma-based fallback would keep
     # the leading institute segment, so anchor the university (Spanish + English)
     # and the institute name itself to the bare place name.
-    (['universidad de zaragoza', 'university of zaragoza',
-      'investigacion en ingenieria de aragon'], 'Zaragoza'),
-    ('eurecat', 'Eurecat'),
-    ('donostia international physics center', 'Donostia International Physics Center'),
-    ('radiantis', 'Radiantis'),
-    ('microliquid', 'Microliquid'),
+    ('donostia international physics center', 'DIPC'),
     # iPRONICS (Valencia) — drop the "Programmable Photonics" descriptor and the
     # "S.L." legal tail the fallback would otherwise keep.
     ('ipronics', 'iPRONICS'),
 
     # ---- Portugal ----------------------------------------------------------
-    ('instituto de telecomunicacoes', 'Instituto de Telecomunicações'),
-    ('instituto de plasmas e fusao nuclear', 'Instituto de Plasmas e Fusão Nuclear'),
+    ('instituto de plasmas e fusao nuclear', 'IPFN'),
     ('instituto superior tecnico', 'IST Lisbon'),
-    (['ciceco', 'university of aveiro', 'universidade de aveiro'], 'Aveiro'),
-    (['university of porto', 'porto university', 'universidade do porto'], 'Porto'),
-    (['university of lisbon', 'universidade de lisboa'], 'Lisbon'),
-    (['instituto de engenharia de sistemas e computadores', 'inesc mn'], 'INESC MN'),
-    ('sphere ultrafast', 'Sphere Ultrafast Photonics'),
+    ('ciceco', 'Aveiro'),
+    ('university of porto', 'Porto'),
+    ('universidade de lisboa', 'Lisbon'),
+    ('instituto de engenharia de sistemas e computadores', 'INESC MN'),
     ('glophotonics', 'GLOphotonics'),
 
     # ---- Netherlands -------------------------------------------------------
-    (['eindhoven university of technology', 'tu eindhoven'], 'TU Eindhoven'),
-    (['delft university of technology', 'tu delft'], 'TU Delft'),
+    ('eindhoven university of technology', 'TU Eindhoven'),
+    ('delft university of technology', 'TU Delft'),
     ('university of twente', 'Twente'),
-    (['university of amsterdam', 'university amsterdam'], 'Amsterdam'),
+    ('university amsterdam', 'Amsterdam'),
     ('institute: amsterdam medical', 'Amsterdam UMC'),
-    ('photon design', 'Photon Design'),
-    ('lionix bv international', 'LioniX International'),
 
     # ---- Belgium -----------------------------------------------------------
     ('ku leuven', 'KU Leuven'),
-    ('universite libre de bruxelles', 'ULB'),
     ('vrije universiteit brussel', 'VUB'),
-    ('ulb,', 'ULB'),
     # Ghent University, incl. the Dutch name ("Universiteit Gent"), the
     # "Gent University" half-translation, and the abbreviated "Univ. Gent" form
     # (which normalize() folds to "university gent"), all map to the English
     # short. (The University Hospital "UZ Gent" is a separate body and keeps its
     # own label — it carries neither "university" nor "ghent".)
-    (['ghent university', 'ugent', 'universiteit gent', 'gent university',
-      'university gent'], 'Ghent'),
-    ('intec,', 'INTEC'),
+    (['ugent', 'universiteit gent', 'gent university', 'university gent'], 'Ghent'),
 
     # ---- Nordics -----------------------------------------------------------
     ([
@@ -1334,47 +1139,36 @@ _ANCHORS_SRC: list = [
         'denmark technical university', 'danmark technical university',
         'dtu copenhagen',
     ], 'DTU'),
-    (['danish national metrology institute', 'danish fundamental metrologi'], 'DFM'),
-    (['dtu electro', 'dtu,', 'dtu:'], 'DTU'),
-    ('nkt photonics', 'NKT Photonics'),
-    ('uv medico', 'UV Medico'),
+    ('danish fundamental metrologi', 'DFM'),
+    (['dtu electro', 'dtu,'], 'DTU'),
     (['niels bohr institute', 'university of copenhagen'], 'Copenhagen'),
-    ('sparrow quantum', 'Sparrow Quantum ApS'),
     # KTH, incl. the Swedish name "Kungliga Tekniska Högskolan" (diacritics
     # already folded by normalize()).
-    (['royal institute of technology', 'kth royal institute', 'kth,', 'kungliga tekniska'], 'KTH'),
+    (['royal institute of technology', 'kungliga tekniska'], 'KTH'),
     ('chalmers', 'Chalmers'),
     ('linkoping', 'Linköping'),
-    ('rise research institutes', 'RISE Research Institutes of Sweden'),
     ('aalto', 'Aalto'),
     # VTT Technical Research Centre of Finland (the "Ltd."/"Oy" legal suffix and
     # the Centre/Center spelling both vary); the bare "VTT" acronym is the short.
-    ([r're:\bvtt\b', r're:technical research cent(?:re|er) of finland'], 'VTT'),
-    ('vexlum', 'Vexlum Oy'),
-    ('university of turku', 'U Turku'),
-    ('university of jyvaskyla', 'U Jyväskylä'),
+    (r're:\bvtt\b', 'VTT'),
 
     # ---- Austria -----------------------------------------------------------
     ([
-        'tu wien', 'tu vienna', 'technische universitat wien',
+        'tu wien', 'technische universitat wien',
         # the "Univ." abbreviation folds to "university" in normalize(), so the
         # German "Technische Univ. Wien" arrives as "technische university wien".
         'technische university wien',
         'vienna university of technology',
     ], 'TU Vienna'),
-    (['tu graz', 'graz university of technology'], 'TU Graz'),
-    ('johannes kepler', 'Johannes Kepler University'),
+    ('graz university of technology', 'TU Graz'),
     ('iqoqi', 'IQOQI'),
-    (['ist austria', 'institute of science and technology austria'], 'IST Austria'),
-    ('silicon austria labs', 'Silicon Austria Labs'),
+    ('institute of science and technology austria', 'IST Austria'),
 
     # ---- Eastern Europe ----------------------------------------------------
     ('czech technical university', 'Czech TU Prague'),
-    ('uct prague', 'UCT Prague'),
     ('charles university', 'Charles U Prague'),
     ('czech academy', 'Czech Academy'),
-    ('fnspe', 'FNSPE'),
-    (['eli beamlines', 'eli-beamlines'], 'ELI-Beamlines'),
+    ('eli beamlines', 'ELI-Beamlines'),
     (['eli-alps', 'eli alps'], 'ELI-ALPS'),
     ('cesnet', 'CESNET'),
     ('hilase', 'HiLASE Centre'),
@@ -1382,7 +1176,7 @@ _ANCHORS_SRC: list = [
     ('alexander dubcek', 'Alexander Dubček University of Trenčín'),
     ('jozef stefan', 'Jozef Stefan Institute'),
     # University of Warsaw, incl. the Polish name "Uniwersytet Warszawski".
-    (['university of warsaw', 'uniwersytet warszawski'], 'Warsaw U'),
+    ('uniwersytet warszawski', 'Warsaw U'),
     ('warsaw university of technology', 'Warsaw UT'),
     # Łukasiewicz Institute of Microelectronics and Photonics (IMiF, Poland).
     # 2025 strings appear as "Łukasiewicz Research Network, Institute of
@@ -1392,66 +1186,43 @@ _ANCHORS_SRC: list = [
     # 'warsaw,' city anchor (so the ", Warsaw, Poland" address-tailed variants
     # don't degrade to 'Warsaw') and the Singapore A*STAR "institute of
     # microelectronics" anchor further below (so they aren't mislabelled A*STAR).
-    ([
-        'lukasiewicz institute of microelectronics',
-        'lukasiewicz research network',
-        'institute of microelectronics and photonics',
-    ], 'Lukasiewicz IMiF'),
+    (['lukasiewicz research network', 'institute of microelectronics and photonics'],
+     'Lukasiewicz IMiF'),
     ('warsaw,', 'Warsaw'),
     # Wroclaw University of Science and Technology -> Wroclaw. Match the full
     # institution phrase so the separate "Gekko Photonics, Wroclaw" company
     # (which only carries the CITY token) is never swept up. Cover the
     # accented "Wrocław" spelling too.
-    ([
-        'wroclaw university of science and technology',
-        'wrocław university of science and technology',
-    ], 'Wroclaw'),
-    ('lodz university of technology', 'Lodz University of Technology'),
-    ([
-        'uniwersytet mikolaja kopernika', 'nicolaus copernicus',
-    ], 'Nicolaus Copernicus'),
+    ('wrocław university of science and technology', 'Wroclaw'),
+    ('uniwersytet mikolaja kopernika', 'Nicolaus Copernicus'),
     ('polish academy', 'Polish Academy'),
     # FTMC's English name; place before bare 'vilnius,' so it wins for the
     # address-bearing variant ("..., Vilnius, Lithuania") too.
     ('center for physical sciences', 'FTMC Vilnius'),
-    ('vilnius,', 'Vilnius'),
-    ([
-        'state research institute center for physical sciences', 'ftmc,',
-    ], 'FTMC Vilnius'),
-    ('university of ss. cyril and methodius in trnava', 'UCM Trnava'),
     ('slovak centre of scientific', 'SCSTI Slovakia'),
     ('iict', 'IICT'),
-    ('national hellenic research', 'National Hellenic Research Foundation'),
+    ('national hellenic research', 'NHRF'),
     ('aristotle', 'Aristotle'),
     ('thessaloniki', 'Thessaloniki'),
     ('university of athens', 'U Athens'),
-    ('eulambia', 'Eulambia Advanced Technologies'),
-    ('izmir institute of technology', 'Izmir Institute of Technology'),
     # Koç University, Istanbul (Turkish "Koç Üniversitesi"; the ç/ü are folded by
     # normalize(), so the ASCII needle covers both spellings).
-    (['koc universitesi', 'koc university'], 'Koç'),
-    (['metu', 'middle east technical'], 'METU'),
+    ('koc universitesi', 'Koç'),
+    ('middle east technical', 'METU'),
 
     # ---- Israel ------------------------------------------------------------
     ('technion', 'Technion'),
     ('weizmann', 'Weizmann'),
     (['tel aviv university', 'tel-aviv university'], 'TAU'),
-    (['hebrew university', 'hebrew universit', 'hebrew univ'], 'Hebrew U'),
-    (['ben-gurion', 'ben gurion'], 'Ben-Gurion'),
+    ('hebrew university', 'Hebrew U'),
     (['bar-ilan', 'bar ilan'], 'Bar-Ilan'),
-    ('ariel university', 'Ariel U'),
-    ('soreq nrc', 'Soreq NRC'),
     ('hadassah-hebrew-university', 'Hebrew U'),
-    ('civan lasers', 'Civan Lasers'),
-    ('cognifiber', 'Cognifiber'),
-    ('ephos', 'Ephos'),
 
     # ---- Russia / former Soviet --------------------------------------------
-    (['a. f. ioffe', 'a.f. ioffe', 'ioffe institute', 'ioffe'], 'Ioffe'),
+    ('ioffe institute', 'Ioffe'),
     ('a.v. rzhanov institute', 'Rzhanov ISP'),
-    ('lebedev physical institute', 'Lebedev Physical Institute'),
-    (['mipt', 'moscow institute of physics and technology'], 'MIPT'),
-    (['moscow state university', 'lomonosov moscow'], 'Moscow State'),
+    ('moscow institute of physics and technology', 'MIPT'),
+    ('moscow state university', 'Moscow State'),
     ('tomsk state university of control systems', 'TUSUR'),
     ('v.e. zuev institute', 'Zuev Institute'),
     ('kutateladze inst', 'Kutateladze Institute'),
@@ -1467,33 +1238,25 @@ _ANCHORS_SRC: list = [
     # the Shenzhen variant first so the bare-Huazhong anchor below doesn't
     # swallow it the way it would otherwise.
     ('shenzhen huazhong', 'HUST Shenzhen'),
-    ([
-        'huazhong university of scien', 'huazhong univ of science',
-        'huazhong university of sci', 'hust,',
-    ], 'Huazhong'),
-    ('wuhan national lab for optoelectronic', 'Wuhan National Lab for Optoelectronics'),
-    (['tsinghua university', 'tsinghua,'], 'Tsinghua'),
-    ([
-        'beijing national research center for information science and technology',
-        'beijing national research center for information and technology',
-        'bnrist',
-    ], 'BNRist'),
+    (['huazhong university of scien', 'hust,'], 'Huazhong'),
+    ('tsinghua university', 'Tsinghua'),
+    (['beijing national research center for information science and technology',
+      'beijing national research center for information and technology'], 'BNRist'),
     # "Peking University Yangtze Delta Institute of Optoelectronics" is a
     # separate campus/institute (Nantong, Jiangsu) and keeps its own label;
     # it must be matched BEFORE the generic "peking universit" anchor.
-    (['peking university yangtze delta', 'peking universitity yangtze delta'], 'Peking U Yangtze Delta'),
-    (['peking university', 'peking universit', 'pekin university', 'pku'], 'Peking U'),
-    (['beijing institute of technology', 'bit,'], 'BIT'),
+    ('peking university yangtze delta', 'Peking U Yangtze Delta'),
+    (['peking university', 'pku'], 'Peking U'),
+    ('beijing institute of technology', 'BIT'),
     ('beihang', 'Beihang'),
-    (['beijing university of posts and telecom', 'beijing university of posts & telecom', 'bupt,'], 'BUPT'),
+    (['beijing university of posts and telecom', 'beijing university of posts & telecom'],
+     'BUPT'),
     ('beijing university of technology', 'BJUT'),   # bare "Beijing" names no one university
-    (['beijing normal university', 'bnu,'], 'BNU'),
-    ('beijing univ of posts', 'BUPT'),
+    ('beijing normal university', 'BNU'),
     ('fudan', 'Fudan'),
-    (['shanghai jiao tong', 'shanghai jiaotong', 'sjtu,'], 'SJTU'),
+    (['shanghai jiao tong', 'shanghai jiaotong'], 'SJTU'),
     ('sjtu-pinghu institute', 'SJTU-Pinghu'),
     ('shanghaitech', 'ShanghaiTech'),
-    ('shanghai university,', 'Shanghai'),
     # CAS sub-institutes are split by campus/institute rather than collapsed to
     # a single "CAS". Each institute is detected whether or not the string also
     # carries "Chinese Academy of Sciences" / "CAS", so these run BEFORE the
@@ -1534,27 +1297,21 @@ _ANCHORS_SRC: list = [
         'institute of microelectronics of the chinese academy',
     ], 'CAS IME Beijing'),
     ('institute of computing technology, chinese academy', 'CAS ICT Beijing'),
-    ([
-        'aerospace information research institute',
-        'national key laboratory of microwave imaging',
-    ], 'CAS AIR Beijing'),
+    ('aerospace information research institute', 'CAS AIR Beijing'),
     ('shanghai institute of microsystem', 'SIMIT'),
     ('shanghai institute of optics and fine mechanics', 'SIOM'),
     ('fujian institute of research on the structure of matter', 'FJIRSM'),
     (r"re:xi'an institute of optics and precision mechanics", 'CAS XIOPM'),
     (['university of chinese academy', 'niversity ofchinese academy'], 'UCAS'),
-    ('shanghai institute of ceramics', 'Shanghai Institute of Ceramics'),
+    ('shanghai institute of ceramics', 'SICCAS'),
     ('shanghai engineering research center of energy efficient', 'SERC-EECAI Shanghai'),
-    ('siom', 'SIOM'),
     (['zhejiang university', 'zju-hangzhou'], 'Zhejiang'),
     ('zhejiang lab', 'Zhejiang Lab'),
-    ('nanjing university of aeronautics', 'Nanjing U Aeronautics & Astronautics'),
+    ('nanjing university of aeronautics', 'NUAA'),
     ('nanjing university of posts and telecommunications', 'NUPT'),
     ('southeast university', 'Southeast U'),
     ('purple mountain lab', 'Purple Mountain Lab'),
     ('nankai', 'Nankai'),
-    (["xi'an jiaotong", 'xian jiaotong'], "Xi'an Jiaotong"),
-    ('xidian', 'Xidian'),
     # NOTE: no bare-city "xi'an," anchor here. It was dead code before
     # normalize() folded punctuation (the source data's curly apostrophe in
     # "Xi’an," never matched an ASCII needle), and once the fold makes it live
@@ -1564,175 +1321,94 @@ _ANCHORS_SRC: list = [
     # removed for; specific Xi'an institutions (Jiaotong, Xidian, XIOPM) have
     # their own anchors above, and everything else should fall through to the
     # fallback shortener, which keeps the leading institution name.
-    ('nwpu', 'NWPU'),
-    (['university of electronic science and technology of china', 'university of electronic science and technology', 'university electronic sci. & tech. of china', 'university of electronic science & tech', 'uestc'], 'UESTC'),
-    ([
-        'university of science and technology of china',
-        'university of science and technology of chin,', 'ustc,',
-    ], 'USTC'),
-    ([
-        'chinese academy of sciences', 'chinese academy of science',
-        'chinese academic of science',
-    ], 'CAS'),
+    (['university of electronic science and technology',
+      'university electronic sci. & tech. of china', 'university of electronic science & tech',
+      'uestc'], 'UESTC'),
+    (['university of science and technology of china',
+      'university of science and technology of chin,'], 'USTC'),
+    (['chinese academy of science', 'chinese academic of science'], 'CAS'),
     ('chinese academy of medical sciences', 'CAMS-PUMC'),
     ('south china normal', 'South China Normal University'),
-    (['south china university of technology', 'scut,'], 'SCUT'),
+    ('south china university of technology', 'SCUT'),
     ('south china academy of advanced opto', 'SCAAO'),
-    (['sun yat-sen', 'sun yat sen'], 'Sun Yat-sen U'),
     ('shenzhen technology', 'Shenzhen Tech U'),
-    (['southern university of science and technology', 'sustech'], 'SUSTech'),
+    ('southern university of science and technology', 'SUSTech'),
     # HK: order matters — more-specific first.
-    (['hong kong university of science and technology', 'hong kong university of sci', 'hkust'], 'HKUST'),
+    ('hong kong university of sci', 'HKUST'),
     (r're:^hong kong university(?! of)', 'HKU'),
     (['city university of hong kong', 'city university hong kong'], 'CityU HK'),
-    ([
-        'chinese university of hong kong (shenzhen)',
-        'the chinese university of hong kong (shenzhen)',
-        'chinese university of hong kong, shenzhen',
-    ], 'CUHK Shenzhen'),
-    (['the chinese university of hong kong', 'chinese university of hong kong', r're:chinese univ\w*rsity of hong kong'], 'CUHK'),
-    ('cuhk shenzhen', 'CUHK Shenzhen'),
-    ('cuhk,', 'CUHK'),
-    (['hong kong polytechnic', 'hong kong polytechinic', 'the hong kong polytechnic', 'the hong kong polytechinic'], 'PolyU HK'),
+    (['chinese university of hong kong (shenzhen)', 'chinese university of hong kong, shenzhen'],
+     'CUHK Shenzhen'),
+    ('chinese university of hong kong', 'CUHK'),
+    ('hong kong polytechnic', 'PolyU HK'),
     ('hong kong baptist', 'HK Baptist'),
-    ([
-        'the university of hong kong', 'university of hong kong',
-        'the university of hongkong', 'hku,',
-    ], 'HKU'),
+    (['university of hong kong', 'the university of hongkong'], 'HKU'),
     ('pui ching middle school macau', 'Pui Ching Middle School Macau'),
     # National Taiwan University (NTU). NTUST ("… of Science and Technology") is a
     # SEPARATE school, handled earlier as 'NTUST'; keep only the plain-NTU forms
     # here (incl. a common misspelling) so NTUST no longer leaks in as 'NTU Taiwan'.
-    (['national taiwan university', 'natioal taiwan university'], 'NTU Taiwan'),
-    (['national tsing hua', 'national tsing-hua', 'nthu'], 'NTHU'),
-    ('national chiao tung', 'NTU Taiwan'),
+    ('national taiwan university', 'NTU Taiwan'),
+    (['national tsing hua', 'national tsing-hua'], 'NTHU'),
     ([
         'national yang ming chiao tung', 'national ang ming chiao tung',
         'national yaming chiaotung',
     ], 'NYCU'),
-    ('national central university', 'National Central University'),
     ('national cheng kung', 'NCKU'),
-    ('national chung hsing', 'National Chung Hsing University'),
-    ('feng chia', 'Feng Chia University'),
-    ('hon hai research', 'Hon Hai Research Institute'),
-    ('artilux', 'Artilux Inc.'),
     ('chengdu', 'Chengdu'),
     # Its other campuses fall to the late "CUP" entry.
-    ([
-        'university of petroleum (beijing)',
-        r're:china university of petroleum,? beijing',
-    ], 'CUP Beijing'),
-    ('central south university', 'Central South University'),
-    ('south university of science', 'SUSTech'),
-    ('north china electric', 'North China Electric Power University'),
-    ([
-        'national university of defense technology', 'nudt,',
-        'university of defense technology',
-    ], 'NUDT'),
+    ('university of petroleum (beijing)', 'CUP Beijing'),
+    ('national university of defense technology', 'NUDT'),
     ([
         'national engineering research center for next generation internet access',
         'national engineering research center of next generation internet access-system',
     ], 'NERC-NGIAS Wuhan'),
-    (['cqu,', 'chongqing university'], 'CQU'),
+    ('chongqing university', 'CQU'),
     ('guangdong laboratory of artificial intelligence', 'GDLAB AI SZ'),
     ('guangdong university of technology', 'Guangdong U Tech'),
-    ('guangxi university', 'Guangxi University'),
-    ('guangxi medical', 'Guangxi Medical University'),
-    (['harbin institute of technology', 'hit,'], 'HIT'),
-    ('jiangsu normal', 'Jiangsu Normal University'),
-    (['hefei national laboratory', 'hefei natl lab'], 'Hefei Natl Lab'),
+    ('harbin institute of technology', 'HIT'),
+    ('hefei national laboratory', 'Hefei Natl Lab'),
     ('ningbo ori-chip', 'Ningbo Ori-chip'),
     ('henan academy', 'Henan Academy of Sciences'),
     ('henan normal university', 'Henan Normal University'),
     ('hebei,', 'Hebei University'),
     ('hubei optical fundamental', 'HUST'),
-    ('fjirsm', 'FJIRSM'),
     ('fujian science', 'Fujian S&T Innovation Lab'),
-    ('wuhan textile', 'Wuhan Textile U'),
-    (['optics valley lab', 'optics valley laboratory'], 'Optics Valley Lab'),
-    (['zte ', 'zte,', 'zte corporation'], 'ZTE'),
-    ([
-        'hanjiang naitional laboratory', 'hanjiang national laboratory',
-    ], 'Hanjiang National Lab'),
+    ('optics valley lab', 'Optics Valley Lab'),
+    ('zte ', 'ZTE'),
+    ('hanjiang national laboratory', 'Hanjiang National Lab'),
     ('china mobile xiong', 'China Mobile Xiong’an'),
-    ('china mobile research', 'China Mobile Research Institute'),
-    ('china telecom research', 'China Telecom Research Institute'),
+    ('china mobile research', 'China Mobile'),
+    ('china telecom research', 'China Telecom'),
     ('china academy of electronics', 'CAEIT'),
     ('accelink', 'Accelink'),
-    (['cict,', 'cict '], 'CICT'),
-    ('yofc', 'YOFC'),
     ('state key laboratory of optical fiber and cable', 'YOFC'),
     ('huawei', 'Huawei'),
-    ('cetus photonics', 'Cetus Photonics'),
-    ('tianfu xinglong', 'Tianfu Xinglong Lake Laboratory'),
-    ('wuzhen laboratory', 'Wuzhen Laboratory'),
-    ('jinyinhu laboratory', 'Jinyinhu Laboratory'),
-    ('jinhua no. 1 high school', 'Jinhua No. 1 High School'),
     ('berxel photonics', 'Berxel Photonics'),
-    ('luzhou laojiao', 'Luzhou Laojiao Co.Ltd.'),
     (['liobate technology', 'liobate technologies'], 'Liobate'),
-    ([
-        'zhangjiang lab', 'zhangjiang laboratory', 'zhang jiang laboratory',
-    ], 'Zhangjiang Laboratory'),
-    ('yongjiang laboratory', 'Yongjiang Laboratory'),
-    ('jinyinhu', 'Jinyinhu Laboratory'),
-    ('purple mountain', 'Purple Mountain Lab'),
-    ('shenzhen jufei', 'Shenzhen Jufei Optoelectronics Co'),
-    (['peng cheng laboratory', 'pengcheng laboratory', 'pcl shenzhen'], 'PCL Shenzhen'),
-    ('aerospace system engineering', 'Aerospace System Engineering'),
+    (['zhangjiang lab', 'zhang jiang laboratory'], 'Zhangjiang Laboratory'),
     ('ccdc drilling', 'CCDC Drilling Research Institute'),
-    ([
-        'national key lab amnm',
-        'national key laboratory of advanced micro and nano manufacture',
-    ], 'National Key Lab AMNM'),
+    ('national key laboratory of advanced micro and nano manufacture', 'National Key Lab AMNM'),
     ('bangladesh university of engineering', 'BUET'),
-    ([
-        'consorzio nazionale interuniversitario per le telecomunicazioni', 'cnit,',
-    ], 'CNIT Italy'),
+    ('consorzio nazionale interuniversitario per le telecomunicazioni', 'CNIT Italy'),
     ('icrea', 'ICREA'),
-    ('joint international research laboratory of specialty fiber', 'Shanghai'),
     ('vereshchagin institute', 'Vereshchagin IHPP'),
     ('state key laboratory for artificial microstructure', 'Peking U'),
     ('state key laboratory of information photonics and optical communications', 'BUPT'),
     ('state key laboratory of photonics and communications', 'SKL Photonics & Comm'),
     ('state key laboratory of transient optics and photonics', 'CAS XIOPM'),
     ('laboratory of solid state optoelectronics', 'CAS IOP Beijing'),
-    ('nantong nanlitai', 'Nantong Nanlitai Technology'),
-    ('sanway optoelectronic', 'Sanway Optoelectronic Tech. Corp.'),
 
     # ---- Japan -------------------------------------------------------------
-    (['the university of tokyo', 'university of tokyo'], 'U Tokyo'),
+    ('the university of tokyo', 'U Tokyo'),
     ('tokyo university of science', 'Tokyo U Science'),
-    ([
-        'tokyo institute of technology', 'tokyo tech',
-        'institute of science tokyo',
-    ], 'Tokyo Tech'),
+    ('tokyo institute of technology', 'Tokyo Tech'),
     ('tokyo metropolitan university', 'Tokyo Metropolitan University'),
     ('tokyo university of agriculture and technology', 'TUAT'),
-    (['keio university', 'keio,'], 'Keio'),
-    ('waseda', 'Waseda'),
-    (['the university of osaka', 'university of osaka', 'osaka university'], 'Osaka'),
-    ('osaka metropolitan', 'Osaka Metropolitan University'),
-    ('kyoto university', 'Kyoto'),
-    ('tohoku university', 'Tohoku'),
-    ('nagoya university', 'Nagoya'),
-    ('nagoya institute of technology', 'Nagoya Institute of Technology'),
-    ('hiroshima university', 'Hiroshima'),
-    ('okayama university', 'Okayama'),
-    ('yokohama national university', 'Yokohama Nat'),
-    (['utsunomiya university', 'utsunomiya u'], 'Utsunomiya'),
     ('university of electro-communications', 'U Electro-Comm Tokyo'),
-    ('graduate institute for advanced studies', 'Graduate Institute for Advanced Studies'),
+    ('graduate institute for advanced studies', 'SOKENDAI'),
     (['okinawa institute of science', 'okinawa inst of science'], 'OIST'),
-    ('gifu university', 'Gifu'),
-    ('kogakuin', 'Kogakuin University'),
     ('chitose institute of science', 'Chitose'),
-    ('tamagawa university', 'Tamagawa'),
-    ('hanseo university', 'Hanseo University'),
-    ('toyota tech', 'Toyota Technological Institute'),
-    ('toyota central r&d', 'Toyota Central R&D Labs Inc'),
     ('toyota research institute of north america', 'TRINA'),
-    ('kyung hee', 'Kyung Hee University'),
     # AIST (Japan's Natl. Inst. of Advanced Industrial Science and Technology).
     # Use \b word boundaries so the short "aist" token can't fire inside
     # "KAIST" (Korea) or "NAIST" (Nara), which are different institutions
@@ -1740,56 +1416,29 @@ _ANCHORS_SRC: list = [
     # so "kaist" / "naist" can't trigger this. The boundary anchor matches
     # the bare token too ("AIST" / "AISt" with nothing after), so the special
     # exact-match RAW_OVERRIDES for those forms are not needed.
-    ([r're:\baist\b',
-      'national institute of advanced industrial science and technology',
-      'natl inst of adv industrial', 'natl. inst. adv. ind. sci'],
-     'AIST Japan'),
-    ([
-        'nict ', 'nict,', 'nict network', 'advanced ict research institute',
-        'national institute of information and communications technology',
-        'national institute of information and communication technology',
-        'national inst of information & comm tech',
-    ], 'NICT'),
-    ('nims', 'NIMS'),
+    ([r're:\baist\b', 'natl inst of adv industrial'], 'AIST Japan'),
+    (['nict ', 'national inst of information & comm tech'], 'NICT'),
     ('riken', 'RIKEN'),
-    ('national institute of metrology', 'National Institute of Metrology'),
-    ('jasri', 'JASRI'),
-    ('jaxa', 'JAXA'),
-    ('nichia', 'Nichia'),
     ('mitsubishi electric', 'Mitsubishi Electric'),
     ('toshiba', 'Toshiba'),
-    ('sumitomo electric', 'Sumitomo Electric Industries'),
     ('furukawa fitel', 'Furukawa FITEL Optical Components'),
-    ('fujikura', 'Fujikura Ltd.'),
-    (['nec ', 'nec,', 'nec corp'], 'NEC'),
+    ('nec ', 'NEC'),
     ('ntt innovative devices', 'NTT Innovative Devices Corporation'),
     ('nippon telegraph & telephone', 'NTT Japan'),
     # NTT: the bare "NTT Inc., <city>" parent-company form and all other NTT
     # subdivisions collapse to 'NTT' (company suffix dropped). Named NTT spin-out
     # corporations with a distinct identity (e.g. NTT Innovative Devices) keep
     # their own label above.
-    ([r're:^ntt inc\.,', 'ntt research', 'ntt,', 'ntt '], 'NTT'),
+    (['ntt,', 'ntt '], 'NTT'),
     ('kddi', 'KDDI'),
     ('samusng r&d japan', 'Samsung'),  # "Samusng" is a typo for Samsung
-    ('asai nursery', 'Asai Nursery'),
-    ('ambition photonics', 'Ambition Photonics Inc.'),
-    ('epiphotonics corp', 'EpiPhotonics'),
-    ('epiphotonics usa', 'EpiPhotonics USA'),
-    ('cellid', 'Cellid'),
-    ('optqc', 'OptQC Corp.'),
-    (r're:\bphotonic inc', 'Photonic Inc'),   # not "<Name>Photonic Inc."
-    ('center for quantum information and quantum biology', 'Osaka'),
-    ('extreme photonics research team', 'Extreme Photonics Research Team'),
     ('joint attosecond science laboratory', 'Joint Attosecond Science Laboratory'),
-    ('john a. paulson school', 'Harvard'),
-    ('kapteyn-murnane', 'Kapteyn-Murnane Laboratories Inc.'),
-    ('ryukoku', 'Ryukoku Univ'),
-    (['tokushima university', 'tokushima'], 'Tokushima'),
-    (['naist', 'nara institute of science and technology'], 'NAIST'),
+    ('tokushima', 'Tokushima'),
+    ('nara institute of science and technology', 'NAIST'),
     ('functional nanosystems', 'Functional Nanosystems'),
 
     # ---- Korea -------------------------------------------------------------
-    (['korea advanced institute of science', 'korea advanced inst of science', 'kaist,', ', kaist'], 'KAIST'),
+    (['korea advanced institute of science', 'korea advanced inst of science'], 'KAIST'),
     # Daegu Gyeongbuk Institute of Science & Technology — the "&" and spelled-out
     # "and" forms both fold to DGIST.
     ('daegu gyeongbuk', 'DGIST'),
@@ -1802,34 +1451,23 @@ _ANCHORS_SRC: list = [
     # "Korea" alone is the country, so this one keeps its designator (see
     # _POLISH_KEEP).
     ('korea university', 'Korea Univ'),
-    (['postech', 'pohang university of science and technology'], 'POSTECH'),
-    ('sungkyunkwan', 'Sungkyunkwan'),
-    ('hanyang', 'Hanyang'),
-    ('chungbuk', 'Chungbuk National University'),
-    ('hanbat', 'Hanbat National University'),
-    ('ajou', 'Ajou University'),
+    ('pohang university of science and technology', 'POSTECH'),
     (['gist', 'gwangju institute of science and technology'], 'GIST'),
-    (['unist', 'ulsan national institute of science and technology'], 'UNIST'),
     # \b so it doesn't fire inside accent-folded Portuguese "elétrica" ->
     # "eletrica" (contains the substring "etri").
     ([r're:\betri\b', 'electronics and telecommunications research institute'], 'ETRI'),
-    (['kist ', 'kist,'], 'KIST'),
-    ('kist school', 'KIST School'),
+    ('kist ', 'KIST'),
     ('korea institute of science and technology', 'KIST'),
     ([
         'kriss', 'korea research institute of standards and science',
         'korea research institute of standard and science',
     ], 'KRISS'),
-    ('korea institute of machinery and materials', 'KIMM'),
 
     # ---- Singapore / SE Asia ----------------------------------------------
     ('nanyang technological university', 'NTU Singapore'),
-    (['national university of singapore', 'nus,'], 'NUS'),
-    (['singapore university of technology and design', 'sutd,'], 'SUTD'),
-    ([
-        'a*star', 'agency for science, technology and research',
-        'agency for science technology and research',
-    ], 'A*STAR'),
+    ('national university of singapore', 'NUS'),
+    ('singapore university of technology and design', 'SUTD'),
+    (['a*star', 'agency for science, technology and research'], 'A*STAR'),
     # A*STAR Singapore sub-institutes fold into 'A*STAR'. By the time we reach
     # here the conflicting same-named institutes have already been routed away:
     #   - "Institute of Microelectronics, Chinese Academy of Sciences" -> CAS IME Beijing
@@ -1838,20 +1476,13 @@ _ANCHORS_SRC: list = [
     # We deliberately do NOT use a bare "institute of microelectronics" anchor
     # (too greedy — it swept up the Polish/Henan institutes); the "(ime)" and
     # trailing-comma forms are what the Singapore strings actually carry.
-    ([
-        'institute of microelectronics (ime)', 'institute of microelectronics,',
-        'institute for infocomm research', 'i2r,',
-        'institute of high performance computing', 'q.inc',
-        'quantum innovation centre',
-    ], 'A*STAR'),
+    (['institute of microelectronics (ime)', 'institute of microelectronics,',
+      'institute for infocomm research'], 'A*STAR'),
     ('maritime', 'Maritime Port Authority'),
     ('singtel', 'Singtel'),
-    ('singapore telecommunications', 'Singtel'),
-    (['national space technology and information center', 'nstic'], 'NSTIC Singapore'),
-    (['advanced micro foundry', 'advanced micro foundry,'], 'Advanced Micro Foundry'),
+    ('nstic', 'NSTIC Singapore'),
     ('silterra malaysia', 'SilTerra Malaysia'),
     ('silterra', 'SilTerra'),
-    ('linkstar microtronics', 'Linkstar Microtronics Pte. Ltd'),
     # Bare/abbreviated Nanyang (Singapore) forms. CDPT, SPMS and EEE are all
     # NTU Singapore units, and "Nanyang Technological Institute" is a typo for
     # the University. These fold into 'NTU Singapore'. Placed in the Singapore
@@ -1859,66 +1490,33 @@ _ANCHORS_SRC: list = [
     # Athens anchor (NTUA) have already run, so they can't capture those.
     (['nanyang technological institute', r're:\bntu\b'], 'NTU Singapore'),
     ('university of the philippines', 'UP Visayas'),
-    ('de la salle', 'De La Salle University'),
-    ('commission on higher education', 'Commission on Higher Education'),
-    ('asian institute of technology', 'AIT'),
-    ('kasetsart', 'Kasetsart University'),
-    ('chulalongkorn', 'Chulalongkorn'),
 
     # ---- India -------------------------------------------------------------
-    # Campuses first, each under "IIT <Campus>"; a string that names no campus
-    # falls to the bare entries below. normalize() has dropped the comma after
-    # the institute's name, so "..., New Delhi" reads "... new delhi" here.
-    (['iit gandhinagar', 'indian institute of technology gandhinagar'], 'IIT Gandhinagar'),
-    (['iit dharwad', 'indian institute of technology dharwad'], 'IIT Dharwad'),
-    (['indian institute of technology (bhu)', 'iit (bhu)', 'iit bhu'], 'IIT BHU'),
-    (['indian institute of technology (indian school of mines)', 'iit (ism)', 'iit ism'], 'IIT ISM Dhanbad'),
+    # Every campus is "IIT <Campus>" by the campus rule; first the ones written
+    # by another name for the campus, or with something in between.
+    ('indian institute of technology (bhu)', 'IIT BHU'),
+    ('indian institute of technology (indian school of mines)', 'IIT ISM Dhanbad'),
     ('indian institute of technology new delhi', 'IIT Delhi'),
     ('indian institute of technology chennai', 'IIT Madras'),
     ('indian institute of technology kharagour', 'IIT Kharagpur'),
-    ('iit bombay', 'IIT Bombay'),
-    ('indian institute of technology - bombay', 'IIT Bombay'),
-    ('indian institute of technology bombay', 'IIT Bombay'),
-    (['iit delhi', 'indian institute of technology delhi'], 'IIT Delhi'),
-    (['iit madras', 'indian institute of technology madras'], 'IIT Madras'),
-    (['iit kanpur', 'indian institute of technology kanpur'], 'IIT Kanpur'),
-    (['iit kharagpur', 'indian institute of technology kharagpur'], 'IIT Kharagpur'),
-    (['iit roorkee', 'indian institute of technology roorkee'], 'IIT Roorkee'),
-    (['iit guwahati', 'indian institute of technology guwahati'], 'IIT Guwahati'),
-    (['iit hyderabad', 'indian institute of technology hyderabad'], 'IIT Hyderabad'),
-    (['iit indore', 'indian institute of technology indore', 'indian institute of technology (iit) indore', r're:indian institu[t]?e of technology \(iit\) indore'], 'IIT Indore'),
-    ([
-        'iit jodhpur', 'indian institute of technology jodhpur',
-    ], 'IIT Jodhpur'),
-    ([
-        'indian institute of technology ropar', 'iit ropar',
-    ], 'IIT Ropar'),
-    ([
-        'indian institute of technology,', 'indian institute of technology ',
-    ], 'Indian Institute of Technology'),
-    ('iit,', 'IIT'),
+    ('indian institute of technology (iit) indore', 'IIT Indore'),
+    (r're:indian institute of technology' + _UC_SEP + _CAMPUS, 'IIT {campus}'),
+    (r're:\biit ' + _CAMPUS, 'IIT {campus}'),
     ('indian institute of information technology', 'IIIT'),
-    (['iisc bangalore', 'indian institute of science'], 'IISc Bangalore'),
-    (['tifr', 'tata institute of fundamental research'], 'TIFR'),
-    ('inst sw comm', 'Inst SW Comm'),
-    (['csir csio', 'csir-cspio'], 'CSIR CSIO'),
-    (['hyderabad,', 'uoh', 'university of hyderabad'], 'UoH'),
+    ('indian institute of science', 'IISc Bangalore'),
+    ('tata institute of fundamental research', 'TIFR'),
+    (['hyderabad,', 'university of hyderabad'], 'UoH'),
     ('punjab engineering college', 'Punjab Engineering College'),
-    ('gail (india)', 'Gail (India) Ltd.'),
 
     # ---- Australia / NZ ----------------------------------------------------
-    (['australian national university', 'anu,'], 'ANU'),
+    ('australian national university', 'ANU'),
     ('university of sydney', 'Sydney'),
     ('university of new south wales', 'UNSW'),
-    ('unsw canberra', 'UNSW Canberra'),
-    (['unsw,', 'unsw '], 'UNSW'),
-    (['university of melbourne', 'the university of melbourne', 'the university of mlebourne'], 'Melbourne'),
+    (['university of melbourne', 'the university of mlebourne'], 'Melbourne'),
     ('monash', 'Monash'),
     (['royal melbourne institute of technology', 'rmit'], 'RMIT'),
-    (['university of western australia', r're:\buwa\b'], 'UWA'),
-    (['university of technology sydney', 'uts sydney',
-      r're:university of technology' + _UC_SEP + r'sydney'], 'UTS Sydney'),
-    (['university of adelaide', 'adelaide university'], 'Adelaide University'),
+    ('university of western australia', 'UWA'),
+    (r're:university of technology' + _UC_SEP + r'sydney', 'UTS Sydney'),
     ('macquarie', 'Macquarie'),
     # COMBS Centre (ARC Centre of Excellence in Optical Microcombs for
     # Breakthrough Science): a distributed centre with no single host university
@@ -1930,84 +1528,46 @@ _ANCHORS_SRC: list = [
     # bare-university anchors below (e.g. "swinburne"): a string like
     # "…Microcombs… (COMBS), Swinburne University…" should resolve to the centre,
     # not to whichever member university happens to appear in the same line.
-    ([
-        'optical microcombs', 'microcombs and breakthrough science',
-        'combs and optical sciences centre', 'combs centre of excellence',
-        'combs australia',
-    ], 'COMBS Australia'),
+    (['optical microcombs', 'combs and optical sciences centre', 'combs centre of excellence'],
+     'COMBS Australia'),
     ('swinburne', 'Swinburne'),
-    (['ozgrav', 'centre of excellence for gravitational wave'], 'OzGrav'),
+    ('ozgrav', 'OzGrav'),
     ('victoria university of wellington', 'Victoria U Wellington'),
-    ('university of canterbury nz', 'U Canterbury NZ'),
     ('dodd-walls', 'Dodd-Walls Centre'),
 
     # ---- Canada ------------------------------------------------------------
-    (['national research council canada', 'nrc canada'], 'NRC Canada'),
+    ('national research council canada', 'NRC Canada'),
     ('defence research and development canada', 'DRDC'),
-    ('institut courtois', 'Institut Courtois'),
 
-    # ---- Latin America / Africa -------------------------------------------
-    ('cinvestav', 'CINVESTAV'),
     # UNAM — Universidad Nacional Autónoma de México (National Autonomous
     # University of Mexico). "UNAM" is the standard short name. Cover the
     # Spanish name, the English translation, and the bare acronym.
-    (['universidad nacional autonoma de mexico', 'national autonomous university of mexico', r're:\bunam\b'], 'UNAM'),
-    (['universidade federal de pernambuco', 'ufpe,'], 'UFPE'),
+    (['national autonomous university of mexico', r're:\bunam\b'], 'UNAM'),
+    ('universidade federal de pernambuco', 'UFPE'),
     # Federal University of Alagoas (UFAL) — English and Portuguese spellings
     # are the same institution → 'Alagoas'. The Federal *Institute* of Alagoas
     # (IFAL) is a separate body and keeps its own label (anchor below).
     (['universidade federal de alagoas', 'federal university of alagoas'], 'Alagoas'),
     ('federal institute of alagoas', 'Federal Institute of Alagoas'),
-    ('federal university of parana', 'Federal University of Paraná'),
-    ([
-        'universidade estadual de campinas', 'unicamp,', 'unicamp',
-        'state university of campinas',
-    ], 'Unicamp'),
-    (['universidade de sao paulo', 'university of sao paulo'], 'São Paulo'),
-    ('usp - instituto de fisica de sao carlos', 'USP - Instituto de Fisica de Sao Carlos'),
-    ('centro brasileiro de pesquisas fisicas', 'Centro Brasileiro de Pesquisas Fisicas'),
-    ('university of guanajuato', 'U Guanajuato'),
-    ('south african astronomical observatory', 'South African Astronomical Observatory'),
+    (['universidade estadual de campinas', 'unicamp'], 'Unicamp'),
+    ('university of sao paulo', 'São Paulo'),
+    ('usp - instituto de fisica de sao carlos', 'São Paulo'),
+    ('centro brasileiro de pesquisas fisicas', 'CBPF'),
+    ('south african astronomical observatory', 'SAAO'),
 
     # ---- Middle East -------------------------------------------------------
-    (['king abdullah university of science', 'kaust'], 'KAUST'),
-    (['king fahd university of petroleum', 'kfupm'], 'KFUPM'),
+    ('king abdullah university of science', 'KAUST'),
+    ('king fahd university of petroleum', 'KFUPM'),
     ('expec advanced research', 'EXPEC ARC'),
-    ('halliburton', 'Halliburton Technology'),
-    ('al-azhar', 'Al-Azhar University'),
-    ('ain shams', 'Ain Shams University'),
-    (['alexandria u', 'university of alexandria'], 'Alexandria'),
-    ('technology innovation institute', 'Technology Innovation Institute'),
-    ('university of jeddah', 'University of Jeddah'),
+    ('technology innovation institute', 'TII Abu Dhabi'),
 
     # ---- Cross-cutting US specialty ---------------------------------------
-    ('rit,', 'RIT'),
-    ('rensselaer polytechnic institute', 'RPI'),
-    ('lehigh', 'Lehigh'),
-    ('drexel', 'Drexel'),
-    ('villanova', 'Villanova'),
-    ('bowling green state', 'Bowling Green State University'),
     ('augustana', 'Augustana'),
-    ('washington & jefferson', 'Washington & Jefferson College'),
     (r're:\bwilliams\b', 'Williams'),   # not "Williamsburg"
-    ('mount holyoke', 'Mount Holyoke College'),
-    ('east tennessee state', 'East Tennessee State University'),
-    (['middle tennessee state', 'middle tennesse state', 'middle tenesse state'], 'Middle Tennessee State'),
-    ('central connecticut', 'Central Connecticut State University'),
-    ('central michigan', 'Central Michigan University'),
-    ('morgan state', 'Morgan State University'),
-    ('saint john\'s', 'St. John\'s'),
+    ('middle tenesse state', 'Middle Tennessee State'),
     ('staten island', 'Staten Island'),
-    ('norfolk state', 'Norfolk State'),
-    ('west virginia university', 'West Virginia University'),
-    (['university of north dakota', 'north dakota,'], 'University of North Dakota'),
     ('farmingdale state college', 'Farmingdale State College'),
-    ('hershey high school', 'Hershey High School'),
-    ('bridgewater state university', 'Bridgewater State'),
-    ('us military academy', 'US Military Academy'),
     (['byu,', 'brigham young'], 'BYU'),
-    ('weber state', 'Weber State'),
-    ('utah state', 'Utah State'),
     ('iowa state', 'Iowa State'),
     # NOTE: there is intentionally no bare ('university park', ...) anchor here.
     # "University Park" is a campus town, not an institution: it's Penn State's
@@ -2015,151 +1575,52 @@ _ANCHORS_SRC: list = [
     # anchor above) and also SMU's town ("University Park, TX"). A bare token
     # anchor mislabeled both as "University Park"; without it, any unqualified
     # leftover falls through to the fallback shortener instead.
-    ('university of guelph', 'U Guelph'),
-    ([
-        'clemson center for optical materials',
-        'center for optical materials science and engineering',
-    ], 'Clemson'),
-    ('center for advanced self-powered systems', 'ASSIST'),
-    (['usra research institute for advanced computer science', 'riacs,'], 'USRA RIACS'),
+    ('center for optical materials science and engineering', 'Clemson'),
+    ('usra research institute for advanced computer science', 'USRA RIACS'),
     ('institut interdisciplinaire d', '3IT Sherbrooke'),  # Institut Interdisciplinaire d'Innovation Technologique
     ('triangle regional research', 'TRRDC'),
-    ('w&wsens', 'W&Wsens Devices Inc'),
-    ('oewaves', 'OEwaves'),
     ('ipg photonics', 'IPG Photonics'),
-    (['np photonics, inc', 'np photonics,'], 'NP Photonics'),
-    ('phase sensitive innovations,', 'Phase Sensitive Innovations'),
-    ('phase sensitive innovations, inc', 'Phase Sensitive Innovations, Inc.'),
-    ('drs daylight', 'DRS Daylight Solutions'),
-    ('emode photonix', 'EMode Photonix'),
-    ('flexcompute', 'Flexcompute'),
-    ('gdsfactory', 'GDSFactory'),
     ('ansys', 'Ansys'),
     ('comsol', 'Comsol Multiphysics'),
-    ('lumerical', 'Ansys'),
-    ('octave photonics', 'Octave Photonics'),
-    ('omega optics', 'Omega Optics'),
     ('axiomatic-ai', 'Axiomatic-AI'),
-    ('aloe semiconductor', 'Aloe Semiconductor Inc.'),
-    (['adtech optics', 'adtech photonics'], 'AdTech Photonics'),
-    ('xscape', 'Xscape Photonics'),
-    ('nexus photonics', 'Nexus Photonics'),
-    ('beacon photonics', 'Beacon Photonics'),
-    ('cubiq technologies', 'CUbIQ Technologies'),
-    ('xcimer energy', 'Xcimer Energy Corporation'),
-    ('octosig', 'Octosig Consulting'),
-    ('castor optics', 'Castor Optics Inc'),
-    ('arktonics', 'Arktonics'),
-    ('femtovision', 'FemtoVision'),
-    ('avo photonics', 'Avo Photonics'),
-    ('pinc technologies', 'PINC Technologies Inc.'),
-    (r're:\blumina\b', 'Lumina'),       # not "Luminar", "Luminate"
-    ('lightera labs', 'Lightera Labs'),
-    ('icarus quantum', 'Icarus Quantum Inc.'),
-    ('mesa quantum', 'Mesa Quantum'),
-    ('photon queue', 'Photon Queue'),
-    ('temporis solutio', 'Temporis Solutio LLC'),
-    ('rydberg technologies', 'Rydberg Technologies Inc.'),
-    ('qubitekk', 'Qubitekk'),
-    ('qunnect', 'Qunnect Inc.'),
-    ('quantum computing inc', 'Quantum Computing Inc'),
-    (['mesa lab', 'national center for atmospheric research'], 'NCAR'),
+    ('adtech optics', 'AdTech Photonics'),
+    ('national center for atmospheric research', 'NCAR'),
     ('lawrence semiconductor', 'LSRL'),
-    ('mpi multidisciplinary sciences', 'MPI Multidisc Sci'),
-    ('relativity networks', 'Relativity Networks'),
-    ('postdoctoral research associate', 'Postdoctoral Research Associate'),
-    (['ii-vi,', ' ii-vi '], 'II-VI'),
-    ('tau systems', 'TAU Systems Inc'),
-    ('teragear', 'Teragear'),
-    ('thorlabs quantum', 'Thorlabs'),
-    (['eu tech', 'ieu,'], 'IEU'),
-    ('qxp technology', 'QXP Technology'),
-    ('qaleido', 'Qaleido Photonics'),
+    ('postdoctoral research associate', 'NRC Postdoc'),
     ('qioptiq', 'Qioptiq Ltd.'),
-    ('photonic crystal photonic frontiers', 'Photonic Inc'),
-    ('hubble', 'Hubble'),
-    ('alphawave', 'AlphaWave Semi'),
 
     # ---- Misc / very specific institutions ---------------------------------
     ('advanced fiber resources milan', 'AFR Milan'),
-    ('saint petersburg', 'SPb State Univ'),  # may need adjustment
     ('iberian nanotechnology lab', 'INL'),
-    ('clemson center', 'Clemson'),
-    ('ki3 photonics', 'Ki3 Photonics'),
-    ('chi 3 optics', 'Chi 3 Optics'),
-    ('chi-3 optics', 'Chi-3 Optics'),
-    ('chi3 optics', 'Chi3 Optics LLC'),
-    (['opms', 'open minded solutions'], 'OpMS - Open Minded Solutions'),
-    (['ks photonics', 'hs photonics'], 'HS Photonics'),
-    (['flyth aerospace', 'flyht aerospace'], 'FLYHT Aerospace Solutions Ltd'),
-    ('avirata', 'Avirata Defence Systems'),
-    ('atlantic technological', 'Atlantic Technological University'),
-    ('measurement science and technology', 'Measurement Science and Technology'),
-    ('radiation oncology', 'Radiation Oncology'),
     # Generic department abbreviations like "EE," and "ECE," are too brittle —
     # they catch unrelated strings ("Fort Lee, NJ", "Singapore, Singapore"
     # post a 'NTU, EEE,' prefix). Removed; the fallback shortener can do better.
-    ('cto office', 'CTO Office'),
     ('joint quantum institute', 'Maryland'),
-    (['hpe labs,', 'hpe '], 'HPE Labs'),
-    (r're:\blle\s+rochester\b', 'Rochester'),
-    ('aeluma', 'Aeluma'),
-    ('lumiphase ag', 'Lumiphase AG'),
-    ('bright quantum', 'Bright Quantum Inc.'),
-    ('shiva photonics', 'Shiva Photonics'),
-    (['coreace', 'core4ce'], 'Core4ce'),
-    ('columbus technologies', 'Columbus Technologies and Services'),
-    ('photonic crystal', 'Photonic Inc'),
-    ([
-        r're:(?<!university of )north carolina,', 'north carolina state university,',
-        'north carolina, raleigh',
-    ], 'NC State'),
-    ('photon design,', 'Photon Design'),
+    ('hpe ', 'HPE Labs'),
+    ('core4ce', 'Core4ce'),
 
     # ---- Lebanon -----------------------------------------------------------
 
     # ---- Other catch-all institutes ----------------------------------------
-    ('hp inc', 'HP'),
-    (['av incorporated', 'av inc.'], 'AV Inc.'),
-    # MDPI (the open-access publisher), spelled out or as the bare acronym.
-    ([r're:\bmdpi\b', 'multidisciplinary digital publishing institute'], 'MDPI'),
+    ('av inc.', 'AV Inc.'),
 
     # ---- Ad-hoc rarities ---------------------------------------------------
-    ('uniwersytet mikolaja', 'Nicolaus Copernicus'),
-    ([
-        'aerospace, mechanical engineering, university of notre dame',
-        'notre dame',
-    ], 'Notre Dame'),
+    ('notre dame', 'Notre Dame'),
     ('binghamton', 'Binghamton'),
-    ('university of bonn', 'U Bonn'),
     ('university of cologne', 'U Cologne'),
-    ('lumina,', 'Lumina'),
-    ('uviquity', 'Uviquity'),
-    ('aeluma,', 'Aeluma'),
-    ('amcl optical lab', 'Intel'),  # AMCL is an Intel lab
-    ('photonic integrated cricuits group', 'UCF'),  # CREOL group → UCF
-    ('seventh framework programme', 'EU FP7'),
-    ('postech,', 'POSTECH'),
-    ('andrew and erna viterbi', 'Technion'),
     # ---- bare-name short forms (prefer the plain place/proper name) --------
     # These institutions are routinely referred to without a "U"/"University"
     # qualifier in the field, and the bare form is unambiguous here.
-    ('university of aarhus', 'Aarhus'),
     ('university of campinas', 'Unicamp'),
     ('university of kaiserslautern', 'Kaiserslautern'),
-    ('university of tampere', 'Tampere'),
     # Konstanz: the data carries a misspelling ("Kostanz"). Anchor both the
     # correct and the typo'd spelling to the canonical bare name so neither
     # falls through to a "U Kostanz" fallback.
-    ([
-        'university of konstanz', 'university of kostanz', 'universitat konstanz',
-    ], 'Konstanz'),
+    ('university of kostanz', 'Konstanz'),
     # ---- special relabels --------------------------------------------------
     # "University of Los Angeles" is a mangled "University of California, Los
     # Angeles"; there is no separate UCLA-less institution by that name.
     ('university of los angeles', 'UCLA'),
-    # University of Illinois Chicago: use the standard initialism.
-    ('university of illinois chicago', 'UIC'),
     # Università della Campania "Luigi Vanvitelli".
     (['university of campania', 'universita della campania'], 'UniCampania'),
     # Diamond SA (fiber-optic connector maker, Losone, Switzerland). The raw
@@ -2170,75 +1631,46 @@ _ANCHORS_SRC: list = [
     # Fold each alternate phrasing onto the canonical (bare, per house style)
     # label its other spelling already resolves to.
     ('imperial college', 'Imperial'),          # bare "Imperial College" (no London)
-    # "University of Sydney" already matched above; this entry keeps the
-    # no-dot "Univ of Sydney" abbreviation (which normalize() leaves alone).
-    ('univ of sydney', 'Sydney'),
-    ('tohoku univ', 'Tohoku'),                  # "Tohoku Univ." abbreviation
-    ('saitama univ', 'Saitama'),
-    ('kassel universitat', 'Kassel'),
-    # "Shanghai University" with no trailing comma (the comma form is anchored
-    # elsewhere). Use a regex that REQUIRES the name to end there, so it can't
-    # fire on "Shanghai University of ..." or "Shanghai Jiao Tong University".
-    (r're:\bshanghai university\b(?!\s+of)', 'Shanghai'),
     # Case-only typos in acronyms.
     # SJTU lowercase form.
     ('sjtu', 'SJTU'),
     # Ruhr University Bochum: many hyphen/spelling variants -> one label.
-    (['ruhr-universitat-bochum - puls group', 'puls group', 'ruhr-universitat bochum', 'ruhr universitat bochum', 'ruhr-university bochum', 'ruhr-university-bochum', 'ruhr university bochum'], 'RUB'),
+    (['ruhr-universitat-bochum - puls group', 'ruhr-universitat bochum',
+      'ruhr universitat bochum', 'ruhr-university bochum', 'ruhr-university-bochum',
+      'ruhr university bochum'], 'RUB'),
     # ---- garbled / typo'd source strings ----------------------------------
     # These raw spellings are mangled enough that the normal anchors miss them;
     # fold each onto the correct institution. Substrings (not exact overrides)
     # so the address-tailed variants ("…, Bath, United Kingdom") match too.
-    ('niversity of copenhagen', 'Copenhagen'),  # dropped leading "U"
     ('colorado university of boulder', 'CU Boulder'),  # scrambled CU Boulder
 
-    # ---- map-audit fixes: typos, variant merges, bare names ----------------
-    # Misspelled/mangled forms the normal anchors miss; alternate phrasings of
-    # one institution; and single-institution bare place names. Substrings so
-    # address-tailed variants match too.
-    ('university of mlebourne', 'Melbourne'),
     # (Tokyo Metropokitan University typo is folded to "metropolitan" in
     # normalize(), so the main 'tokyo metropolitan university' anchor catches it.)
     ('standford university', 'Stanford'),
     ('pennslvania state university', 'Penn State'),
-    (['technical university munich', 'technical university muncih'], 'TU Munich'),
+    ('technical university muncih', 'TU Munich'),
     (['philipps-universitat marburg', 'phillips-university marburg'], 'Marburg'),
-    (['helmut schmidt university', 'helmut-schmidt-university'], 'Helmut Schmidt U'),
     # The "universit'a" form is a mangled "università" (the à arrived as a
     # quote+a), a LETTER corruption normalize() can't fix, so it keeps its own
     # needle. The two real "università dell'insubria" spellings differ only by
     # apostrophe glyph, which normalize() folds, so one ASCII needle covers both.
-    (["universit'a dell'insubria", "universita dell'insubria"], 'Insubria U'),
-    (['universita di pisa', 'university of pisa'], 'U Pisa'),
-    (['universitat rostock', 'university of rostock'], 'U Rostock'),
-    ('universidad de guanajuato', 'U Guanajuato'),
+    ("universit'a dell'insubria", 'Insubria U'),
+    ('universita di pisa', 'U Pisa'),
     ('university of kansas', 'U Kansas'),
-    ('shizuoka university', 'Shizuoka'),
-    ('hunan university', 'Hunan'),
 
-    # ---- Additional curated institutions -----------------------------------
-    # Canonical short names for institutions that fell through the broader
-    # anchors above. Each needle is specific enough not to collide with the
-    # rest of the curated list. Needles are matched against the normalized
-    # string (lowercased, diacritics and dash/apostrophe glyphs folded), so
-    # they are written in plain ASCII.
-    # University of Leeds: the program writes it several long ways (with the
-    # school suffix, as the Pollard Institute, etc.). All collapse to "Leeds".
-    (['university of leeds', 'pollard institute', r're:\bu leeds\b'], 'Leeds'),
     # Laboratoire Pierre Aigrain / former UPMC Paris 6 — the ENS Paris physics
     # lab; fold the historical Pierre-et-Marie-Curie / Paris 6 form to ENS Paris.
-    (['pierre et marie curie', 'laboratoire pierre aigrain'], 'ENS Paris'),
+    ('pierre et marie curie', 'ENS Paris'),
     # "Institute of Quantum Electronics Zurich (ETHZ)" and similar ETH Zürich
     # spellings -> ETH Zürich (matches the existing ETH handling).
-    (['quantum electronics zurich', r're:\bethz\b'], 'ETH Zürich'),
-    (['university of wurzburg', 'university wurzburg',
-      'university of wuerzburg', 'university wuerzburg'], 'Würzburg'),
+    (r're:\bethz\b', 'ETH Zürich'),
+    (['university wurzburg', 'university wuerzburg'], 'Würzburg'),
     ('european laboratory for non-linear spectroscopy', 'LENS'),
     ('ernst ruska-centre', 'Ernst Ruska Centre'),
     # NEST = the CNR-Istituto Nanoscienze + Scuola Normale Superiore lab in Pisa,
     # written with the "(NEST)" tag in some forms and as a leading "NEST" in
     # others; both fold to NEST.
-    (['scuola normale superiore (nest)', 'nest cnr-istituto nanoscienze'], 'NEST'),
+    ('nest cnr-istituto nanoscienze', 'NEST'),
     ('nrc post-doctoral research associate', 'NRL'),
     ('ihp-leibniz institut', 'IHP'),
     # Peter Grünberg Institute (all spellings: "Gruenberg"/"Grünberg"->"grunberg"
@@ -2253,19 +1685,16 @@ _ANCHORS_SRC: list = [
     ('paul-drude-institut', 'Paul Drude Institute'),
     ('mohammed vi polytechnic', 'Mohammed VI'),
     # Wroclaw (some sources use the typo "Universityof").
-    ('wroclaw university', 'Wroclaw'),
     (r're:\binstitut universitaire de france\b', 'IUF'),
     ('celare quantum communications', 'Celare'),
     ('austrian institute of technology', 'AIT'),
-    (['technical univeristy of dresden', 'technical university of dresden'], 'TU Dresden'),
     # "Dipartimento di Scienze, Università degli Studi Roma" = Roma Tre's
     # science dept; and the explicit "Università Roma Tre" form.
-    (['universita roma tre', 'universita degli studi roma'], 'Roma Tre'),
+    ('universita degli studi roma', 'Roma Tre'),
     # Note: "Institut Polytechnique de Paris" -> "IP Paris" and "Silicon Austria
     # Labs GmbH" -> "Silicon Austria Labs" are applied by editing their existing
     # curated anchors earlier in this list.
     ('de vinci higher education', 'De Vinci'),
-    ('laser components germany', 'Laser Components'),
     ('vigo photonics', 'Vigo Photonics'),                # drops trailing "SA"
     ('nextnano', 'nextnano'),   # "nextnano Lab" / "nextnano GmbH" -> "nextnano"
 ]
@@ -2288,7 +1717,7 @@ _LATE_ANCHORS_SRC: list = [
     # university wins when it's present in the string (e.g. "IQUIST, University
     # of Illinois at Urbana-Champaign" -> UIUC), but a standalone mention of the
     # center still resolves to its acronym.
-    (['illinois quantum information science and technology', r're:\biquist\b'], 'IQUIST'),
+    ('illinois quantum information science and technology', 'IQUIST'),
     ('joint center for quantum information and computer science', 'QuICS'),
 
     # Universities whose name, with the designator dropped, is no name at all
@@ -2297,41 +1726,39 @@ _LATE_ANCHORS_SRC: list = [
     # wins for a string that names something else as well.
     ('china university of geosciences', 'CUG'),
     ('china university of mining', 'CUMT'),
-    ('china university of petroleum', 'CUP'),
     (['catholic university of korea', r're:catholic university \(korea'], 'CUK'),
     (r're:\bamerican university\b(?! (?:of|in)\b)', 'American Univ'),
     (['state university of new york polytechnic', 'suny poly'], 'SUNY Poly'),
     ('state university of new york', 'SUNY'),
-    (['institut university de france', 'institut universitaire de france'], 'IUF'),
+    ('institut university de france', 'IUF'),
     ('princess margaret cancer', 'Princess Margaret Cancer Centre'),   # known by its own name
     ('university health network', 'UHN'),
     (['hospitalier university vaudois', 'hospitalier universitaire vaudois'], 'CHUV'),
     (r're:\bcrchum\b', 'CRCHUM'),
     ("hospitalier de l'university de montreal", 'CHUM'),
-    (['klinikum der university munchen', 'klinikum der universitat munchen'], 'LMU Klinikum'),
-    (['ospedaliera university careggi', 'ospedaliero-universitaria careggi'], 'AOU Careggi'),
+    ('klinikum der university munchen', 'LMU Klinikum'),
+    ('ospedaliera university careggi', 'AOU Careggi'),
     ('institut fur lasertechnologien in der medizin', 'ILM Ulm'),
-    (['pontifical catholic university of chile', 'pontificia universidad catolica de chile'], 'Católica de Chile'),
+    ('pontifical catholic university of chile', 'Católica de Chile'),
     (r're:university of ss\.? cyril and meth?odius', 'UCM Trnava'),   # vs Ss. Cyril and Methodius (Skopje)
 
     # One institution written two ways, or misspelt, in strings that no anchor
     # above matches. The fallback shortens from the raw text, so each spelling
     # would otherwise be a short name of its own.
-    (['university of aberdeen', 'university of abeerden'], 'Aberdeen'),
+    ('university of abeerden', 'Aberdeen'),
     ('shenzen university', 'Shenzhen'),
     ('technische university illmenau', 'TU Ilmenau'),
-    ('massachuestts general hospital', 'Massachusetts General Hospital'),
-    (['elettra sincrotrone', 'elettra-sincrotrone', 'elettra sinchrotrone'], 'Elettra Sincrotrone Trieste'),
+    (['elettra-sincrotrone', 'elettra sinchrotrone'], 'Elettra Sincrotrone Trieste'),
     ('fiona stanely hospital', 'Fiona Stanley Hospital'),
     (['macronicx', 'macronix'], 'Macronix'),
-    (['nicolo cusano', 'niccolo cusano'], 'Niccolò Cusano'),
+    ('niccolo cusano', 'Niccolò Cusano'),
     (['quantum valley ideas lab', 'quantum vally ideas lab'], 'Quantum Valley Ideas Lab'),
     (r're:\brise[ -]research institutes? of sweden', 'RISE'),
     ('walter schottky institut', 'Walter Schottky Institute'),
     (r're:\b(?:ams|asm)[ -]osram', 'ams-OSRAM'),
-    ('nstitut de recherche interdisciplinaire de grenoble', 'Institut de Recherche Interdisciplinaire de Grenoble'),
+    ('nstitut de recherche interdisciplinaire de grenoble', 'CEA-IRIG'),
     ('interuniversity microelectronics cent', 'imec'),
-    (['la luce cristallina', 'la luce crystallina'], 'La Luce Cristallina'),
+    ('la luce crystallina', 'La Luce Cristallina'),
     (r're:\bempa\b', 'Empa'),
     ('femto-st', 'FEMTO-ST'),
     (r're:\bnanoplus\b', 'nanoplus'),
@@ -2340,8 +1767,467 @@ _LATE_ANCHORS_SRC: list = [
     # Institutions written after one of their own units, in a form the
     # fallback reads as a city or a second unit.
     (r're:graduate (?:center|ctr\.?),\s*cuny\b', 'CUNY'),
-    (r're:\bsokendai\b', 'SOKENDAI'),
     (r're:\binstitute of science,? tokyo\b', 'Tokyo Tech'),
+
+    # ---- Long names -------------------------------------------------------
+    # Strings that reach the fallback and come out of it 40 or more characters
+    # long: an institute spelled out in full, a unit printed without its parent,
+    # a job title printed in front of the employer. Each gets the acronym the
+    # institution itself goes by, or the short name its parent already has.
+    # They sit last, so every anchor above still wins.
+
+    # A job title in front of the employer, with nothing to split on.
+    ('teledyne vision solutions', 'Teledyne Vision Solutions'),
+    ('engineers india', 'Engineers India'),      # the country is in its name
+    ('zeiss microoptics', 'ZEISS Microoptics'),
+    ("children's national", "Children's National"),
+    ('trioptics', 'TRIOPTICS'),
+    ('radiant opto-electronics', 'Radiant Opto-Electronics'),
+    (r're:\bdelo\b', 'DELO'),
+    ('element six', 'Element Six'),
+    ('goertek optical technology', 'Goertek Optical Technology'),
+    ('cadence design systems', 'Cadence'),
+    ('magic leap', 'Magic Leap'),
+    ('gdnano', 'GDNANO'),
+    (r're:research consultant\b|^consultant for\b', 'Consultant'),
+    (r're:, exponent\b', 'Exponent'),
+
+    # China.
+    ('optoelectronic devices and systems of ministry of education and guangdong', 'Shenzhen'),
+    ('wide bandgap semiconductor devices and integrated technology', 'Xidian'),
+    (['fiber optic sensing technology and networks',
+      'wuhan university of technology'], 'Wuhan Tech'),
+    ('precision space-time information sensing', 'Tsinghua'),
+    ('solid-state microwave devices and circuits', 'NEDI Nanjing'),
+    ('science and technology on vacuum electronics, school of', 'UESTC'),
+    ('national information optoelectronics innovation center', 'NOEIC'),
+    ('china information and communication technologies group', 'CICT'),
+    ('beijing academy of quantum information science', 'BAQIS'),
+    ('suzhou institute of nano-tech and nano-bionics', 'SINANO'),
+    ('suzhou institute of biomedical engineering and technology', 'SIBET'),
+    (r're:shenzhen institutes? of advanced technology', 'SIAT'),
+    ('southern marine science and engineering guangdong lab', 'Southern Marine Lab'),
+    (['quantum science center of guangdong', 'quantum science center of greater bay area'],
+     'Quantum Science Center GBA'),
+    ('beijing information science and technology university', 'BISTU'),
+    ('13th research institute of china electronics technology group', 'CETC 13'),
+    ('wuhan institute of physics and mathematics', 'WIPM'),
+    ('wuhan national lab', 'WNLO'),
+    ('national center for nanoscience and technology', 'NCNST'),
+    (r're:yangtze optical fib(?:re|er) and cable', 'YOFC'),
+    ('northwest institute of nuclear technology', 'NINT'),
+    ('guangdong institute of intelligence science and technology', 'GDIIST'),
+    ('tsinghua shenzhen international graduate school', 'Tsinghua'),
+    ('research center of opto-electronic sensing', 'Tsinghua'),
+    ('college of integrated circuits and optoelectronic chips', 'Shenzhen Tech'),
+    ('pla general hospital', 'PLA General Hospital'),
+    ('peking union medical college hospital', 'PUMCH'),
+    ('peking union medical college', 'PUMC'),
+    ('cerebro-cardiovascular health engineering', 'COCHE'),
+    ('center for perceptual and interactive intelligence', 'CPII'),
+    ('ai chip center for emerging smart systems', 'ACCESS'),
+    ('frontiers science center for nano-optoelectronics', 'Peking'),
+    ('state grid information & telecommunication', 'State Grid'),
+    ('elctronic science and technology of china', 'UESTC'),
+    (['photonic technology for integrated sensing and communication',
+      'key lab. of information photonics technology'], 'Guangdong Tech'),
+    ('britton chance center for biomedical photonics', 'Huazhong'),
+    ('yangtze delta institute of optoelectronics', 'Peking Yangtze Delta'),
+    ('institute of advanced science facilities', 'IASF Shenzhen'),
+    ('shenzhen international quantum academy', 'SIQA'),
+    ('shanghai institute of technical physics', 'SITP'),
+    ('chinese unviersity of hong kong', 'CUHK'),
+    ("people's hospital, tongji university", 'Tongji'),
+    ('university of shanghai for science and technology', 'USST'),
+    # Taiwan.
+    ('taiwan instrument research institute', 'TIRI'),
+    ('taiwan semiconductor manufacturing', 'TSMC'),
+    ('center for emergent functional matter science', 'NYCU'),
+    ('taiwan consortium of emergent crystalline materials', 'TCECM'),
+    ('national synchrotron radiation research center', 'NSRRC'),
+    ('academia sinica', 'Academia Sinica'),
+    ('industrial technology research institute', 'ITRI'),
+    (r're:graduate inst(?:itute)? of photonics and optoelectronics', 'NTU Taiwan'),
+
+    # Japan and Korea.
+    (r're:national institut?e for materials science', 'NIMS'),
+    ('national institute of advanced industria', 'AIST Japan'),
+    ('national institute of information and co', 'NICT'),
+    ('national institutes for quantum science and technology', 'QST'),
+    ('japan synchrotron radiation research institute', 'JASRI'),
+    ('japan agency for marine-earth science and technology', 'JAMSTEC'),
+    ('high energy accelerator research organization', 'KEK'),
+    ('national astronomical observatory of japan', 'NAOJ'),
+    ('japan society for the promotion of science', 'JSPS'),
+    ('graduate school for the creation of new photonics industries', 'GPI Hamamatsu'),
+    ('research center for development of far-infrared region', 'Fukui'),
+    ('advanced institute for materials research', 'Tohoku'),
+    ('electronic navigation research institute', 'ENRI'),
+    ('korea research institute of chemical technology', 'KRICT'),
+    ('korea institute of ceramic engineering and technology', 'KICET'),
+    ('korea electrotechnology research institute', 'KERI'),
+    ('korea institute of industrial technology', 'KITECH'),
+    (r're:korea institute of machinery (?:&|and) materials', 'KIMM'),
+    ('lg electronics', 'LG Electronics'),
+    ('korea photonics technology institute', 'KOPTI'),
+    ('korea atomic energy research institute', 'KAERI'),
+    ('korea electronics technology institute', 'KETI'),
+    ('korea institute of energy technology', 'KENTECH'),
+    (r're:ulsan national inst\S* of science', 'UNIST'),
+    ('institute for basic science', 'IBS Korea'),
+    ('nippon telegraph and telephone', 'NTT'),
+    ('agency for defense development', 'ADD Korea'),
+
+    # Singapore and India.
+    (['institute of materials research and engineering',
+      'institute of material research and engineering',
+      'singapore institute of manufacturing technology', r're:\bastar\b'], 'A*STAR'),
+    ('national semiconductor translation and innovation center', 'NSTIC'),
+    (r're:^school of electrical and electronic engineering \(singapore\)', 'NTU Singapore'),
+    ('jawaharlal institute of postgraduate medical education', 'JIPMER'),
+    ('jawaharlal nehru center for advanced scientific research', 'JNCASR'),
+    ('indian association for the cultivation of science', 'IACS'),
+    ('indian institute of space science and technology', 'IIST'),
+    ('national institute of technology tiruchirappalli', 'NIT Tiruchirappalli'),
+    ('raja ramanna center for advanced technology', 'RRCAT'),
+    ('central scientific instruments organisation', 'CSIR CSIO'),
+    ('central electronics engineering research institute', 'CSIR CEERI'),
+    ('central glass & ceramic research institute', 'CSIR CGCRI'),
+    (r're:council (?:of|for) scientific (?:&|and) industrial research', 'CSIR'),
+    ('birla institute of technology and science', 'BITS Pilani'),
+    ('thapar institute of engineering', 'Thapar'),
+    ('international institute of information technology, bhubaneswar', 'IIIT Bhubaneswar'),
+    (r're:^institute of nano science and technology \(india\)', 'INST Mohali'),
+    ('defence institute of advanced technology', 'DIAT'),
+    ('central institute of fisheries technology', 'CIFT'),
+    (r're:\bcense\b', 'CeNSE'),
+    ('singapore eye research institute', 'SERI'),
+    ('institute of liver and biliary sciences', 'ILBS'),
+    ('koneru lakshmaiah', 'Koneru Lakshmaiah'),
+
+    # Germany, Austria, Switzerland.
+    ('max-planck-institut fur mikrostrukturphysik', 'MPI Microstructure'),
+    ('max-planck-institut for quantum optics', 'MPQ'),
+    ('mpi for multidisciplinary sciences', 'MPI Multidisc Sci'),
+    ('max-planck-', 'Max Planck'),
+    ('leibniz-institut fur polymerforschung', 'IPF Dresden'),
+    ('leibniz-institut fur innovative mikroelektronik', 'IHP'),
+    ('leibniz-institut fur neurobiologie', 'LIN Magdeburg'),
+    (['leibniz institute of vegetable and ornamental crops', 'gemuse- und zierpflanzenbau'], 'IGZ'),
+    ('leibniz institut fur astrophysik potsdam', 'AIP Potsdam'),
+    ('leibniz-zentrum fur photonik in der infektionsforschung', 'LPI Jena'),
+    ('halbleiteroptik und funktionelle grenzflachen', 'Stuttgart'),
+    ('deutsches institut fur ernahrungsforschung', 'DIfE'),
+    ('bundesanstalt fur materialforschung', 'BAM'),
+    ('deutsches zentrum fur herz-kreislauf-forschung', 'DZHK'),
+    (r're:nationales centrum fur tumorerkrankungen dresden|'
+     r'national center for tumor diseases.{0,8}dresden', 'NCT Dresden'),
+    ('hertie-institut fur klinische hirnforschung', 'Hertie Institute'),
+    ('kekule-institut', 'Bonn'),
+    ('heinz nixdorf lehrstuhl', 'TU Munich'),
+    ('niedersachsisches zentrum fur biomedizintechnik', 'NIFE'),
+    (r're:sicherheits.?integrierte|safety-integrated and infection-reactive', 'SIIRI'),
+    ('zentrum fur mechatronik und automatisierungstechnik', 'ZeMA'),
+    ('zentrum fur medizinische physik und biomedizinische technik', 'MedUni Wien'),
+    ('institut fur neurowissenschaften und medizin', 'FZJ'),
+    ('institut fur theorie der statistischen physik', 'RWTH Aachen'),
+    ('institut fur produktentwicklung und geratebau', 'Leibniz Hannover'),
+    (['georg-simon-ohm', 'georg simon ohm'], 'TH Nürnberg'),
+    (r're:^ostfalia\b', 'Ostfalia'),
+    ('hochschule fur angewandte wissenschaften munchen', 'Hochschule München'),
+    ('zurcher hochschule fur angewandte wissenschaften', 'ZHAW'),
+    ('haute ecole specialisee de suisse occidentale', 'HES-SO'),
+    ('ostbayerische technische hochschule regensburg', 'OTH Regensburg'),
+    ('hochschule aalen', 'Aalen'),
+    (['uas zwickau', 'an der whz', 'westsachsische hochschule zwickau'], 'WH Zwickau'),
+    ('zentrum fur optische quantentechnologien', 'Hamburg'),
+    ('munich center for quantum science and technology', 'MCQST'),
+    ('stuttgart research center of photonic engineering', 'Stuttgart'),
+    ('european neuroscience institute gottingen', 'ENI Göttingen'),
+    ('frankfurt institute for advanced studies', 'FIAS'),
+    ('european institute for molecular imaging', 'EIMI Münster'),
+    (['cis forschungsinstitut', 'cis research institute'], 'CiS Forschungsinstitut'),
+    (['freiburger materialforschungszentrum', 'microsystems engineering - imtek',
+      'livmats'], 'Freiburg'),
+    ('institute of solid state theory and optics', 'Jena'),
+    (', universitatsklinikum jena', 'Jena'),
+    ('hamburg-eppendorf', 'UKE'),
+    ('austria technologie & systemtechnik', 'AT&S'),
+    ('research center for non destructive testing', 'RECENDT'),
+    ('institute for quantum optics and quantum information', 'IQOQI'),
+    ('european institute for biomedical imaging research', 'EIBIR'),
+    ('institute of tissue medicine and pathology', 'Bern'),
+    (['center for free-electron laser science', 'center for free electron laser science'], 'CFEL'),
+    ('european molecular biology lab', 'EMBL'),
+    ('institute for photonic quantum systems', 'Paderborn'),
+    ('laboratory for emerging nanometrology', 'TU Braunschweig'),
+
+    # France.
+    (r"re:physico-chimie pour l'environn?e?ment et les materiaux", 'IPREM'),
+    ("ecole nationale superieure d'ingenieurs de caen", 'ENSICAEN'),
+    ('institut franche-comte electronique', 'FEMTO-ST'),
+    ('biomecanique et mecanique des chocs', 'LBMC Lyon'),
+    (r're:complexe de recherche interprof+essionnel en aerothermochimie', 'CORIA'),
+    ('institut materiaux microelectronique nanosciences de provence', 'IM2NP'),
+    ('quinze-vingts', 'Quinze-Vingts'),
+    ("fonctions optiques pour les technologies de l'information", 'FOTON'),
+    ('chimie physique electronique de lyon', 'CPE Lyon'),
+    ("institut de chimie moleculaire et des materiaux d'orsay", 'ICMMO'),
+    ('institut de chimie de la matiere condensee de bordeaux', 'ICMCB'),
+    (['institut franco-allemand de recherches de saint-louis',
+      'french-german research institute of saint-louis'], 'ISL'),
+    ('etudes et de recherches lasers et applications', 'CERLA'),
+    ('photonique electronique et ingenierie quantiques', 'CEA-IRIG'),
+    ('physique des interfaces et des couches minces', 'LPICM'),
+    ("institut superieur de l'aeronautique et de l'espace", 'ISAE-SUPAERO'),
+    ('interdisciplinaire de nanoscience de marseille', 'CINaM'),
+    ('saints-peres paris institute', 'SPPIN'),
+    ('institut national des sciences appliquees de lyon', 'INSA Lyon'),
+    ('institut national des sciences appliquees et de technologie', 'INSAT'),
+    ('cristallographie et sciences des materiaux', 'CRISMAT'),
+    ('hef groupe', 'HEF Groupe'),
+    ("traitement et communication de l'information", 'Télécom Paris'),
+    ('physique des 2 infinis irene joliot-curie', 'IJCLab'),
+    ('institut de physique des 2 infinis de lyon', 'IP2I Lyon'),
+    ("institut photovoltaique d'ile de france", 'IPVF'),
+    (['centre des nanosciences et des nanotechnologies',
+      'centre de nanosciences et de nanotechnol'], 'C2N Paris-Saclay'),
+    ('pneumatiques michelin', 'Michelin'),
+    (['french national center for scientific research',
+      'center national de la recherche scientifique'], 'CNRS'),
+    ('institut de sciences des materiaux de mulhouse', 'IS2M'),
+    ('recherche en cancerologie de marseille', 'CRCM'),
+    ('ecole nationale superieure de chimie de paris', 'Chimie ParisTech'),
+    ('therapeutic applications of ultrasound', 'LabTAU'),
+    ('institut de recherche mathematique de rennes', 'IRMAR'),
+    ('technologies de la microelectronique', 'LTM Grenoble'),
+    ('optique et micro-nanoelectronique des alpes', 'CROMA'),
+    ('institut national polytechnique de toulouse', 'Toulouse INP'),
+    ('institut de recherche pour le developpement', 'IRD'),
+    ('utilisation des lasers intenses', 'LULI'),
+    ('institut de recherche sur les ceramiques', 'IRCER'),
+    ('integration du materiau au systeme', 'IMS Bordeaux'),
+    ("ecole nationale d'ingenieurs de carthage", 'ENICarthage'),
+    ('institut des nanotechnologies de lyon', 'INL Lyon'),
+    ("institut d'electronique et des systemes", 'IES Montpellier'),
+    ('onera - the french aerospace lab', 'ONERA'),
+
+    # Italy.
+    ('institute for photonics and nanotechnologies', 'CNR-IFN'),
+    ('istituto di fisica applicata', 'CNR-IFAC'),
+    ('national institute of optics/national research council', 'CNR-INO'),
+    (['cnr nanotec', 'cnr-nanotec'], 'CNR-NANOTEC'),
+    (['national research council of italy', 'italian national research council',
+      "ingegneria dell'informazione e delle telecomunicazioni",
+      'scienze applicate e sistemi intelligenti',
+      'istituto per la microelettronica e microsistemi',
+      'istituto di genetica e biofisica',
+      "rilevamento elettromagnetico dell'ambiente",
+      "materiali per l'elettronica ed il magnetismo",
+      'istituto di scienze e tecnologie chimiche',
+      'sintesi organica e la fotoreattivita',
+      'protezione sostenibile delle piante',
+      'chimica dei composti organometallici',
+      'istituto di biologia e biotecnologia agraria',
+      'istituto di biochimica e biologia cellulare'], 'CNR Italy'),
+    ('istituto nazionale di fisica nucleare', 'INFN'),
+    ('istituto nazionale di ricerca metrologica', 'INRiM'),
+    ('consiglio per la ricerca in agricoltura', 'CREA'),
+    ('trento institute for fundamental physics', 'TIFPA'),
+    ('abdus salam international center for theoretical physics', 'ICTP'),
+    ('mario negri', 'Mario Negri'),
+    ('europeo di spettroscopie non-lineari', 'LENS'),
+    ('neuroscience institute cavalieri ottolenghi', 'NICO'),
+    ('polo solare organico', 'CHOSE'),
+    (r're:istituto nazi(?:on|no)ale dei tumori', 'INT Milan'),
+    (r're:^inaf\b', 'INAF'),
+    ('istituto italiano di tecnologia', 'IIT Italy'),
+    ('degli studi di padova', 'Padua'),
+
+    # Spain, Portugal, Latin America.
+    ('fisica e ingenieria del centro de la provincia de buenos aires', 'CIFICEN'),
+    ('nacional del centro de la provincia de buenos aires', 'UNICEN'),
+    ('investigaciones cientificas de la provincia de buenos aires', 'CIC Buenos Aires'),
+    ('cientificas y tecnicas para la defensa', 'CITEDEF'),
+    ('consejo nacional de investigaciones cientificas y tecnicas', 'CONICET'),
+    ('investigacion veterinaria de tandil', 'CIVETAN'),
+    ('quimica fisica de los materiales', 'INQUIMAE'),
+    ('fisica aplicada a las ciencias y las tecnologias', 'Alicante'),
+    ('fotonica aplicada a biologia celular', 'INFABiC'),
+    ('educacion superior de ensenada', 'CICESE'),
+    ('medical sciences and nutrition salvador zubiran', 'INCMNSZ'),
+    ('investigacion en tecnoloxias da informacion', 'CiTIUS'),
+    ('fisica interdisciplinar y sistemas complejos', 'IFISC'),
+    ('sistemas optoelectronicos y microtecnologia', 'Politecnica de Madrid'),
+    ('jimenez diaz', 'Fundación Jiménez Díaz'),
+    ('emipharma', 'Emipharma'),
+    (r're:^(?:the )?barcelona institute of science and technology', 'BIST'),
+    ('tecnologic de telecomunicacions de catalunya', 'CTTC'),
+    ('instrumentacion para imagen molecular', 'i3M'),
+    ('institut de ciencia de materials de barcelona', 'ICMAB-CSIC'),
+    (['institute of microelectronics of barcelona',
+      'instituto de microelectronica de barcelona'], 'IMB-CNM'),
+    ('center superior de investigaciones cientificas', 'CSIC'),
+    ('institut de recerca en energia de catalunya', 'IREC'),
+    ('instituto de microelectronica de sevilla', 'IMSE-CNM'),
+    ('tecnologia nanofotonica de valencia', 'Politecnica de Valencia'),
+    ('cic biomagune', 'CIC biomaGUNE'),
+    (r're:\bicn2\b', 'ICN2'),
+    ('institute for systems and computer engineering, technology', 'INESC TEC'),
+    ('instituto superior de engenharia de lisboa', 'ISEL'),
+    ('desenvolvimento da tecnologia nuclear', 'CDTN'),
+    ('pesquisas energeticas e nucleares', 'IPEN'),
+    ('renato archer', 'CTI Renato Archer'),
+    ('ifsc/usp', 'São Paulo'),
+    ('estadual paulista', 'UNESP'),
+    ('nanotechnology national lab. for agriculture', 'Embrapa'),
+    (r're:embrapii cimatec|senai cimatec', 'CIMATEC'),
+    ('ingenieria y desarrollo industrial', 'CIDESI'),
+    ('center for research and advanced studies', 'CINVESTAV'),
+    ('centro de investigaciones en optica', 'CIO Mexico'),
+
+    # Central and Eastern Europe, Greece, Turkey, Israel.
+    ('extreme light infrastructure nuclear physics', 'ELI-NP'),
+    ('institutul national pentru fizica laserilor', 'INFLPR'),
+    ('iuliu hatieganu', 'UMF Cluj'),
+    ('of the romanian academy', 'Romanian Academy'),
+    ('interdisciplinary research institute in bio-nano-sciences', 'Babes-Bolyai'),
+    ('centre for quantum optical technologies', 'Warsaw'),
+    (['wojskowa akademia techniczna', 'military university of technology'], 'MUT Warsaw'),
+    ('institute of low temperature and structure research', 'Polish Academy'),
+    ('nencki institute', 'Nencki Institute'),
+    ('institute of plasma physics and laser microfusion', 'IPPLM'),
+    ('poznan supercomputing and networking', 'PSNC'),
+    (['national academy of sciences of ukraine', r're:\bnasu\b', 'nas of ukraine'], 'NAS Ukraine'),
+    ([r're:\bof the (?:sb )?ras\b', 'institute of automation and electrometry',
+      'sadovsky institute'], 'RAS'),
+    ('skolkovo institute of science and technology', 'Skoltech'),
+    (['institute of photonics and electronics of the',
+      'institute of scientific instruments of the cas',
+      'institute of macromolecular chemistry cas'], 'Czech Academy'),
+    ('bulgarian academy of science', 'Bulgarian Academy'),
+    ('john atanasoff center', 'JAC BNP'),
+    (r're:wigner (?:research|rcp)', 'Wigner RCP'),
+    ('nanoscience and nanotechnology - nanocenter', 'CENN Nanocenter'),
+    ('biomedical research foundation of the academy of athens', 'BRFAA'),
+    ('foundation for research and technology-hellas', 'FORTH'),
+    (r're:^institute of nanoscience and nanotechnology(?:, national| \(greece\))', 'NCSR Demokritos'),
+    ('center for interdisciplinary research and innovation', 'Aristotle'),
+    ('izmir international biomedicine and genome institute', 'Dokuz Eylül'),
+    (r're:^tubitak\b', 'TÜBİTAK'),
+    ('volcani', 'Volcani Institute'),
+    ('jerusalem college of technology', 'JCT Jerusalem'),
+    ('israel institute for biological research', 'IIBR'),
+
+    # The Low Countries, the British Isles.
+    (r're:^sron\b', 'SRON'),
+    ('advanced research center for nanolithography', 'ARCNL'),
+    ('princess maxima', 'Princess Máxima Center'),
+    ('labpon', 'LabPON'),
+    (['european space research and technology', 'european space agency', r're:^esa/'], 'ESA'),
+    ('zbc multicare', 'ZBC Multicare'),
+    ('royal belgian institute for space aeronomy', 'BIRA-IASB'),
+    ('luxembourg institute of science and technology', 'LIST'),
+    ('walton institute', 'Walton Institute'),
+    ('barts and the london school of medicine', 'Queen Mary'),
+    ('london school of economics', 'LSE'),
+    ('royal united hospitals bath', 'Royal United Hospitals Bath'),
+    ('hospitals bristol & weston', 'UH Bristol & Weston'),
+    ('compound semiconductor applications catapult', 'CSA Catapult'),
+    ('science and technology facilities council', 'STFC'),
+    ('centre for craniofacial & regenerative biology', 'King’s College London'),
+    ('christie hospital', 'Christie Hospital'),
+    ('defence science and technology lab', 'Dstl'),
+    ('william harvey research institute', 'Queen Mary'),
+
+    # North America.
+    ('dell medical school', 'UT Austin'),
+    (r're:, mayo clinic(?! (?:florida|arizona))', 'Mayo Clinic'),
+    (['edwards lifesciences foundation cardiovascular',
+      'center for functional onco-imaging', 'beckman laser institute'], 'UC Irvine'),
+    ("children's healthcare of atlanta", "Children's Healthcare of Atlanta"),
+    ('hofstra/northwell', 'Hofstra/Northwell'),
+    ('assistant secretary of the army', 'US Army'),
+    ('louis stokes cleveland', 'Cleveland VA'),
+    ('army medical research institute of infectious diseases', 'USAMRIID'),
+    ('army research institute of environmental medicine', 'USARIEM'),
+    ('army engineer research and development', 'ERDC'),
+    ('army space and missile defense command', 'US Army SMDC'),
+    ('janelia', 'HHMI Janelia'),
+    ('howard hughes medical institute', 'HHMI'),
+    ('colorado clinical and translational sciences institute', 'Colorado'),
+    ('national center for advancing translational sciences', 'NCATS'),
+    ('national institutes of health', 'NIH'),
+    (['massachusetts general hospital', 'massachuestts general hospital',
+      'martinos center'], 'MGH'),
+    (['massachusetts eye and ear', 'mass. eye and ear'], 'Mass Eye and Ear'),
+    (['koch institute for integrative cancer research',
+      r're:^institute for medical engineering & science \(united states\)'], 'MIT'),
+    (r're:nathan s\.? kline institute', 'Nathan Kline Institute'),
+    ('sanford burnham prebys', 'Sanford Burnham Prebys'),
+    ('thomas jefferson national accelerator facility', 'Jefferson Lab'),
+    ('national institute of standard and technology', 'NIST'),
+    (r're:^national institute of science and technology(?: \(united states\)|, boulder|$)', 'NIST'),
+    ('lawerence berkeley', 'LBNL'),
+    (['usc - information sciences institute', r're:^information sciences institute',
+      'keck school of medicine of usc'], 'USC'),
+    ('ut southwestern', 'UT Southwestern'),
+    ('salk institute', 'Salk Institute'),
+    ('worcester polytechnic institute', 'WPI'),
+    ('florida institute of technology', 'Florida Tech'),
+    ('air force institute of technology', 'AFIT'),
+    ('united states military academy', 'West Point'),
+    ('oak ridge associated universities', 'ORAU'),
+    ("children's hospital of philadelphia", 'CHOP'),
+    ('lbi-51', 'LBI-51'),
+    (r're:^army fuze', 'US Army'),
+    (['national research council of canada', 'national research counsil canada'], 'NRC Canada'),
+    ('national center for supercomputing applications', 'NCSA'),
+    ('cleveland clinic', 'Cleveland Clinic'),
+    ('icahn school of medicine', 'Icahn Mount Sinai'),
+    ('new york eye and ear infirmary', 'NYEE Mount Sinai'),
+    ('new mexico institute of mining and technology', 'New Mexico Tech'),
+    ('college of ceramics at alfred', 'Alfred'),
+    ('bakar computational health sciences institute', 'UCSF'),
+    ('roswell park', 'Roswell Park'),
+    ('wisconsin institutes for medical research', 'Wisconsin'),
+    ('greenebaum', 'Greenebaum Cancer Center'),
+    ('defense advanced research projects agency', 'DARPA'),
+    ('advanced research projects agency-energy', 'ARPA-E'),
+    ('naval research enterprise internship program', 'NREIP'),
+    ('nrc postdoctoral', 'NRC Postdoc'),
+    (r're:national academ(?:y|ies) of sciences?,? engineering', 'National Academies'),
+    ('institute for ultrafast spectroscopy and lasers', 'CCNY'),
+    ('advanced materials and liquid crystal institute', 'Kent State'),
+    ('bu photonics center', 'BU'),
+    ('brown theoretical physics center', 'Brown'),
+    (r're:^university of st andrews\b', 'St Andrews'),
+    (r're:^cedars-sinai', 'Cedars-Sinai'),
+    ('rainbow babies', 'UH Cleveland'),
+    ('international collaboration on repair discoveries', 'ICORD'),
+    ('quantum and nanotechnologies research centre', 'NRC Canada'),
+    ('perimeter institute', 'Perimeter Institute'),
+    ('toronto general hospital', 'Toronto General Hospital'),
+    ('vancouver coastal health research institute', 'VCHRI'),
+    ('british columbia cancer', 'BC Cancer'),
+    ("bc children's hospital", "BC Children's Hospital"),
+    ('british columbia institute of technology', 'BCIT'),
+
+    # Australia and elsewhere.
+    ('harry perkins institute', 'Harry Perkins Institute'),
+    ('florey institute', 'Florey Institute'),
+    ('westmead institute', 'Westmead Institute'),
+    ('south australian health and medical research institute', 'SAHMRI'),
+    (['commonwealth scientific and industrial research organisation', r're:^csiro\b'], 'CSIRO'),
+    ('quantum computation & communication technology', 'CQC2T'),
+    ('center of excellence for nanoscale biophotonics', 'CNBP'),
+    ('king abdulaziz city for science and technology', 'KACST'),
+    ("king mongkut's institute of technology ladkrabang", 'KMITL'),
+    ('institute for advanced studies in basic sciences', 'IASBS'),
+    (r're:millen+ium institute for research in optics', 'MIRO'),
+    ('sri lanka institute of information technology', 'SLIIT'),
+    ('kuwait college of science and technology', 'KCST'),
+    ('moroccan foundation for advanced science', 'MAScIR'),
 ]
 
 
@@ -2483,6 +2369,17 @@ US_STATE_TOKENS = {
     'VT', 'VA', 'WA', 'WV', 'WI', 'WY', 'DC',
 }
 
+_PLACE_WORDS_CACHE: set = set()
+
+
+def _PLACE_WORDS() -> set:
+    """Countries and US state codes, lowercased: what follows an institution's
+    name as its address, and so is no campus of it."""
+    if not _PLACE_WORDS_CACHE:
+        _PLACE_WORDS_CACHE.update(t.lower() for t in COUNTRY_TOKENS | US_STATE_TOKENS)
+    return _PLACE_WORDS_CACHE
+
+
 # Tokens often appearing as the city-or-region piece in Chinese addresses.
 COMMON_REGION_TOKENS = {
     'BEIJING', 'HuBei', 'HUBEI', 'GUANGDONG', 'Shaanxi', 'Hubei', 'Beijing',
@@ -2504,10 +2401,84 @@ _UNIV_WORD = (r'(?:université|universität|università|universidade|universidad
 # "zu"/"zur" (German "Universität zu Köln") and the elided French/Italian
 # "d'"/"dell'" ("Univ. d'Angers", "Univ. degli Studi dell'Insubria"), which
 # take no space before the name, are connectives too.
-_UNIV_CONN = r'(?:of|de|del|della|di|do|da|der|des|du|zu|zur)'
+_UNIV_CONN = r'(?:of|de|del|della|di|din|do|da|der|des|du|zu|zur)'
 _UNIV_TOKEN_RE = re.compile(
     r'(?i)^(?P<before>.*?)\s*\b' + _UNIV_WORD + r'\b\.?\s*'
-    r"(?P<conn>(?:" + _UNIV_CONN + r")\s+|d'\s*|dell'\s*)?(?P<after>.*)$")
+    r"(?P<conn>(?:" + _UNIV_CONN + r")\.?\s+|d'\s*|dell'\s*)?(?P<after>.*)$")
+
+# A unit named straight after its university, with no comma between them:
+# "Univ. of <Place> College of Medicine", "University of <Place> Department of
+# Physics". The university is the institution.
+_UNIT_AFTER_UNIVERSITY_RE = re.compile(
+    r'(?i)\s+(?:(?:college|school|department|dept\.?|faculty)\s+of\b.*'
+    r'|medical\s+(?:school|center|centre|ctr\.?|campus)'
+    r'|health(?:care|\s+care|\s+system|\s+sciences?(?:\s+(?:center|centre|ctr\.?))?)?'
+    r'|hospitals?(?:\s+and\s+clinics)?)$')
+
+# A company's regional arm: "<Company> Europe", "<Company> North America", and
+# "<Company> <Country> GmbH" (the legal form shows it is a company, not a
+# public body named after its country).
+_REGION_TAIL_RE = re.compile(
+    r'(?<!\bof)(?<!\bfor)(?<!\bde)\s+(?:(?:north|south|latin)\s+america|'
+    r'americas?|europe|asia(?:[\s-]pacific)?|emea)$', re.IGNORECASE)
+
+
+def _strip_region_tail(inst: str, company: bool) -> str:
+    """`inst` without the region its company's arm is named for. `company`:
+    a legal form was just stripped from it."""
+    out = _REGION_TAIL_RE.sub('', inst)
+    if out == inst and company:
+        words = inst.split()
+        for n in (3, 2, 1):
+            if len(words) > n and ' '.join(words[-n:]) in COUNTRY_TOKENS \
+                    and words[-n - 1].lower() not in ('of', 'for', 'de', 'in'):
+                out = ' '.join(words[:-n])
+                break
+    return out.strip() or inst
+
+# Misspellings of "University" (the list normalize() folds for the anchors),
+# put right in the raw text so the fallback finds the word too.
+_UNIVERSITY_TYPO_RE = re.compile(
+    r'(?i)\b(?:univeristy|univerisity|univrsity|universty|universiy|'
+    r'universityy|universitry|universitity|uniwersity|unversity)\b')
+
+# A job title printed in front of the employer with nothing between them:
+# "Chief Executive Officer <Company>", "Staff Application Engineer <Company>".
+_TITLE_WORDS = frozenset((
+    'chief senior sr junior staff principal executive vice global group '
+    'technical technology strategy operating scientific application '
+    'applications product marketing sales business development research '
+    'and of').split())
+_TITLE_ROLES = frozenset((
+    'officer president engineer manager director founder co-founder '
+    'cofounder scientist ceo cto coo cso cfo vp svp evp').split())
+_TITLE_ACRONYMS = frozenset('ceo cto coo cso cfo vp svp evp'.split())
+
+
+def _strip_job_title(raw: str) -> str:
+    """`raw` without a job title that runs straight into the employer's name.
+    The title is a run of title words ending in a role; one word is taken for
+    a title only when it is an acronym ("CEO"), so that a name which merely
+    begins with a role word ("President ...") is left alone."""
+    tokens = raw.split()
+    cut = 0
+    for i, tok in enumerate(tokens):
+        words = [w for w in re.split(r'[/&,|]', tok.lower().strip('.')) if w]
+        if not words or not all(w in _TITLE_WORDS or w in _TITLE_ROLES for w in words):
+            break
+        if any(w in _TITLE_ROLES for w in words):
+            # "<Title>, <Division>, ..." goes on to describe the job, not
+            # the employer: a role followed by a comma ends no title.
+            cut = 0 if tok.endswith(',') else i + 1
+    if not cut or cut == len(tokens):
+        return raw
+    first = tokens[0].lower().strip('.,')
+    if cut == 1 and first not in _TITLE_ACRONYMS:
+        return raw
+    rest = tokens[cut:]
+    if rest[0].lower() in ('of', 'at', 'for', 'and', '&') or not rest[0][:1].isupper():
+        return raw
+    return ' '.join(rest)
 
 # Subject words a university can be "of" in place of a place: "University of
 # Science and Technology", "University of Applied Sciences <City>". Dropping
@@ -2615,6 +2586,10 @@ def _strip_university_word(segment: str) -> str:
     # "University College X" / "Univ. College X" — keep as-is (not "College X").
     if not before and re.match(r'college\b', after, re.IGNORECASE):
         return s
+    if not before and m.group('conn'):
+        place = _UNIT_AFTER_UNIVERSITY_RE.sub('', after)
+        if place.strip():
+            after = place.strip()
     # "before" is normally the institution's name ("Michigan State University" ->
     # "Michigan State"), EXCEPT when it's only a generic qualifier ("Technische"/
     # "Polytechnic"/"Pontificia ... University X"), where the distinctive part is
@@ -2776,12 +2751,16 @@ def fallback_shorten(raw: str) -> str:
     if acr:
         return acr
 
+    raw = _UNIVERSITY_TYPO_RE.sub('University', raw)
+    raw = re.sub(r'(?i)\buniversity?of\b', 'University of', raw)
+    raw = _strip_job_title(raw)
     # Remove any parenthetical (country tail like "(United States)" /
     # "(Korea, Republic of)", or an embedded "(China)") before anything else, so
     # no short name ever carries parentheses and a "(Country, qualifier)" tail
     # can't survive the comma-split below as a stray "Republic of)" fragment.
     several = bool(_SEVERAL_AFFILIATIONS_RE.search(raw))
     raw = _strip_parens(raw)
+    legal = _strip_legal_suffix(raw) != raw
     raw = _strip_legal_suffix(raw)
     parts = [p.strip() for p in raw.split(',') if p.strip()]
 
@@ -2846,7 +2825,8 @@ def fallback_shorten(raw: str) -> str:
     # "HyperLight Corp., Cambridge, MA, USA" the "Corp." is mid-string and
     # survives until now (it's the tail of parts[0]). Strip it here so
     # "HyperLight Corp." -> "HyperLight", "Metalenz Inc" -> "Metalenz", etc.
-    inst = _strip_legal_suffix(inst)
+    bare = _strip_legal_suffix(inst)
+    inst = _strip_region_tail(bare, company=legal or bare != inst)
     # A university named after its subjects, with its city in the next segment
     # ("Univ. of <Subject> and <Subject>, <City>"): the city tells such
     # universities apart, so it joins the acronym.
@@ -2974,6 +2954,41 @@ def _polish(short: str) -> str:
     return out or _final_clean(_strip_parens(short)) or short.strip()
 
 
+# A fallback name at least this long gives way to the acronym that the string
+# itself declares for it.
+_LONG_NAME = 30
+_DECLARED_ACRONYM_RE = re.compile(
+    r'\(\s*([A-Z][A-Za-z0-9&+]*[A-Z0-9](?:-[A-Za-z0-9]+)*)\s*\)')
+
+
+def _letters(s: str) -> str:
+    return re.sub(r'[^a-z0-9]', '', _strip_accents(s).lower())
+
+
+def _declared_acronym(raw: str, short: str) -> str | None:
+    """The acronym `raw` gives in parentheses to the very name that became
+    `short`: "<Long Name> (<ACR>) (<Country>)", "<Long Name> (<ACR>), <City>",
+    "<Long (<ACR>) Name>". None when the comma-segment holding the parenthesis
+    is not that name (the acronym is some other body's), or holds two."""
+    want = _letters(short)
+    countries = {t.upper() for t in COUNTRY_TOKENS}
+    for m in _DECLARED_ACRONYM_RE.finditer(raw):
+        acr = m.group(1)
+        if (len(acr) < 3 or sum(c.isupper() for c in acr) < 3
+                or acr.upper() in countries):
+            continue
+        start = raw.rfind(',', 0, m.start()) + 1
+        end = raw.find(',', m.end())
+        segment = raw[start:end if end != -1 else len(raw)]
+        named = [a for a in _DECLARED_ACRONYM_RE.findall(segment)
+                 if a.upper() not in countries]
+        if len(named) != 1:
+            continue
+        if _letters(_polish(_strip_parens(segment))) == want:
+            return acr
+    return None
+
+
 def canonicalize(raw: str) -> str:
     out = _polish(_canonicalize(raw))
     if out.strip():
@@ -2989,8 +3004,9 @@ def _canonicalize(raw: str) -> str:
     norm = normalize(raw)
     address = _address_parts(norm)
     for needle, short in ANCHORS:
-        if _anchor_matches(needle, norm, address):
-            return short
+        label = _anchor_label(needle, short, norm, address)
+        if label:
+            return label
     # A string that lists several affiliations is named, when no anchor above
     # claims it, by the fallback from its first-listed one; a late anchor found
     # in a later one must not take it from that.
@@ -2999,8 +3015,9 @@ def _canonicalize(raw: str) -> str:
         norm = normalize(raw[:listed.end()])
         address = _address_parts(norm)
     for needle, short in LATE_ANCHORS:
-        if _anchor_matches(needle, norm, address):
-            return short
+        label = _anchor_label(needle, short, norm, address)
+        if label:
+            return label
     result = fallback_shorten(raw)
 
     # Some sources write affiliations as "Institution (Country)" or
@@ -3015,6 +3032,10 @@ def _canonicalize(raw: str) -> str:
     # existing anchors/overrides/fallback already shorten is returned before we
     # get here, so already-curated maps are byte-for-byte unchanged; we
     # only rescue strings that would otherwise have had no short form.
+    if len(result) >= _LONG_NAME:
+        acr = _declared_acronym(raw, _polish(result))
+        if acr:
+            return acr
     if _norm_eq_raw(result, raw):
         stripped = _strip_trailing_country(raw)
         if stripped and stripped != raw:
@@ -3096,8 +3117,8 @@ def _strip_accents(s: str) -> str:
 # an accent-only group contains one it wins over any fallback-derived spelling
 # (protects deliberately-accented labels like "Almería", "Göttingen", "Münster"
 # from being de-accented by a colliding fallback string).
-_CURATED_SHORTS = ({s for _, s in ANCHORS}
-                   | {s for _, s in LATE_ANCHORS})
+_CURATED_SHORTS = ({s for _, s in ANCHORS if '{' not in s}
+                   | {s for _, s in LATE_ANCHORS if '{' not in s})
 
 
 # Shorts shorter than this (letters and digits only) are merged only when they
@@ -3135,8 +3156,141 @@ def _odd_words(short: str) -> int:
     return odd
 
 
+# The spelling to keep for a short name that the programs write more than one
+# way (an accent, capitals, a hyphen, an apostrophe). A name listed here comes
+# out this way in every conference, whichever spellings that conference holds
+# — so two apps never show one institution two ways. tests/ fails when the
+# pooled strings hold a name with two spellings that nothing here settles.
+_SPELLINGS = (
+    'AEPONYX',
+    'AG Consulting',
+    'Ain Shams',
+    'Aix-Marseille',
+    'Al-Azhar',
+    'Alite SRL',
+    'Almería',
+    'Antalya Training and Research Hospital',
+    'Apollon',
+    'ATLANT 3D',
+    'Atrium Health Wake Forest Baptist',
+    'Autónoma de Tamaulipas',
+    'Ben-Gurion',
+    "Bishop's School",
+    'Brelyon',
+    'Calabria',
+    'Católica del Perú',
+    'Chi 3 Optics',
+    "Children's Health Andrews Institute",
+    'Chungnam National',
+    'Citizen Finedevice',
+    'CNR-NANO',
+    'Ctr Español de Metrología',
+    'CTS-UNINOVA',
+    'CTS-UNINOVA-LASI',
+    'Cyberdyne',
+    'Datrix',
+    'DoGain Optoelectronic Technology',
+    'Dokuz Eylül',
+    'Duisburg-Essen',
+    'Edwards Lifesciences',
+    'ELI-NP',
+    'Exail',
+    'Federal do Paraná',
+    'FEMTOprint',
+    'Fotonir ApS',
+    'Fujifilm Business Innovation',
+    'GAMDAN Optics',
+    'Genomalight',
+    'Glasgow',
+    'Go Lion',
+    'Helmut Schmidt',
+    'Heriot-Watt',
+    'HLJ Technology',
+    'HyperLight',
+    'Ikerbasque',
+    'INESC INOV-Lab',
+    'Ingeniería y Tecnología',
+    'InPhred',
+    'Instituto de Física de São Carlos',
+    'Instituto Nacional de Oftalmología',
+    'IRsweep',
+    'IS-Soft',
+    'Ji Hua Laboratory',
+    'Koh Young Technology',
+    'LASEA',
+    'LightHouse',
+    'LongPath Technologies',
+    'Luxtelligence SA',
+    'Lyncée Tec SA',
+    'Lynred',
+    'Max-IR Labs',
+    'MedStar Georgetown Transplant Institute',
+    'Milano-Bicocca',
+    'mirSense',
+    'Moxtek',
+    'Málaga',
+    'n2-Photonics',
+    'Nacional de Ingeniería',
+    'NanoseeX',
+    'National Research Council',
+    'Nebraska-Lincoln',
+    'Nexstrom',
+    'OFS Fitel',
+    'ONERA',
+    'OXIDE',
+    'País Vasco',
+    'Phase Sensitive Innovations',
+    'Puerto Rico Mayagüez',
+    'Pukyong National',
+    'QuantumFrontiers',
+    'R A Fisher Associates',
+    "Saint Mary's College",
+    'Seedsight LDA',
+    "Seoul St Mary's Hospital",
+    'Shimadzu',
+    'Sun Yat-sen',
+    'Tamron',
+    'TCG CREST',
+    'Tecnológico de Monterrey',
+    'Tokyo Electron',
+    'Tokyo Ohka Kogyo',
+    'Topcon',
+    'Tydex',
+    'Télécom Paris',
+    'Umicore IR Glass',
+    'Valencia',
+    'Warwick',
+    'X-Celeprint',
+    'Zürich',
+    'École de Technologie Supérieure',
+    'École Polytechnique',
+    'Özyeğin',
+)
+
+
+def _settled_spellings() -> dict[str, str]:
+    """{_variant_key: the spelling to use}: every curated label (an anchor's
+    or an override's, as it comes out polished), then _SPELLINGS, which also
+    decides between two curated labels that are one name."""
+    from collections import defaultdict
+    by_key: dict[str, set] = defaultdict(set)
+    for label in _CURATED_SHORTS | set(RAW_OVERRIDES.values()):
+        short = _polish(label)
+        by_key[_variant_key(short)].add(short)
+    table = {k: next(iter(v)) for k, v in by_key.items() if len(v) == 1}
+    table.update({_variant_key(s): s for s in _SPELLINGS})
+    return table
+
+
+_SPELLING_OF = _settled_spellings()
+
+
 def _consolidate_accent_variants(mapping: dict[str, str]) -> dict[str, str]:
     """Remap shorts that are one name spelt differently onto one winner.
+
+    A name with a settled spelling (_SPELLING_OF) takes it, in every
+    conference alike. What follows is for the names nothing has settled yet,
+    and depends on which spellings this conference holds.
 
     Two shorts are one name when they differ only by diacritics, or (for
     names of _VARIANT_MIN_LETTERS letters or more) only by case, spaces,
@@ -3153,6 +3307,8 @@ def _consolidate_accent_variants(mapping: dict[str, str]) -> dict[str, str]:
     without variants are byte-for-byte unchanged.
     """
     from collections import Counter, defaultdict
+    mapping = {raw: _SPELLING_OF.get(_variant_key(short), short)
+               for raw, short in mapping.items()}
     counts = Counter(mapping.values())            # raw strings per short label
     curated = _CURATED_SHORTS | set(RAW_OVERRIDES.values())
     groups: dict[str, set] = defaultdict(set)

@@ -6,10 +6,12 @@ affiliation string of every conference with its short name, and doubles as the
 test's input: the strings are its left column. This is what stops an anchor
 edit made for one conference from silently changing the names another shows.
 
-All the strings are shortened together, as one pool. Where conferences spell
-one institution differently (an accent, a hyphen, capitals), build() keeps a
-single spelling for the whole pool, so for those few the file can differ from
-what a conference's own app shows — an app is built from its own strings only.
+All the strings are shortened together, as one pool, while an app is built
+from its own conference's strings only. test_name_does_not_depend_on_the_conference
+keeps the two in step: a string must get the same name whichever other strings
+are there. Where programs spell one institution differently (an accent, a
+hyphen, capitals), the spelling to keep is settled once, in
+build_affiliation_map._SPELLINGS, so that no two apps show it two ways.
 
 The other tests are cheap structural guards that catch whole-pipeline breakage
 (an exception, an empty map, a non-string value) before you even look at a diff.
@@ -122,6 +124,35 @@ def _assert_with_diff(name: str, expected: str, actual: str):
         f"then review the printed diff and replace {name} with the .new file."
     )
     pytest.fail("\n".join(msgs), pytrace=False)
+
+
+@pytest.mark.parametrize("pool", POOLS)
+def test_name_does_not_depend_on_the_conference(builder, pool):
+    """Shortened on its own, every string gets the name it has in the file.
+
+    An app is built from one conference's strings, the file from all of them.
+    The two agree only if a name never depends on which other strings are
+    there — which fails when two spellings of one name ("Zurich", "Zürich")
+    are both in the pool and nothing says which to keep.
+    """
+    expected = parse_expected(FILES[pool].read_text(encoding="utf-8"))
+    differ = []
+    with contextlib.redirect_stdout(io.StringIO()):
+        for raw, short in expected.items():
+            alone = builder.build([raw]).get(raw)
+            if alone != short:
+                differ.append((raw, alone, short))
+    if differ:
+        msgs = [f"{len(differ)} string(s) get one name on their own and "
+                f"another among the rest of {FILES[pool].name}:"]
+        for raw, alone, short in differ[:40]:
+            msgs.append(f"  {raw!r}: alone {alone!r}, pooled {short!r}")
+        msgs.append(
+            "Each is a name the programs spell more than one way. Add the\n"
+            "spelling to keep to _SPELLINGS in build_affiliation_map.py (or\n"
+            "give the institution an anchor), then update the file with:\n"
+            "    pytest tests/test_affiliation_map.py --update-golden")
+        pytest.fail("\n".join(msgs), pytrace=False)
 
 
 # ---- cheap structural guards (catch total breakage, not subtle regressions) --
