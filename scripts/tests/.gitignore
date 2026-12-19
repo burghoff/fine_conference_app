@@ -1,9 +1,9 @@
 # File types
 *.json
 
-# Exceptions
-!fixtures/*.affiliation_sources.json
+# A proposed expected file, written by --update-golden for review
+*.expected.new
 
-# Fixtures and goldens of conferences kept out of the repository
-# (fixtures/private/, golden/private/)
+# The expected file of conferences kept out of the repository
+# (golden/private/)
 private/

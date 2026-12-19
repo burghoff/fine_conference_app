@@ -1,35 +1,37 @@
 # Affiliation-map regression tests
 
-These tests protect already-built conference apps from silent changes to their
-canonical affiliation maps when anchors or the fallback shortener get added or
-tweaked for a new conference.
+These tests protect the short affiliation names the built apps already show
+from silent changes when anchors or the fallback shortener get added or tweaked
+for a new conference.
 
 ## How it works
 
 `build_affiliation_map.build(sources)` is a pure, deterministic function from a
-conference's `affiliation_sources` list (one flat, de-duplicated list of raw
-affiliation strings) to a `{raw_string -> short_label}` dict. For every
-conference already built, that dict is frozen to disk
-(`tests/golden/<slug>.expected.txt`) and each run asserts the output reproduces
-it byte-for-byte. Any unintended change to an old conference fails the test with
-a readable, line-level diff (e.g. `'Würzburg' -> 'GENERIC_UNI'`).
+flat list of raw affiliation strings to a `{raw_string -> short_label}` dict.
+One file, `tests/golden/affiliations.expected.txt`, holds every affiliation
+string of every conference with its short name, one `raw<TAB>short` line each.
+Each run shortens the file's left column and asserts the result reproduces the
+file byte-for-byte. Any unintended change fails the test with a readable,
+line-level diff (e.g. `'Würzburg' -> 'GENERIC_UNI'`).
+
+All the strings are shortened together, as one pool. Where conferences spell
+one institution differently (an accent, a hyphen, capitals), `build()` keeps a
+single spelling for the whole pool, so for those few the file can differ from
+what a conference's own app shows: an app is built from its own strings only.
 
 ## Layout
 
 ```
 build_affiliation_map.py          # the module under test (imported by path)
 tests/
-  conftest.py                     # fixture discovery + helpers
+  conftest.py                     # helpers and the --update-golden flags
   test_affiliation_map.py         # the tests
-  make_fixture.py                 # extract a fixture from a full conference JSON
-  fixtures/<slug>.affiliation_sources.json   # trimmed input (KBs, not MBs)
-  golden/<slug>.expected.txt      # frozen expected output
-  fixtures/private/, golden/private/   # the same, for conferences kept under
-                                       # conferences/private/ (gitignored)
+  add_affiliations.py             # add a conference's strings to the file
+  golden/affiliations.expected.txt          # every string and its short name
+  golden/private/affiliations.expected.txt  # the same, for conferences kept
+                                            # under conferences/private/
+                                            # (gitignored)
 ```
-
-Fixtures hold only the `affiliation_sources` list (all that `build()` reads),
-so they stay small — the full multi-MB `conference_data.json` is not needed.
 
 ## Running
 
@@ -41,53 +43,45 @@ This must be green before shipping a build.
 
 ## Adding a new conference
 
-1. Create its fixture from the processor's full JSON:
+1. Add its strings from the processor's full JSON:
    ```
-   python tests/make_fixture.py ../conferences/<slug>/builder/conference_data.json
+   python tests/add_affiliations.py ../conferences/<slug>/builder/conference_data.json
    ```
-2. Freeze its golden snapshot (first time writes the file directly):
-   ```
-   pytest -k <slug> --update-golden
-   ```
-3. Glance over `tests/golden/<slug>.expected.txt` to confirm the labels look
-   right. That conference is now protected.
+   Strings the file does not have yet are added with the short names `build()`
+   gives them today. Lines already in the file are left as they are.
+2. Glance over the added lines (the file's diff) to confirm the names look
+   right, and run the test. Those strings are now protected.
 
-## Intentionally changing an existing conference's map
+Run the same command again whenever the program's strings change. Strings a
+program no longer has stay in the file, where they do no harm.
+
+## Intentionally changing short names
 
 A change that is wanted — say a new anchor that correctly shortens a string that
-used to fall through — will also fail the snapshot. Run the update across all
-conferences at once (omit `-k` to update every out-of-date golden in one pass):
+used to fall through — will also fail the test. Ask for a proposal:
 
 ```
-pytest --update-golden
+pytest tests/test_affiliation_map.py --update-golden
 ```
 
-This never overwrites an existing golden automatically. For each conference whose
-map would change it writes the proposed output to
-`tests/golden/<slug>.expected.new` and prints a unified diff, leaving
-`<slug>.expected.txt` untouched. Conferences that are already current are skipped.
-After the diffs look correct, promote by hand — for several at once:
-
-```
-cd tests/golden
-for f in *.expected.new; do mv "$f" "${f%.new}.txt"; done
-```
-
-(PowerShell: `Get-ChildItem tests/golden/*.expected.new | Rename-Item -NewName { $_.Name -replace '\.new$' }`)
+This never overwrites the file. It writes the proposed output to
+`tests/golden/affiliations.expected.new` and prints a unified diff, leaving
+`affiliations.expected.txt` untouched. After the diff looks correct, promote it
+by replacing `affiliations.expected.txt` with `affiliations.expected.new`.
 
 ### Skipping the review step
 
-Once the diffs have already been reviewed (or the change is trivially correct),
-`--promote-golden` overwrites the `.expected.txt` files directly — no `.new`
-files, no diff:
+Once the diff has already been reviewed (or the change is trivially correct),
+`--promote-golden` overwrites `affiliations.expected.txt` directly — no `.new`
+file, no diff:
 
 ```
-pytest --promote-golden
+pytest tests/test_affiliation_map.py --promote-golden
 ```
 
 This bypasses the safeguard, so use it only when the changes are already known to
 be correct. Plain `--update-golden` remains the default for anything you haven't
-eyeballed yet, since it keeps the original golden intact until you promote.
+eyeballed yet, since it keeps the original file intact until you promote.
 
 
 ## Other tests in this directory

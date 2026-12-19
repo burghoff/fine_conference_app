@@ -181,6 +181,12 @@ def normalize(s: str) -> str:
     # alone, as above.
     s = re.sub(r'\buniv(?= of\b)', 'university', s)
     s = re.sub(r'\buniv(?=\s*(?:[,(]|$))', 'university', s)
+    # And the dotless form anywhere else ("<Name> Univ in <City>", "Technische
+    # Univ <City>"), which some programs print throughout.
+    s = re.sub(r'\buniv\b(?!\.)', 'university', s)
+    # "Ctr." / "Ctr" is "Center" the same way, so that an anchor written with
+    # the word matches the abbreviation too.
+    s = re.sub(r'\bctr\b\.?', 'center', s)
     # Folks sometimes ASCII-fy the German umlaut as "ae" (Universitaet for
     # Universität); fold to the diacritic-stripped form normalize() already
     # produces from the accented spelling, so a single anchor catches both.
@@ -365,6 +371,93 @@ _ANCHORS_SRC: list = [
     # Each is pinned to its standard distinct short. Placed first so a specific
     # "<Place> University of Technology/Science…" wins over a later, broader
     # anchor for the bare flagship (e.g. NTUST before the NTU-Taiwan anchor).
+    # A broader anchor further down would give each of these to another
+    # institution: a campus to its flagship, a namesake to the better-known one.
+    (r're:university (?:of )?texas' + _UC_SEP + r'tyler', 'UT Tyler'),
+    ('university of texas rio grande valley', 'UTRGV'),
+    (r're:university (?:of )?texas' + _UC_SEP + r'san antonio', 'UTSA'),
+    ('western washington university', 'Western Washington'),      # vs WashU
+    ('indian institute of science education and research bhopal', 'IISER Bhopal'),
+    ('indian institute of science education and research kolkata', 'IISER Kolkata'),
+    ('indian institute of science education and research pune', 'IISER Pune'),
+    ('indian institute of science education and research mohali', 'IISER Mohali'),
+    ('indian institute of science education and research thiruvananthapuram',
+     'IISER TVM'),
+    ('indian institute of science education and research', 'IISER'),  # vs IISc
+    (['helmholtz zentrum muenchen', 'helmholtz zentrum munchen',
+      'helmholtz-zentrum munchen', 'helmholtz munich'], 'Helmholtz Munich'),
+    ('hereon', 'Hereon'),
+    (['helmholtz-zentrum berlin', 'helmholtz zentrum berlin'], 'HZB'),
+    ('medical university of south carolina', 'MUSC'),
+    ('liberty high school', 'Liberty High School'),
+    (['helmholtz-zentrum dresden-rossendorf',
+      'helmholtz zentrum dresden-rossendorf'], 'HZDR'),
+    ([r're:university of the philippines[ ,(-]*diliman',
+      'national institute of physics, university of the philippines'],
+     'UP Diliman'),
+    ('hamamatsu university', 'Hamamatsu Medical'),                # vs the company
+    ("xi'an jiaotong-liverpool", 'XJTLU'),                        # vs Xi'an Jiaotong
+    (['vrije university brussel', 'vrije universiteit of brussels',
+      'vrije universiteit brussels', 'vrije university of brussels'], 'VUB'),
+    (r're:vrije universiteit \(vu\) amsterdam', 'VU Amsterdam'),
+    ('notre dame de chartres', 'Notre Dame de Chartres Hospital'),  # vs Notre Dame (US)
+    (r're:(?:^|, )(?:the )?national university hospital', 'NUH Singapore'),
+    (r're:national university of ireland(?!,? (?:galway|maynooth|cork|dublin))',
+     'NUI'),
+    ('science and technology politehnica bucharest', 'Politehnica din Bucuresti'),
+    ('information technology university', 'ITU Punjab'),
+    ('indiana university school of medicine', 'IU Medicine'),  # vs IU Bloomington
+    ('german university in cairo', 'GUC'),
+    ('may university in cairo', 'MUC'),
+    # A university's hospital goes by the university's name.
+    (['inselspital', 'inelspital', 'bern university hospital'], 'Bern'),
+    ('university hospitals coventry', 'UHCW'),
+    ('university hospital southampton', 'Southampton'),
+    ('klinikum rechts der isar', 'TU Munich'),
+    # A university better known by its town than by the person it is named
+    # for, as the rest of the German ones are shortened.
+    (['georg-august', 'georg august university'], 'Göttingen'),
+    (['heinrich-heine', 'heinrich heine university'], 'Düsseldorf'),
+    (['justus-liebig', 'justus liebig university'], 'Giessen'),
+    (['philipps university', 'philipps universitat', 'philipps-university'],
+     'Marburg'),
+    ('leibniz university', 'Leibniz U Hannover'),
+    (['hannover centre for optical technologies',
+      'hannover center for optical technologies',
+      'hanover centre for optical technologies',
+      'hannoversches zentrum fur optische technologien'], 'Leibniz U Hannover'),
+    # One institution that the fallback wrote several ways, or cut short.
+    ('federal university of sao carlos', 'Federal de São Carlos'),
+    (['autonomous university of madrid', 'universidad autonoma de madrid'],
+     'Autónoma de Madrid'),
+    ('medical university of innsbruck', 'MedUni Innsbruck'),
+    ('medical university of gdansk', 'Gdansk Medical'),
+    ('polytechnic university, bari', 'PoliBa'),
+    (['fern university hagen', 'fernuniversitat'], 'FernUni Hagen'),
+    ('university of defence', 'UNOB Brno'),
+    ('university din craiova', 'Craiova'),
+    ('university de. sao paulo', 'São Paulo'),
+    (r're:universi\w+ de la republica', 'República'),
+    ('university of kentucky', 'Kentucky'),
+    ('asan medical center', 'Asan Medical Ctr'),
+    ('university of ulsan', 'Ulsan'),
+    ('aschaffenburg', 'Aschaffenburg'),
+    ('lightera somerset', 'Lightera'),
+    ('bari aldo moro', 'Bari'),
+    ('british colombia', 'British Columbia'),
+    ('university of mayland', 'Maryland'),
+    ('lulea university', 'Luleå'),
+    ('publica de navarra', 'Pública de Navarra'),
+    (r're:^[^()]*food and drug administration', 'FDA'),
+    (['leibniz institute of photonic technolog',
+      'leibniz-institut fur photonische technologien',
+      'leibniz ipht', 'leibniz-ipht'], 'Leibniz IPHT'),
+    ('physik des lichts', 'MPI Light'),
+    ('science for life lab', 'SciLifeLab'),
+    (r're:international cent(?:er|re) for translational eye research', 'ICTER'),
+    (r're:\bphix\b', 'PHIX'),
+    ('ukasiewicz - imif', 'Lukasiewicz IMiF'),
+    ('applied materials', 'Applied Materials'),
     ('american university in cairo', 'AUC'),
     ('national technical university of athens', 'NTUA'),
     ('auckland university of technology', 'AUT'),
@@ -412,8 +505,8 @@ _ANCHORS_SRC: list = [
     ('university of texas at el paso', 'UTEP'),
     ('university of texas southwestern', 'UT Southwestern'),
     ('university of texas medical branch', 'UTMB'),
-    ('university of texas health science ctr. at san antonio', 'UT Health San Antonio'),
-    ('university of texas health science ctr. at houston', 'UTHealth Houston'),
+    ('university of texas health science center at san antonio', 'UT Health San Antonio'),
+    ('university of texas health science center at houston', 'UTHealth Houston'),
     ('university of texas school of dentistry', 'UTHealth Houston'),
 
     # ---- Well-known institutes whose full name is long but has a standard
@@ -901,7 +994,7 @@ _ANCHORS_SRC: list = [
     ('forschungszentrum julich', 'FZJ'),
     ('julich-aachen', 'Jülich-Aachen Research Alliance'),
     ('peter grunberg institute', 'FZJ'),
-    ('helmholtz center dresden-rossendorf', 'Helmholtz Center Dresden-Rossendorf'),
+    ('helmholtz center dresden-rossendorf', 'HZDR'),
     ('hzdr', 'HZDR'),
     # GSI (Darmstadt) — must be matched BEFORE the broad 'helmholtz' catch-all
     # below, which would otherwise swallow GSI's German name ("GSI
@@ -1002,7 +1095,7 @@ _ANCHORS_SRC: list = [
         'christian-albrechts-universitat', 'christian-albrechts',
         'kiel university', 'university of kiel',
     ], 'Kiel'),
-    ('otto-von-guericke', 'Otto-von-Guericke-Universitat Magdeburg'),
+    ('otto-von-guericke', 'Magdeburg'),
     (['fbh', 'ferdinand-braun-institut'], 'FBH'),
     (['physikalisch-technische bundesanstalt', 'physikalisch-technsche',
       'physikalisch technische bundesanstalt', 'physikalisch techniche bundesanstalt'], 'PTB'),

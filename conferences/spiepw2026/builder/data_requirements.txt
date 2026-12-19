@@ -1,0 +1,47 @@
+# data_requirements.txt — SPIE Photonics West 2026
+#
+# Structured manifest of the data files that the fetch (downloader) and process
+# scripts in this directory rely on. make_app.py reads this file to decide
+# whether a download can be skipped: when FORCE_DOWNLOAD is off, every file
+# marked "required = yes" below must already exist in data/ for the download to
+# be skipped; otherwise make_app runs the downloader.
+#
+# SPIE publishes the full Photonics West 2026 program as a single "Technical
+# Program" PDF — the session-by-session schedule covering all five symposia
+# (AR | VR | MR, BiOS, LASE, OPTO, Quantum West), with every talk's paper number, time,
+# title, and author/affiliation list. It contains NO abstracts; the technical
+# program is schedule + authorship only. The downloader
+# (fetch_program.py) grabs that one PDF; the processor parses it
+# entirely offline.
+#
+# Format (simple, line-oriented; '#' starts a comment, blank lines ignored):
+#   - Each file is a block introduced by a header line "[file: <pattern>]".
+#   - <pattern> is a filename or a glob resolved relative to the data/
+#     subdirectory of THIS conference folder.
+#   - Inside a block, "key: value" lines give metadata. Recognized keys:
+#       required     yes | no   (default yes) — whether the file must be present
+#       produced_by  which script normally creates it (fetch / process / manual)
+#       description  one-line human description
+#       manual       how to obtain the file by hand if the downloader can't
+#   - Continuation: a "manual" value may wrap onto following indented lines.
+
+generated_for: spiepw2026
+manual_steps_written: 2026-12-19
+conference_name: Photonics West 2026
+conference_dates: 2026-01-17 to 2026-01-22
+
+[file: PW26-Technical-Program.pdf]
+required: yes
+produced_by: fetch
+description: The SPIE Photonics West 2026 "Technical Program" PDF — the sole
+  source. 665 pages covering all five symposia (AR | VR | MR, BiOS, LASE,
+  OPTO, Quantum West): per-conference session schedules with each talk's
+  paper number, time, title, and author list with affiliations. No abstracts.
+  Its front pages hold the venue's floor diagrams, which the venue map reads.
+manual: The downloader fetches this from a Wayback Machine snapshot of SPIE's
+  short link to the PW26 Technical Program PDF, using the raw-bytes ("id_")
+  modifier. If that snapshot is gone, obtain the program PDF by hand: open
+  https://spie.org/a/81212 in a browser (the site answers a script with a
+  security check, a browser with the PDF), or look for another snapshot at
+  https://web.archive.org/web/2026*/https://spie.org/a/81212
+  Save it into data/ as PW26-Technical-Program.pdf (23,822,682 bytes).

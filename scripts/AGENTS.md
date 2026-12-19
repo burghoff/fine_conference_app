@@ -315,19 +315,19 @@ identifiers.
    or the fallback shortener can't silently change its canonical short names:
 
    ```bash
-   python scripts/tests/make_fixture.py conferences/<slug>/builder/conference_data.json
-   pytest -k <slug> --update-golden
+   python scripts/tests/add_affiliations.py conferences/<slug>/builder/conference_data.json
+   pytest scripts/tests/test_affiliation_map.py
    ```
 
-   The first command writes
-   `scripts/tests/fixtures/<slug>.affiliation_sources.json` (the trimmed input
-   the test reads — just the `affiliation_sources` list); the second writes
-   `scripts/tests/golden/<slug>.expected.txt` (the frozen `{raw -> short}`
-   mapping). Eyeball the golden once to make sure the short names look right,
-   then commit both files. See `scripts/tests/README.md` for the full workflow,
-   including how `--update-golden` produces `.expected.new` proposal files when
-   an existing conference's map would change so a human can review the diff
-   before promoting it.
+   The first command adds the conference's strings, each with its short name,
+   to `scripts/tests/golden/affiliations.expected.txt` — the one file that
+   holds every conference's `raw<TAB>short` lines and that the test rebuilds
+   and compares. Eyeball the added lines (the file's diff) once to make sure
+   the short names look right, then commit the file. Run the command again
+   after any later change to the processor that changes its affiliation
+   strings. See `scripts/tests/README.md` for the full workflow, including how
+   `--update-golden` writes an `.expected.new` proposal when existing names
+   would change so a human can review the diff before promoting it.
 
 ## Standard session and talk types
 
@@ -643,6 +643,7 @@ Other examples, in rough order of complexity:
 - [ ] The built app (`<slug>_app.html`) is the only file in
       `conferences/<slug>/`: everything else is in its `builder/` or its
       `data/`.
-- [ ] `scripts/tests/fixtures/<slug>.affiliation_sources.json` and
-      `scripts/tests/golden/<slug>.expected.txt` exist (see Workflow step 6),
-      and `pytest scripts/tests/test_affiliation_map.py` is green.
+- [ ] The conference's affiliation strings are in
+      `scripts/tests/golden/affiliations.expected.txt` (see Workflow step 6:
+      `add_affiliations.py` reports nothing to add), and
+      `pytest scripts/tests/test_affiliation_map.py` is green.

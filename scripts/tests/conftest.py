@@ -1,32 +1,30 @@
 """Shared fixtures/helpers for the affiliation-map regression tests.
 
 These tests guarantee that adding or tweaking anchors / the fallback shortener
-for a new conference never silently changes the canonical affiliation map of an
-already-shipped conference. The mechanism is golden-master ("snapshot") testing:
-each known conference's full build() output is frozen on disk under
-tests/golden/, and every run is compared byte-for-byte against it.
+never silently changes a short name the apps already show. The mechanism is
+golden-master ("snapshot") testing: every affiliation string of every
+conference is kept in one file, tests/golden/affiliations.expected.txt, one
+``<raw string><TAB><short name>`` line each, and every run rebuilds the short
+names from the file's own left column and compares the result byte-for-byte.
 
 To intentionally accept a change (the diff has been reviewed and is correct),
-regenerate the snapshots with the --update-golden flag:
+regenerate the file with the --update-golden flag:
 
     pytest tests/test_affiliation_map.py --update-golden
 
-For a conference that has no golden yet, this writes one directly. For a
-conference whose golden already exists, it never overwrites the file: it writes
-the proposed output to <slug>.expected.new and prints the diff. Promote it by
-replacing <slug>.expected.txt with <slug>.expected.new only after the diff looks
-right.
+This never overwrites the file: it writes the proposed output to
+affiliations.expected.new beside it and prints the diff. Promote it by
+replacing affiliations.expected.txt with affiliations.expected.new only after
+the diff looks right.
 
-Once the diffs have been reviewed, --promote-golden overwrites the
-<slug>.expected.txt files directly (no .new step, no diff) — handy when several
-conferences changed at once. It bypasses the safeguard, so use it only for
-changes already known to be correct.
+Once the diff has been reviewed, --promote-golden overwrites
+affiliations.expected.txt directly (no .new step, no diff). It bypasses the
+safeguard, so use it only for changes already known to be correct.
 """
 
 from __future__ import annotations
 
 import importlib.util
-import json
 from pathlib import Path
 
 import pytest
@@ -35,30 +33,29 @@ import pytest
 TESTS_DIR = Path(__file__).resolve().parent
 REPO_DIR = TESTS_DIR.parent
 GOLDEN_DIR = TESTS_DIR / "golden"
-FIXTURES_DIR = TESTS_DIR / "fixtures"
-# Fixtures and goldens of conferences kept out of version control sit in a
-# gitignored `private/` directory inside each of the two, and are found and
-# tested like the rest.
+EXPECTED_NAME = "affiliations.expected.txt"
+# The strings of conferences kept out of version control sit in a file of the
+# same name in a gitignored `private/` directory, and are tested like the rest.
 PRIVATE_DIRNAME = "private"
 
 
 def pytest_addoption(parser):
-    """Add flags so snapshots can be regenerated identically on any platform
-    (no shell-specific environment-variable syntax)."""
+    """Add flags so the expected file can be regenerated identically on any
+    platform (no shell-specific environment-variable syntax)."""
     parser.addoption(
         "--update-golden",
         action="store_true",
         default=False,
-        help="Regenerate golden snapshots. Writes a new golden directly when "
-             "none exists; for an existing golden, writes <slug>.expected.new "
-             "and prints the diff instead of overwriting.",
+        help="Propose a new affiliations.expected.txt: writes "
+             "affiliations.expected.new and prints the diff instead of "
+             "overwriting.",
     )
     parser.addoption(
         "--promote-golden",
         action="store_true",
         default=False,
-        help="Like --update-golden, but overwrites existing <slug>.expected.txt "
-             "files directly (no .new step, no diff). Use only after you've "
+        help="Like --update-golden, but overwrites affiliations.expected.txt "
+             "directly (no .new step, no diff). Use only after you've "
              "already reviewed the changes — this skips the safeguard.",
     )
 
@@ -91,38 +88,36 @@ def builder():
     return _load_builder()
 
 
-def discover_fixtures() -> list[str]:
-    """Every conference we have a fixture for == every conference we must not
-    regress. Returns the conference 'slug' (filename stem) for each fixture."""
-    return sorted(p.stem.replace(".affiliation_sources", "")
-                  for parent in (FIXTURES_DIR, FIXTURES_DIR / PRIVATE_DIRNAME)
-                  for p in parent.glob("*.affiliation_sources.json"))
+def expected_files() -> dict[str, Path]:
+    """The expected files to test, by a short name for each: the tracked one
+    always (so that losing it fails loudly), the private one when present."""
+    files = {"public": GOLDEN_DIR / EXPECTED_NAME}
+    private = GOLDEN_DIR / PRIVATE_DIRNAME / EXPECTED_NAME
+    if private.exists():
+        files[PRIVATE_DIRNAME] = private
+    return files
 
 
-def fixture_path(slug: str) -> Path:
-    """Where a conference's fixture is: fixtures/, or fixtures/private/."""
-    name = f"{slug}.affiliation_sources.json"
-    private = FIXTURES_DIR / PRIVATE_DIRNAME / name
-    return private if private.exists() else FIXTURES_DIR / name
+def parse_expected(text: str) -> dict[str, str]:
+    """{raw string: short name} from an expected file's text."""
+    rows = {}
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        raw, _, short = line.partition("\t")
+        rows[raw] = short
+    return rows
 
 
-def golden_path(slug: str) -> Path:
-    """Where a conference's golden snapshot belongs: beside the others, or in
-    golden/private/ when its fixture is a private one."""
-    parent = GOLDEN_DIR
-    if fixture_path(slug).parent.name == PRIVATE_DIRNAME:
-        parent = GOLDEN_DIR / PRIVATE_DIRNAME
-    return parent / f"{slug}.expected.txt"
+def write_expected(path: Path, text: str) -> None:
+    """Write with '\\n' line ends on every platform, so the file is the same
+    bytes wherever it is regenerated."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
 
 
-def load_affiliation_sources(slug: str) -> list:
-    """Load the trimmed affiliation_sources list for one conference. build()
-    accepts either the whole JSON or just this list, so the fixture only needs
-    to carry this list — not the multi-MB full conference_data.json."""
-    return json.loads(fixture_path(slug).read_text(encoding="utf-8"))
-
-
-# The deterministic, diff-friendly text rendering used by the golden snapshots
+# The deterministic, diff-friendly text rendering used by the expected file
 # (one 'raw<TAB>short' line per entry, sorted by raw key) lives in the module
 # itself as build_affiliation_map.render_text(). Tests call that directly via the
 # `builder` fixture, so there is no separate copy to drift out of sync here.
